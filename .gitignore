@@ -40,12 +40,15 @@ replay_*.log
 *.jfr
 
 # artifacts —— 产物区整体不入库，只保留索引
-# 规则见 docs/产物归档守则/SKILL.md
+# 规则见本地 docs/产物归档守则/SKILL.md（docs 不入库）
 artifacts/*
 !artifacts/README.md
 
 # 本机开发工具（验证脚本 / 仿真 / 素材烘焙 / 离线门禁）：仅本地使用，不入库
 /tools/
+
+# 项目内部文档（架构守则 / 核心代码分级 / 风险登记册）：仅本地维护，不入库
+/docs/
 
 # 旧产物约定遗留（防止回潮）
 _tmp_*/
