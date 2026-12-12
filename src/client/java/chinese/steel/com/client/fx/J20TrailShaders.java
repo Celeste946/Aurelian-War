@@ -10,16 +10,13 @@ import org.jetbrains.annotations.Nullable;
 /**
  * 机翼翼尖气流线的自研核心着色器注册（与 {@link ExhaustShaders} 同一套路）。
  *
- * <p>程序资源：
- * <pre>
+ * 程序资源：
+ *
  *   assets/chinas-heavy-duty-steel-vehicles/shaders/core/j20_trail.json
  *   assets/chinas-heavy-duty-steel-vehicles/shaders/core/j20_trail.vsh / .fsh
- * </pre>
  *
- * <p>顶点格式必须与 {@link J20TrailRenderTypes#CUSTOM} 一致
- * （{@code NEW_ENTITY}：Position/Color/UV0/UV1/UV2/Normal）；资源重载会重新
- * 回调并替换实例。光影包启用 / 程序未加载时由 {@link J20TrailRenderTypes#active()}
- * 回退到 Iris 必接管的 emissive 实体程序。
+ * 顶点格式必须与 {@link J20TrailRenderTypes#CUSTOM} 一致（{@code NEW_ENTITY}：Position/Color/UV0/UV1/UV2/Normal）；资源重载会重新回调并替换实例。光影包启用 / 程序未加载时由
+ * {@link J20TrailRenderTypes#active()} 回退到 Iris 必接管的 emissive 实体程序。
  */
 public final class J20TrailShaders {
 

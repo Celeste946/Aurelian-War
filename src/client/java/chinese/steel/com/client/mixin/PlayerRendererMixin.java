@@ -18,57 +18,39 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * <b>载具座舱内的玩家模型变换</b>（纯视觉，不影响碰撞/交互/hitbox）。
+ * 载具座舱内的玩家模型变换（纯视觉，不影响碰撞/交互/hitbox）。
  *
- * <h2>AH-64：玩家模型随机体姿态倾斜 + 缩放进座舱</h2>
- * 实体的 {@code positionRider} 已经把玩家<b>位置</b>放到座舱（含俯仰/滚转），
- * 但原版 {@link PlayerRenderer} 只应用玩家的 yaw，玩家的身体始终是竖直的：
- * 直升机压 30° 坡度时，第三人称看到的是「一个人笔直竖在倾斜的座舱里」，
- * 头/肩穿出舱盖，脚还可能悬空。
+ * AH-64：玩家模型随机体姿态倾斜 + 缩放进座舱
+ * 实体的 {@code positionRider} 已经把玩家位置放到座舱（含俯仰/滚转），但原版 {@link PlayerRenderer} 只应用玩家的 yaw，玩家的身体始终是竖直的：直升机压 30° 坡度时，第三人称看到的
+ * 是「一个人笔直竖在倾斜的座舱里」，头/肩穿出舱盖，脚还可能悬空。
  *
- * <p>这里在渲染前把整具玩家模型绕<b>脚底</b>旋转到机体姿态：
- * <pre>
+ * 这里在渲染前把整具玩家模型绕脚底旋转到机体姿态：
+ *
  *   R = Y(180−bodyYaw) · X(pitch) · Z(roll) · Y(180−bodyYaw)⁻¹
- * </pre>
- * 原版随后会施加自己的 {@code Y(180−entityYaw)}，两者相乘后得到
- * {@code Y·X·Z} —— 与 {@code Ah64Renderer} 绘制机体时的顺序完全一致
- * （先滚转、再俯仰、最后偏航）。之所以要先做「共轭」，是因为 HEAD 注入点时
- * 原版的 Y 还没入栈；直接 {@code X·Z} 会被原版的 Y 夹在中间，得到
- * {@code Y·X·Z·Y} 的错误顺序，大坡度下模型会绕着机体纵轴扭转。
  *
- * <p>用<b>机体 yaw</b> 而不是玩家 yaw 做共轭基准：第一人称允许鼠标环视，
- * 玩家 yaw 与机头有偏差；用玩家 yaw 会让倾斜轴跟着视线转，身体看起来像
- * 「斜着挂在座位上」。机体 yaw 保证倾斜轴始终是机身横轴/纵轴。
+ * 原版随后会施加自己的 {@code Y(180−entityYaw)}，两者相乘后得到 {@code Y·X·Z}，与 {@code Ah64Renderer} 绘制机体时的顺序完全一致（先滚转、再俯仰、最后偏航）。之所以要先做「共轭
+ * 」，是因为 HEAD 注入点时原版的 Y 还没入栈；直接 {@code X·Z} 会被原版的 Y 夹在中间，得到 {@code Y·X·Z·Y} 的错误顺序，大坡度下模型会绕着机体纵轴扭转。
  *
- * <p>缩放：整机放大 1.20 后座舱净高约 1.65 格（脚底 1.04 → 盖顶 2.69，
- * {@code seatY} 已补偿固定眼高），1.8 格高的玩家模型按 {@value #AH64_PILOT_SCALE}
- * 缩到约 1.51 格，头顶 2.55、留 0.13 格余量。玩家模型保持世界尺寸，
- * 座舱变大后显得更宽敞 —— 不跟着放大玩家，否则 1.8 格身高会被拉到 2.16 格。
+ * 用机体 yaw 而不是玩家 yaw 做共轭基准：第一人称允许鼠标环视，玩家 yaw 与机头有偏差；用玩家 yaw 会让倾斜轴跟着视线转，身体看起来像「斜着挂在座位上」。机体 yaw 保证倾斜轴始终是机身横
+ * 轴/纵轴。
  *
- * <h2>J-20：四元数姿态对齐 + 缩放</h2>
- * 座舱竖直空间约 0.9 格（canopyFrame y 1.34~2.28），1.0 倍时上半身整段穿出
- * 舱盖，因此保持 {@value #J20_PILOT_SCALE}（约 1.19 格高）。
+ * 缩放：整机放大 1.20 后座舱净高约 1.65 格（脚底 1.04 → 盖顶 2.69，{@code seatY} 已补偿固定眼高），1.8 格高的玩家模型按 {@value #AH64_PILOT_SCALE} 缩到约 1.51 格，头顶 2.55、
+ * 留 0.13 格余量。玩家模型保持世界尺寸，座舱变大后显得更宽敞，不跟着放大玩家，否则 1.8 格身高会被拉到 2.16 格。
  *
- * <p>姿态直接取实体四元数 {@code orientationAt}，在 HEAD 施加
- * {@code Q_full · Y(180−bodyYaw)⁻¹}：原版随后会施加 {@code Y(180−entityYaw)}，
- * 无环视时两者相乘恰好等于机体完整姿态。J-20 常做 90° 滚转、筋斗与大迎角，
- * 不补这一层的话第三人称里驾驶员始终竖直坐着，机翼滚到 90° 时人会横穿座舱。
- * 第一人称眼位/横滚/开火抖动由 {@code JetCameraFollower} + {@code JetCockpitView}
- * 负责（Camera.setup HEAD/TAIL 与 GameRenderer 的 PoseStack 横滚），本 mixin 只影响
- * 第三人称 / F5。
+ * J-20：四元数姿态对齐 + 缩放
+ * 座舱竖直空间约 0.9 格（canopyFrame y 1.34~2.28），1.0 倍时上半身整段穿出舱盖，因此保持 {@value #J20_PILOT_SCALE}（约 1.19 格高）。
  *
- * <h2>第一人称</h2>
- * 原版第一人称不渲染自身全身模型，本 mixin 只影响第三人称 / F5。
- * 第一人称的座舱眼位、视线随机体增量、地平线横滚由
- * {@code HelicopterCamera} + {@code GameRendererMixin} 负责，两者共用
- * 同一套 {@code Y·X·Z} 姿态约定，切视角时身体与相机不会错位。
+ * 姿态直接取实体四元数 {@code orientationAt}，在 HEAD 施加 {@code Q_full · Y(180−bodyYaw)⁻¹}：原版随后会施加 {@code Y(180−entityYaw)}，无环视时两者相乘恰好等于机体完整姿
+ * 态。J-20 常做 90° 滚转、筋斗与大迎角，不补这一层的话第三人称里驾驶员始终竖直坐着，机翼滚到 90° 时人会横穿座舱。第一人称眼位/横滚/开火抖动由 {@code JetCameraFollower} +
+ * {@code JetCockpitView} 负责（Camera.setup HEAD/TAIL 与 GameRenderer 的 PoseStack 横滚），本 mixin 只影响第三人称 / F5。
  *
- * <h2>M1A2：只下沉、不旋转</h2>
- * 坦克驾驶员模型需要再藏进车体 2 格（{@link M1A2Entity#RIDER_RENDER_DROP}）。
- * 这里<b>只做 {@code translate}，不给姿态</b>：车体俯仰/侧倾对第三人称的影响由
- * 10.5 格的相机距离吸收，玩家模型跟着倾斜反而会在坡道上把头穿出舱口。
- * 关键约束是「只能动绘制」—— 实体的 {@code SEAT} 一变，第三人称相机锚点
- * （玩家眼位）会一起下沉，直接变成钻地视角。
+ * 第一人称
+ * 原版第一人称不渲染自身全身模型，本 mixin 只影响第三人称 / F5。第一人称的座舱眼位、视线随机体增量、地平线横滚由 {@code HelicopterCamera} + {@code GameRendererMixin} 负责，两者
+ * 共用同一套 {@code Y·X·Z} 姿态约定，切视角时身体与相机不会错位。
+ *
+ * M1A2：只下沉、不旋转
+ * 坦克驾驶员模型需要再藏进车体 2 格（{@link M1A2Entity#RIDER_RENDER_DROP}）。这里只做 {@code translate}，不给姿态：车体俯仰/侧倾对第三人称的影响由 10.5 格的相机距离吸收，玩家模
+ * 型跟着倾斜反而会在坡道上把头穿出舱口。关键约束是「只能动绘制」，实体的 {@code SEAT} 一变，第三人称相机锚点（玩家眼位）会一起下沉，直接变成钻地视角。
  */
 @Mixin(PlayerRenderer.class)
 public abstract class PlayerRendererMixin {
@@ -78,12 +60,10 @@ public abstract class PlayerRendererMixin {
     /** AH-64 座舱内玩家模型缩放比例（1.8 × 0.84 ≈ 1.51 格）。 */
     private static final float AH64_PILOT_SCALE = 0.84F;
     /**
-     * F-14 座舱内玩家模型缩放比例：<b>1.0（不缩放）</b>。
+     * F-14 座舱内玩家模型缩放比例：1.0（不缩放）。
      *
-     * <p>不是漏调。F-14 的 {@code RIDER_SEAT.y = 0.70} 是按「玩家站姿眼高 1.62 +
-     * 第一人称相机 2.30」反解出来的，两者本就自洽；座舱竖直空间 0.70 → 舱盖顶 2.63
-     * 有 1.93 格，1.8 格高的模型放得下。缩放反而会让第三人称看到的头位与第一人称
-     * 相机错开（切视角时视点上下跳）。
+     * 不是漏调。F-14 的 {@code RIDER_SEAT.y = 0.70} 是按「玩家站姿眼高 1.62 + 第一人称相机 2.30」反解出来的，两者本就自洽；座舱竖直空间 0.70 → 舱盖顶 2.63 有 1.93 格，1.8
+     * 格高的模型放得下。缩放反而会让第三人称看到的头位与第一人称相机错开（切视角时视点上下跳）。
      */
     private static final float F14_PILOT_SCALE = 1.0F;
 
@@ -125,8 +105,8 @@ public abstract class PlayerRendererMixin {
         }
         if (player.getVehicle() instanceof F14Entity f14 && !f14.isRemoved()) {
             // 与 J-20 同一条变换链：R = Q_full · Y(180−bodyYaw)⁻¹。
-            // 落座<b>位置</b>已由 F14Entity.positionRider 用同一个四元数摆好；
-            // 这里补的是玩家模型的<b>朝向</b> —— 否则压 60° 坡度时人笔直竖着，
+            // 落座位置已由 F14Entity.positionRider 用同一个四元数摆好；
+            // 这里补的是玩家模型的朝向，否则压 60° 坡度时人笔直竖着，
             // 上半身横穿舱盖；筋斗时更是整个人反着挂在座舱里。
             poseStack.pushPose();
             f14.orientationAt(partialTicks, F14_ORIENT);
@@ -170,7 +150,7 @@ public abstract class PlayerRendererMixin {
         if (player.getVehicle() instanceof M1A2Entity tank && !tank.isRemoved()) {
             // ---- M1A2：把驾驶员模型再往下藏 {@value M1A2Entity#RIDER_RENDER_DROP} 格 ----
             //
-            // ⚠️ 必须只动「绘制」，不能动实体：第三人称相机的锚点是玩家<b>眼位</b>
+            // 必须只动「绘制」，不能动实体：第三人称相机的锚点是玩家眼位
             // （Camera.setup 取 entity.getEyePosition），CameraMixin 对 M1A2 只改距离
             // 不改锚点。真把实体往下挪 2 格，相机跟着沉进地面，第三人称变钻地视角。
             //

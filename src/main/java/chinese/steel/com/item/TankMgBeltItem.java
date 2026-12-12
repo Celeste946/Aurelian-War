@@ -11,14 +11,11 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * <b>12.7mm 机枪弹链</b>：一条弹链 {@value #ROUNDS_PER_BELT} 发。
+ * 12.7mm 机枪弹链：一条弹链 {@value #ROUNDS_PER_BELT} 发。
  *
- * <h2>为什么用耐久值表示剩余发数</h2>
- * 与 {@link CannonAmmoItem} 同一做法：机枪弹按发连续消耗，弹链必须能部分使用、
- * 能在容器里直接看到进度 —— 原版耐久条就是余量条，不需要自定义 NBT，
- * 也不需要自绘进度条。
+ * 与 {@link CannonAmmoItem} 同一做法：机枪弹按发连续消耗，弹链必须能部分使用、能在容器里直接看到进度，原版耐久条就是余量条，不需要自定义 NBT，也不需要自绘进度条。
  *
- * <p>坦克的机枪备弹 = 弹药架里所有弹链的剩余发数之和（一条打空后自动换下一条）。
+ * 坦克的机枪备弹 = 弹药架里所有弹链的剩余发数之和（一条打空后自动换下一条）。
  */
 public class TankMgBeltItem extends Item {
 

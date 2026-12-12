@@ -7,29 +7,18 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 /**
- * <b>曳光条带几何</b>：把一条已解算的弹道变成顶点色四边形，不碰 GL 状态、不碰实体。
+ * 曳光条带几何：把一条已解算的弹道变成顶点色四边形，不碰 GL 状态、不碰实体。
  *
- * <h2>为什么单独拆出来</h2>
- * 「什么时候画、画哪一发」属于 {@link IcbmTracerFx} 的调度问题；「一条曳光长什么样」
- * 是纯几何问题。拆开之后，条带可以用一个<b>记录型 {@link VertexConsumer}</b> 在无 GL
- * 的环境里跑出生顶点（见 {@code tools/CiwsTracerPreview.java}），把「宽度曲线、透明度
- * 曲线、顶点顺序」这类肉眼才能发现的错误变成可断言、可出图的东西。
+ * 「什么时候画、画哪一发」属于 {@link IcbmTracerFx} 的调度问题；「一条曳光长什么样」是纯几何问题。拆开之后，条带可以用一个记录型 {@link VertexConsumer} 在无 GL 的环境里跑出生顶点
+ * （见 {@code tools/CiwsTracerPreview.java}），把「宽度曲线、透明度曲线、顶点顺序」这类肉眼才能发现的错误变成可断言、可出图的东西。
  *
- * <h2>为什么是「圆角描边」而不是方头条带</h2>
- * 四个顶点拼出来的条带，两端是<b>平的</b>、两侧是<b>硬边</b>的 —— 在屏幕上看就是一根
- * 方块截面的直线，离近了尤其像贴了一条胶带。真实曳光弹是燃烧的圆柱体，视觉上是一根
- * <b>圆头、边缘发虚</b>的光条。这里用三个手段把「方」去掉：
- * <ol>
- *   <li><b>屏幕空间恒定 3 px 线宽</b>：世界宽度按 {@code 像素 × 距离 / 焦距} 反算，
- *       所以 8 格和 48 格看起来一样粗，不会远处缩成一条发丝、近处变成一根木棍；</li>
- *   <li><b>横向三段渐变</b>：核心 3 px 实心，两侧各留 0.8 px 从 alpha 1 渐隐到 0，
- *       等于手工做了一次横向抗锯齿，硬边消失后轮廓就读成圆的；</li>
- *   <li><b>圆头端帽</b>：弹头位置叠一个放射渐变的圆盘（中心亮、边缘全透明），
- *       把条带的平头盖住 —— 这就是「圆角」的来源。</li>
- * </ol>
+ * 四个顶点拼出来的条带，两端是平的、两侧是硬边的，在屏幕上看就是一根方块截面的直线，离近了尤其像贴了一条胶带。真实曳光弹是燃烧的圆柱体，视觉上是一根圆头、边缘发虚的光条。这里用三个手段
+ * 把「方」去掉：
+ * - 屏幕空间恒定 3 px 线宽：世界宽度按 {@code 像素 × 距离 / 焦距} 反算，所以 8 格和 48 格看起来一样粗，不会远处缩成一条发丝、近处变成一根木棍；
+ * - 横向三段渐变：核心 3 px 实心，两侧各留 0.8 px 从 alpha 1 渐隐到 0，等于手工做了一次横向抗锯齿，硬边消失后轮廓就读成圆的；
+ * - 圆头端帽：弹头位置叠一个放射渐变的圆盘（中心亮、边缘全透明），把条带的平头盖住，这就是「圆角」的来源。
  *
- * <p>代价是每个弹道段从 1 个四边形变成 3 个（三段横带）。48 格射程、10 发/s、
- * 同屏约 20 发时是 ~1900 个四边形 / 帧，仍在 {@code debugQuads} 的舒适区。
+ * 代价是每个弹道段从 1 个四边形变成 3 个（三段横带）。48 格射程、10 发/s、同屏约 20 发时是 ~1900 个四边形 / 帧，仍在 {@code debugQuads} 的舒适区。
  */
 public final class TracerStrip {
 
@@ -40,9 +29,8 @@ public final class TracerStrip {
     /** 播放时长下限（tick）：极近目标也至少让人看到一条完整弹道。 */
     public static final float MIN_VISUAL_TICKS = 8.0F;
     /**
-     * 播放时长上限（tick）：远射/高射的真实飞行时间可以到 45 tick，
-     * 按 0.45 慢放会变成 100 tick（5 秒）一条弹道 —— 屏幕上会积压成一堵光墙。
-     * 超过上限就按比例压缩慢放系数，长弹道放快一点，但形状仍然完整。
+     * 播放时长上限（tick）：远射/高射的真实飞行时间可以到 45 tick，按 0.45 慢放会变成 100 tick（5 秒）一条弹道，屏幕上会积压成一堵光墙。超过上限就按比例压缩慢放系数，长弹道放快
+     * 一点，但形状仍然完整。
      */
     public static final float MAX_VISUAL_TICKS = 48.0F;
     /** 弹丸落地后整条弹道停留淡出的时长（tick）。 */
@@ -64,18 +52,15 @@ public final class TracerStrip {
     /**
      * 单发条带最多画多少段。
      *
-     * <p>20 发/s、96 格射程时同屏可达 56 发；弹道采样间隔 0.5 tick，一条 34 tick 的
-     * 弹道有 68 个采样点，逐点画就是 68×3 个四边形/发 —— 一共 1.1 万四边形。
-     * 抽稀到 20 段后每段约 3 格，而 96 格弹道的拱高只有 5 格，单段内的弯曲量
-     * 不到 0.03 格，肉眼完全看不出折线，开销降到 1/3。
+     * 20 发/s、96 格射程时同屏可达 56 发；弹道采样间隔 0.5 tick，一条 34 tick 的弹道有 68 个采样点，逐点画就是 68×3 个四边形/发，一共 1.1 万四边形。抽稀到 20 段后每段约 3 格
+     * ，而 96 格弹道的拱高只有 5 格，单段内的弯曲量不到 0.03 格，肉眼完全看不出折线，开销降到 1/3。
      */
     private static final int MAX_SEGMENTS = 20;
 
     /**
      * 配色：弹头色 / 尾端色 / 整体透明度倍率。
      *
-     * <p>白天暖黄白（镁/磷曳光弹的实际色温约 2500K）；夜间用红 —— 低亮度场景里暖白
-     * 会丢掉色相（看着发灰），红色在深蓝夜色里对比度最高，也不会把夜视氛围冲白。
+     * 白天暖黄白（镁/磷曳光弹的实际色温约 2500K）；夜间用红，低亮度场景里暖白会丢掉色相（看着发灰），红色在深蓝夜色里对比度最高，也不会把夜视氛围冲白。
      */
     public record Palette(int coreR, int coreG, int coreB,
                           int tailR, int tailG, int tailB,
@@ -103,9 +88,7 @@ public final class TracerStrip {
     /**
      * 画 {@code [tailT, headT]} 这一段弹道（真实时间轴，单位 tick）。
      *
-     * <p>端点用 {@link BallisticSolver.Path#at} 插值，不能用最近的采样点：采样间隔 0.5
-     * tick 合 1.8 格，60 fps 下弹头每帧只前进约 0.5 格，直接取采样点会让弹头一格一格地跳。
-     *
+     * 端点用 {@link BallisticSolver.Path#at} 插值，不能用最近的采样点：采样间隔 0.5 tick 合 1.8 格，60 fps 下弹头每帧只前进约 0.5 格，直接取采样点会让弹头一格一格地跳。
      * @param pxScale 距离 1 格处 1 像素对应的世界尺寸（= 1 / 屏幕焦距像素）
      */
     public static void strip(VertexConsumer vc, Matrix4f mat, Vec3 camPos,
@@ -152,8 +135,7 @@ public final class TracerStrip {
     /**
      * 一段条带：横向三段（左渐隐 / 核心 / 右渐隐），线宽按屏幕像素反算。
      *
-     * <p>横向用三段而不是一段，是为了让两侧顶点拿到不同的 alpha —— 一段四边形只有
-     * 左右两组顶点，做不出「中间实、两边虚」的横截面。
+     * 横向用三段而不是一段，是为了让两侧顶点拿到不同的 alpha，一段四边形只有左右两组顶点，做不出「中间实、两边虚」的横截面。
      */
     private static void segment(VertexConsumer vc, Matrix4f mat, Vec3 camPos,
                                 Vec3 a, float ta, Vec3 b, float tb, float tailT, float span,
@@ -214,7 +196,7 @@ public final class TracerStrip {
         int r = (int) ((pal.tailR() + (pal.coreR() - pal.tailR()) * k) * shade);
         int g = (int) ((pal.tailG() + (pal.coreG() - pal.tailG()) * k) * shade);
         int b = (int) ((pal.tailB() + (pal.coreB() - pal.tailB()) * k) * shade);
-        // alpha 沿长度按 u² 走：只有靠近弹头的一段是亮的，尾端迅速隐没 —— 否则十几发
+        // alpha 沿长度按 u² 走：只有靠近弹头的一段是亮的，尾端迅速隐没，否则十几发
         // 叠在一起会糊成一根实心管子（看着像激光，不像曳光弹）
         int alpha = (int) (255.0F * (0.02F + 0.98F * u * u * u) * alphaScale * pal.alphaMul());
         return (Mth.clamp(alpha, 0, 255) << 24)
@@ -227,7 +209,6 @@ public final class TracerStrip {
 
     /**
      * 弹头圆帽（像素半径）：盖住条带的平头，让端部读成半圆。
-     *
      * @param pxScale 距离 1 格处 1 像素对应的世界尺寸
      */
     public static void headCap(VertexConsumer vc, Matrix4f mat, Vec3 camPos, Vec3 at,
@@ -247,8 +228,7 @@ public final class TracerStrip {
     /**
      * 面向相机的圆盘：中心 alpha 最高、边缘 0，用 12 段扇形近似。
      *
-     * <p>用退化四边形（前两个顶点重合）表达三角形 —— {@code debugQuads} 只接受 QUADS
-     * 图元，退化边不会画出任何东西，剩下的那半个四边形就是三角形本体。
+     * 用退化四边形（前两个顶点重合）表达三角形，{@code debugQuads} 只接受 QUADS 图元，退化边不会画出任何东西，剩下的那半个四边形就是三角形本体。
      */
     public static void disc(VertexConsumer vc, Matrix4f mat, Vec3 camPos, Vec3 at,
                             double radius, int r, int g, int b, int a) {
@@ -288,7 +268,7 @@ public final class TracerStrip {
         }
     }
 
-    /** 直射光束（AH-64 机炮）：同样用圆头 —— 两条武器线在观感上保持一致。 */
+    /** 直射光束（AH-64 机炮）：同样用圆头，两条武器线在观感上保持一致。 */
     public static void beam(VertexConsumer vc, Matrix4f mat, Vec3 camPos,
                             Vec3 from, Vec3 to, float k, int r, int g, int b, float pxScale) {
         beam(vc, mat, camPos, from, to, k, r, g, b, pxScale, true);
@@ -296,10 +276,7 @@ public final class TracerStrip {
 
     /**
      * 直射光束，可关闭弹头圆帽。
-     *
-     * @param cap false = <b>不在末端叠圆头 + 光晕</b>。条带因此是平头收口，
-     *            没有那枚「轨迹前端光点」。M1A2 并列机枪曳光按 2026-12-06 的要求
-     *            走这条路（其余调用方仍传 true，行为不变）。
+     * @param cap false = 不在末端叠圆头 + 光晕。条带因此是平头收口， 没有那枚「轨迹前端光点」。M1A2 并列机枪曳光按 2026-12-06 的要求 走这条路（其余调用方仍传 true，行为不变）。
      */
     public static void beam(VertexConsumer vc, Matrix4f mat, Vec3 camPos,
                             Vec3 from, Vec3 to, float k, int r, int g, int b,

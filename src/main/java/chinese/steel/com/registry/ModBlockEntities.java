@@ -29,10 +29,7 @@ public final class ModBlockEntities {
             IcbmMod.id("refinery"),
             FabricBlockEntityTypeBuilder.create(RefineryBlockEntity::new, ModBlocks.REFINERY).build());
 
-    /**
-     * 服务管道：只承载渲染钩子（油柱动画），没有 ticker / NBT / 同步。
-     * 由 {@code ServicePipeRenderer} 消费。
-     */
+    /** 服务管道：只承载渲染钩子（油柱动画），没有 ticker / NBT / 同步。由 {@code ServicePipeRenderer} 消费。 */
     public static final BlockEntityType<ServicePipeBlockEntity> SERVICE_PIPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE,
             IcbmMod.id("service_pipe"),

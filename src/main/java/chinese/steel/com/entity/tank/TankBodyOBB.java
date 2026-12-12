@@ -12,18 +12,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 车体物理盒（自包含实现，<b>不复用</b> {@code entity/hitbox/OBB.java} —— 那是飞机弹道
- * 命中的几何真源，不能被地面载具的接触采样语义污染）。
+ * 车体物理盒（自包含实现，不复用 {@code entity/hitbox/OBB.java}，那是飞机弹道命中的几何真源，不能被地面载具的接触采样语义污染）。
  *
- * <h2>坐标系</h2>
- * 本地坐标 = <b>模型空间</b>：车头 −Z、{@code _L}（车体左）= +X、+Y 向上、1 单位 = 1 方块。
- * 世界姿态由 {@link #update(Vec3, Vec3, Quaternionf)} 传入的
- * {@code Q = Ry(180° − yaw) · Rx(pitch) · Rz(roll)} 决定 —— 与渲染器
- * {@code pose.mulPose(Axis.YP.rotationDegrees(180 − yaw))} 完全同源。
+ * 坐标系
+ * 本地坐标 = 模型空间：车头 −Z、{@code _L}（车体左）= +X、+Y 向上、1 单位 = 1 方块。世界姿态由 {@link #update(Vec3, Vec3, Quaternionf)} 传入的
+ * {@code Q = Ry(180° − yaw) · Rx(pitch) · Rz(roll)} 决定，与渲染器 {@code pose.mulPose(Axis.YP.rotationDegrees(180 − yaw))} 完全同源。
  *
- * <h2>采样点</h2>
- * 六个面按 1 格间距铺采样点（对齐 ywzj_vehicle 的 {@code VehicleCubeOBB.initCubePoints}：
- * gap 0.1 / slack 0.1 / offset 0.001），接触检测与地形支撑都靠这些点。
+ * 采样点
+ * 六个面按 1 格间距铺采样点（对齐 ywzj_vehicle 的 {@code VehicleCubeOBB.initCubePoints}：gap 0.1 / slack 0.1 / offset 0.001），接触检测与地形支撑都靠这些点。
  */
 public final class TankBodyOBB {
 
@@ -183,8 +179,7 @@ public final class TankBodyOBB {
 
     /**
      * 刷新盒心、姿态与全部采样点的世界坐标。
-     *
-     * @param entityPos    实体位置（模型原点 = 履带接地中心）
+     * @param entityPos 实体位置（模型原点 = 履带接地中心）
      * @param centerOffset 盒心在模型空间中的偏移
      * @param bodyRotation 模型空间 → 世界空间的姿态
      */
@@ -231,10 +226,9 @@ public final class TankBodyOBB {
     }
 
     /**
-     * 任意姿态下的世界 AABB（<b>无状态</b>：直接由位置 + 姿态算出，不依赖缓存）。
+     * 任意姿态下的世界 AABB（无状态：直接由位置 + 姿态算出，不依赖缓存）。
      *
-     * <p>实体 {@code setPos} 会立刻回调 {@code makeBoundingBox()}，用缓存值会拿到上一
-     * tick 的旧盒 —— 因此碰撞箱必须走这里现算。
+     * 实体 {@code setPos} 会立刻回调 {@code makeBoundingBox()}，用缓存值会拿到上一 tick 的旧盒，因此碰撞箱必须走这里现算。
      */
     public AABB worldAabb(Vec3 entityPos, Vec3 centerOffset, Quaternionf bodyRotation) {
         Vector3f rotated = bodyRotation.transform(new Vector3f((float) centerOffset.x,

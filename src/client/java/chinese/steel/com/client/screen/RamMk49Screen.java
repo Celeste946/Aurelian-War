@@ -11,8 +11,7 @@ import net.minecraft.world.entity.player.Inventory;
 /**
  * RAM Mk 49 界面：60 个弹药槽（10 × 6）+ 发射模式切换 + 状态读数。
  *
- * <p>不引入贴图资源：面板用半透明 fill 绘制，与项目其它自绘 HUD 一致。
- * 槽位坐标与 {@code RamMk49Menu} 的布局一一对应（槽位 y = 绘制底 - 1）。
+ * 不引入贴图资源：面板用半透明 fill 绘制，与项目其它自绘 HUD 一致。槽位坐标与 {@code RamMk49Menu} 的布局一一对应（槽位 y = 绘制底 - 1）。
  */
 public class RamMk49Screen extends AbstractContainerScreen<RamMk49Menu> {
 

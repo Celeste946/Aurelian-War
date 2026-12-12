@@ -18,32 +18,24 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * 鼠标输入的四类接管：
- * <ul>
- *   <li><b>turnPlayer（J-20/F-14 第一人称）</b>：取消原版 20Hz 消费——鼠标位移
- *       已由 {@code JetCameraFollower} 在渲染帧通过 {@link MouseHandlerAccessor}
- *       直接排空（优化①，延迟 0~50ms → 0~16ms）；这里只拦原版，防止同一份
- *       位移被 tick 再用一次；</li>
- *   <li><b>onPress</b>：载具模态下把原始鼠标按键喂给本地键表，并吞掉原版点击；</li>
- *   <li><b>onScroll</b>：B-2 弹舱轮 / AH-64 换座接管，其余模态滚轮一律吞掉。</li>
- * </ul>
+ * - turnPlayer（J-20/F-14 第一人称）：取消原版 20Hz 消费，鼠标位移已由 {@code JetCameraFollower} 在渲染帧通过 {@link MouseHandlerAccessor} 直接排空（优化①，延迟 0~50ms → 0~
+ * 16ms）；这里只拦原版，防止同一份位移被 tick 再用一次；
+ * - onPress：载具模态下把原始鼠标按键喂给本地键表，并吞掉原版点击；
+ * - onScroll：B-2 弹舱轮 / AH-64 换座接管，其余模态滚轮一律吞掉。
  *
- * <p>{@code MouseHandler.turnPlayer()} 在 1.20.1 无参数：它读取本帧累积的
- * {@code accumulatedDX/DY}、按灵敏度换算后调用 {@code player.turn(...)}。
- * 这里在 HEAD 取消原逻辑；累积量本身由渲染帧排空（零丢失：tick 落在两帧之间时，
- * 残留位移会被下一帧的排空收走）。
+ * {@code MouseHandler.turnPlayer()} 在 1.20.1 无参数：它读取本帧累积的 {@code accumulatedDX/DY}、按灵敏度换算后调用 {@code player.turn(...)}。这里在 HEAD 取消原逻辑；累积量本
+ * 身由渲染帧排空（零丢失：tick 落在两帧之间时，残留位移会被下一帧的排空收走）。
  */
 @Mixin(MouseHandler.class)
 public abstract class MouseHandlerMixin {
 
     /**
-     * <b>J-20/F-14 第一人称：取消原版鼠标消费</b>（对齐 SuperbWarfare 的 freeCamera）。
+     * J-20/F-14 第一人称：取消原版鼠标消费（对齐 SuperbWarfare 的 freeCamera）。
      *
-     * <p>不直接把鼠标位移交给 {@code player.turn}，而是由
-     * {@link JetCameraFollower} 在渲染帧上做灵敏度缩放（含响应曲线）、
-     * 非对称平滑与缓慢回中。条件判定与渲染帧排空侧保持逐项一致——
-     * 凡是这里取消的帧，排空侧必然接管；反之亦然。
+     * 不直接把鼠标位移交给 {@code player.turn}，而是由 {@link JetCameraFollower} 在渲染帧上做灵敏度缩放（含响应曲线）、非对称平滑与缓慢回中。条件判定与渲染帧排空侧保持逐项一致
+     * ，凡是这里取消的帧，排空侧必然接管；反之亦然。
      *
-     * <p>只在「驾驶喷气机 + 第一人称 + 未打开界面」时接管；其余情况原版逻辑不变。
+     * 只在「驾驶喷气机 + 第一人称 + 未打开界面」时接管；其余情况原版逻辑不变。
      */
     @Inject(method = "turnPlayer", at = @At("HEAD"), cancellable = true)
     private void icbm$j20FreeLook(CallbackInfo ci) {
@@ -62,12 +54,10 @@ public abstract class MouseHandlerMixin {
     }
 
     /**
-     * <b>载具模态：GLFW 原始鼠标按键前置捕获</b>。
+     * 载具模态：GLFW 原始鼠标按键前置捕获。
      *
-     * <p>与原版 KeyMapping 的 {@code KeyMapping.set/click} 相比，这里的 HEAD 取消
-     * 更早：载具上按左/右键不会再被原版当成攻击/使用，其他模组注册在鼠标上的
-     * KeyBinding 也不会触发。载具自己的武器/镜头逻辑从
-     * {@link VehicleInputMode} 的本地键表读取，不经过原版点击队列。
+     * 与原版 KeyMapping 的 {@code KeyMapping.set/click} 相比，这里的 HEAD 取消更早：载具上按左/右键不会再被原版当成攻击/使用，其他模组注册在鼠标上的 KeyBinding 也不会触发。
+     * 载具自己的武器/镜头逻辑从 {@link VehicleInputMode} 的本地键表读取，不经过原版点击队列。
      */
     @Inject(method = "onPress", at = @At("HEAD"), cancellable = true)
     private void icbm$vehicleModalPress(long window, int button, int action,
@@ -79,14 +69,11 @@ public abstract class MouseHandlerMixin {
 
     /**
      * 滚轮的三种归属（按顺序判定，互斥）：
-     * <ol>
-     *   <li>B-2：右下角弹舱轮切弹种；</li>
-     *   <li>AH-64 / F-14：驾驶位 / 副驾驶位切换（2 秒冷却）；</li>
-     *   <li>载具模态：其余情况一律吞掉，避免驾驶中快捷栏跳格。</li>
-     * </ol>
+     * - B-2：右下角弹舱轮切弹种；
+     * - AH-64 / F-14：驾驶位 / 副驾驶位切换（2 秒冷却）；
+     * - 载具模态：其余情况一律吞掉，避免驾驶中快捷栏跳格。
      *
-     * <p>合并在<b>同一个注入</b>里而不是三条独立 HEAD 注入：Mixin 不保证同一目标
-     * 上多个 HEAD 注入的执行顺序，拆开会出现「模态先取消、弹舱轮永远收不到滚轮」。
+     * 合并在同一个注入里而不是三条独立 HEAD 注入：Mixin 不保证同一目标上多个 HEAD 注入的执行顺序，拆开会出现「模态先取消、弹舱轮永远收不到滚轮」。
      */
     @Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
     private void icbm$vehicleScroll(long window, double xOffset, double yOffset,
@@ -95,7 +82,7 @@ public abstract class MouseHandlerMixin {
             ci.cancel();
             return;
         }
-        // F-14：滚轮切换武器模式（机炮 ↔ 导弹）。必须排在换座之前 ——
+        // F-14：滚轮切换武器模式（机炮 ↔ 导弹）。必须排在换座之前，
         // F-14 的滚轮语义已从「换座」改成「切武器」，换座移到了 SEAT_SWITCH 键。
         if (icbm$f14WeaponScroll(yOffset)) {
             ci.cancel();
@@ -119,8 +106,7 @@ public abstract class MouseHandlerMixin {
     /**
      * F-14 驾驶员的滚轮 → 武器模式切换。
      *
-     * <p>只在「坐在 F-14 上 + 无界面 + 有滚轮增量」时消费：两个模式来回切，
-     * 上滚 = 机炮、下滚 = 导弹。真正的动画在 {@code F14WeaponPanel} 里按帧推进。
+     * 只在「坐在 F-14 上 + 无界面 + 有滚轮增量」时消费：两个模式来回切，上滚 = 机炮、下滚 = 导弹。真正的动画在 {@code F14WeaponPanel} 里按帧推进。
      */
     private static boolean icbm$f14WeaponScroll(double yOffset) {
         if (yOffset == 0.0D) {

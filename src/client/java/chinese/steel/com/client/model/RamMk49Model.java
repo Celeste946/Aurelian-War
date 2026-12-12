@@ -8,9 +8,7 @@ import software.bernie.geckolib.model.GeoModel;
 /**
  * RAM Mk 49 的 GeckoLib 模型绑定。
  *
- * <p>资源路径按 GeckoLib 约定：
- * {@code assets/<modid>/geo/ram_mk49.geo.json}、
- * {@code assets/<modid>/animations/ram_mk49.animation.json}、
+ * 资源路径按 GeckoLib 约定：{@code assets/<modid>/geo/ram_mk49.geo.json}、{@code assets/<modid>/animations/ram_mk49.animation.json}、
  * {@code assets/<modid>/textures/block/ram_mk49.png}。
  */
 public class RamMk49Model extends GeoModel<RamMk49BlockEntity> {

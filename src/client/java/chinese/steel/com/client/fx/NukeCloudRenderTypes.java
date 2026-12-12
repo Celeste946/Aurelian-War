@@ -9,19 +9,14 @@ import net.minecraft.resources.ResourceLocation;
 
 /**
  * 核爆蘑菇云的渲染类型。
+ * - CUSTOM：自研 {@code nuke_cloud} 程序，片元做 fbm 湍流侵蚀 + 白热核心；
+ * - COMPAT：光影包启用 / 自研程序未加载时，回退到原版发光半透明实体程序。
  *
- * <ul>
- *   <li><b>CUSTOM</b>：自研 {@code nuke_cloud} 程序，片元做 fbm 湍流侵蚀 + 白热核心；</li>
- *   <li><b>COMPAT</b>：光影包启用 / 自研程序未加载时，回退到原版发光半透明实体程序。</li>
- * </ul>
+ * 两者共用 {@link DefaultVertexFormat#NEW_ENTITY} 与同一份几何：位置/颜色/UV，UV2 携带 {@code seed | heat<<8, age} 给自研片元着色器；原版程序忽略 UV2，因此兼容路径不需要重复写
+ * 一套顶点。
  *
- * <p>两者共用 {@link DefaultVertexFormat#NEW_ENTITY} 与同一份几何：
- * 位置/颜色/UV，UV2 携带 {@code seed | heat<<8, age} 给自研片元着色器；
- * 原版程序忽略 UV2，因此兼容路径不需要重复写一套顶点。
- *
- * <p><b>深度</b>：使用 {@code COLOR_DEPTH_WRITE}。光影包的体积云在 composite 阶段
- * 依赖深度缓冲判断遮挡；只写颜色不写深度会让蘑菇云被云海"透明化"。
- * 烟团按距离排序（affectsSorting=true），所以写深度不会出现大面积的错误自遮挡。
+ * 深度：使用 {@code COLOR_DEPTH_WRITE}。光影包的体积云在 composite 阶段依赖深度缓冲判断遮挡；只写颜色不写深度会让蘑菇云被云海"透明化"。烟团按距离排序（affectsSorting=true），所以
+ * 写深度不会出现大面积的错误自遮挡。
  */
 public final class NukeCloudRenderTypes extends RenderType {
 

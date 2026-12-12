@@ -7,22 +7,17 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * <b>洲际打击命中提示（聊天栏）</b>。
+ * 洲际打击命中提示（聊天栏）。
  *
- * <p>替代原先屏幕中上方的 7 秒「命中确认」横幅（{@code IcbmImpactHud}）：
- * 面板会遮挡视野、压迫飞行/驾驶时的画面，而这只是一条事后通知 —— 放进聊天栏即可，
- * 翻记录也能回看。
+ * 替代原先屏幕中上方的 7 秒「命中确认」横幅（{@code IcbmImpactHud}）：面板会遮挡视野、压迫飞行/驾驶时的画面，而这只是一条事后通知，放进聊天栏即可，翻记录也能回看。
  *
- * <h2>数据来源</h2>
- * 服务端在引爆时对同世界所有玩家广播一次 {@link IcbmStatusPayload#PHASE_IMPACT}
- * （复用状态包：{@code x/y/z} = 实际爆点、{@code speed} = 飞行 tick 数、
- * {@code totalRange} = 发射点到目标的距离）。这里把同样的四项信息拼成一行：
- * 落点、射程、飞行时间、命中偏差。
+ * 数据来源
+ * 服务端在引爆时对同世界所有玩家广播一次 {@link IcbmStatusPayload#PHASE_IMPACT} （复用状态包：{@code x/y/z} = 实际爆点、{@code speed} = 飞行 tick 数、{@code totalRange} = 发
+ * 射点到目标的距离）。这里把同样的四项信息拼成一行：落点、射程、飞行时间、命中偏差。
  *
- * <p>接收者范围与旧横幅完全一致（同世界所有在线玩家），几格外的旁观者与
- * 几千格外的发射者都能看到「打到了、打了多远、飞了多久」。
+ * 接收者范围与旧横幅完全一致（同世界所有在线玩家），几格外的旁观者与几千格外的发射者都能看到「打到了、打了多远、飞了多久」。
  *
- * <p>纯表现层，不参与任何弹道/伤害结算。
+ * 纯表现层，不参与任何弹道/伤害结算。
  */
 public final class IcbmImpactNotifier {
 
@@ -31,8 +26,7 @@ public final class IcbmImpactNotifier {
 
     /**
      * 在玩家聊天栏打印一行命中提示。
-     *
-     * @param player  接收者（本地玩家）
+     * @param player 接收者（本地玩家）
      * @param payload PHASE_IMPACT 状态包
      */
     public static void announce(Player player, IcbmStatusPayload payload) {

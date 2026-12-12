@@ -31,30 +31,20 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 /**
- * <b>残骸状态中枢（客户端）</b> —— 燃烧进度、机体尺寸、区域解体，三者共用一份
- * 按实体弱键缓存的状态，避免每个特效模块各算一遍、各记一套「首帧时刻」。
+ * 残骸状态中枢（客户端），燃烧进度、机体尺寸、区域解体，三者共用一份按实体弱键缓存的状态，避免每个特效模块各算一遍、各记一套「首帧时刻」。
  *
- * <h2>为什么需要它</h2>
- * 旧实现里燃烧进度只存在于 {@code WreckFireFx.FIRST_SEEN}，焦黑是布尔开关、
- * 火焰半径是手写常量、解体根本不存在。现在：
- * <ul>
- *   <li>{@link #progress(Entity)} —— 统一的 0..1 时间轴，火焰 / 烟 / 焦黑 / 解体全读它；</li>
- *   <li>{@link #extents(Entity)} —— 从烘焙网格包围盒推真实翼展与机高，
- *       替代 {@code getBbWidth()*0.5} 那种「火焰只盖住机身中线」的估算；</li>
- *   <li>{@link #cut()} / {@link #hidden()} —— 被拆走的网格区域与整件部件，
- *       由 {@code IcbmMesh} 在主体绘制时剔除；</li>
- *   <li>{@link #draw} —— 用<b>同一份几何</b>把拆走的部分画成飞出的碎片（零新资产）。</li>
- * </ul>
+ * 旧实现里燃烧进度只存在于 {@code WreckFireFx.FIRST_SEEN}，焦黑是布尔开关、火焰半径是手写常量、解体根本不存在。现在：
+ * - {@link #progress(Entity)}，统一的 0..1 时间轴，火焰 / 烟 / 焦黑 / 解体全读它；
+ * - {@link #extents(Entity)}，从烘焙网格包围盒推真实翼展与机高，替代 {@code getBbWidth()*0.5} 那种「火焰只盖住机身中线」的估算；
+ * - {@link #cut()} / {@link #hidden()}，被拆走的网格区域与整件部件，由 {@code IcbmMesh} 在主体绘制时剔除；
+ * - {@link #draw}，用同一份几何把拆走的部分画成飞出的碎片（零新资产）。
  *
- * <h2>碎片为什么是「闭式解」而不是逐帧积分</h2>
- * 位置只由「撞击后经过的秒数」决定（{@code p = v₀t + ½gt²}），不保存速度状态。
- * 这样任何一帧、任何帧率下算出的结果都一致，重进视距也不会跳变；
- * 落地时刻一次性解出后冻结，后续只是姿态停转。
+ * 碎片为什么是「闭式解」而不是逐帧积分
+ * 位置只由「撞击后经过的秒数」决定（{@code p = v₀t + ½gt²}），不保存速度状态。这样任何一帧、任何帧率下算出的结果都一致，重进视距也不会跳变；落地时刻一次性解出后冻结，后续只是姿态
+ * 停转。
  *
- * <h2>为什么偏移量要换到模型空间</h2>
- * 碎片在<b>世界空间</b>飞（受重力），但绘制时 pose 已被实体姿态旋转过。
- * 直接把世界位移 {@code d} 塞进 {@code pose.translate} 会沿机体轴飞出去 ——
- * 必须用姿态四元数的逆把 {@code d} 转回模型空间（{@code d_m = R⁻¹·d}）。
+ * 碎片在世界空间飞（受重力），但绘制时 pose 已被实体姿态旋转过。直接把世界位移 {@code d} 塞进 {@code pose.translate} 会沿机体轴飞出去，必须用姿态四元数的逆把 {@code d} 转回模型空
+ * 间（{@code d_m = R⁻¹·d}）。
  */
 public final class WreckShell {
 
@@ -83,8 +73,7 @@ public final class WreckShell {
     /**
      * 机体尺寸：优先读烘焙网格包围盒，网格未加载时退回 {@link WreckFx} 的常量。
      *
-     * <p>这一步是「火焰只盖住机身」问题的根：F-22 实体 hitbox 宽 5.5、真实翼展 14，
-     * 用 hitbox 推半径会差 2.5 倍。网格包围盒是唯一权威来源。
+     * 这一步是「火焰只盖住机身」问题的根：F-22 实体 hitbox 宽 5.5、真实翼展 14，用 hitbox 推半径会差 2.5 倍。网格包围盒是唯一权威来源。
      */
     public static Extents extents(Entity e) {
         IcbmMesh mesh = meshOf(e);
@@ -247,10 +236,7 @@ public final class WreckShell {
 
     /**
      * 解体规则（模型空间 AABB + 初速 + 自旋）。
-     *
-     * @param parts 参与该碎片的部件名：区域碎片固定 {@code {"body"}}；
-     *              整件碎片可以带附件（F-14 的机翼 + 襟翼必须同组，
-     *              否则翼被撕走后襟翼会悬在半空）
+     * @param parts 参与该碎片的部件名：区域碎片固定 {@code {"body"}}； 整件碎片可以带附件（F-14 的机翼 + 襟翼必须同组， 否则翼被撕走后襟翼会悬在半空）
      */
     private record Spec(String[] parts, boolean whole, float[] box,
                         float vx, float vy, float spin,
@@ -260,8 +246,7 @@ public final class WreckShell {
     /**
      * 取残骸状态；首次调用时按机型和本地首帧时刻建表。
      *
-     * <p>「本地首帧」是客户端唯一能拿到的时间零点：服务端不额外发计时包，
-     * 进视距较晚的玩家会看到稍快的重播 —— 与旧实现同一取舍，成本为零。
+     * 「本地首帧」是客户端唯一能拿到的时间零点：服务端不额外发计时包，进视距较晚的玩家会看到稍快的重播，与旧实现同一取舍，成本为零。
      */
     public static State state(Entity e) {
         State st = STATES.get(e);
@@ -307,11 +292,9 @@ public final class WreckShell {
     }
 
     /**
-     * 各机型的解体规则 —— 只拆「被撕开时最显眼」的部分：
-     * 外侧翼面（区域切割）或整件部件（F-14 的 wingL/R、AH-64 的旋翼）。
+     * 各机型的解体规则，只拆「被撕开时最显眼」的部分：外侧翼面（区域切割）或整件部件（F-14 的 wingL/R、AH-64 的旋翼）。
      *
-     * <p>F-22 / J-20 / B-2 的机翼烘在 {@code body} 这个大三角形汤里，没有独立部件，
-     * 只能按模型空间 AABB 切；F-14 的机翼是独立部件（可变后掠翼），整件拆更干净。
+     * F-22 / J-20 / B-2 的机翼烘在 {@code body} 这个大三角形汤里，没有独立部件，只能按模型空间 AABB 切；F-14 的机翼是独立部件（可变后掠翼），整件拆更干净。
      */
     private static List<Spec> specsFor(Entity e) {
         List<Spec> out = new ArrayList<>(4);
@@ -331,7 +314,7 @@ public final class WreckShell {
                     4.0F, 2.4F, 2.9F, 0.2F, 0.1F, 1.0F));
         } else if (e instanceof F14Entity) {
             // 整件机翼：后掠翼是独立部件，拆走后保留全动平尾与垂尾。
-            // ⚠️ 襟翼必须同组：只拆 wingL/R 会让 flapL/R 悬在空中。
+            // 襟翼必须同组：只拆 wingL/R 会让 flapL/R 悬在空中。
             out.add(new Spec(new String[]{"wingL", "flapL"}, true,
                     new float[]{-7.0F, 1.6F, 0.2F, -1.7F, 1.85F, 3.1F},
                     -4.6F, 2.2F, 4.2F, 0.3F, 0.2F, 1.0F));
@@ -358,11 +341,10 @@ public final class WreckShell {
 
     /**
      * 画出一架残骸的所有解体碎片（必须在主体绘制之后、同一份 pose 之内调用）。
-     *
-     * @param e      残骸实体
-     * @param mesh   该实体的网格
-     * @param vc     与主体同一个 {@code VertexConsumer}（同贴图同渲染类型）
-     * @param light  光照图（碎片同样走残骸的焦黑/自发光规则）
+     * @param e 残骸实体
+     * @param mesh 该实体的网格
+     * @param vc 与主体同一个 {@code VertexConsumer}（同贴图同渲染类型）
+     * @param light 光照图（碎片同样走残骸的焦黑/自发光规则）
      * @param partial 帧内插值（碎片位置逐帧连续）
      */
     public static void draw(Entity e, IcbmMesh mesh, PoseStack pose,

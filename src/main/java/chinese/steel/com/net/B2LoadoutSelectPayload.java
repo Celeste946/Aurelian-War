@@ -8,7 +8,7 @@ import net.minecraft.network.FriendlyByteBuf;
 /**
  * 客户端 → 服务端：在 B-2 挂载界面里选定弹种。
  *
- * <p>服务端会校验「玩家确实在机体附近」再写入同步字段，客户端不能凭空改别人的挂载。
+ * 服务端会校验「玩家确实在机体附近」再写入同步字段，客户端不能凭空改别人的挂载。
  */
 public record B2LoadoutSelectPayload(int entityId, int bombType) implements FabricPacket {
 

@@ -33,48 +33,28 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * <b>洲际导弹（独立实体）· 惯性弹道版</b>。
+ * 洲际导弹（独立实体）· 惯性弹道版。
  *
- * <h2>三阶段弹道</h2>
- * <ol>
- *   <li><b>BOOST</b>（0~100 tick）：垂直离筒 → 程序转弯（gravity turn）。
- *       推力沿速度方向、速度从 0.45 线性增到关机速度；前 16 tick 保持垂直，
- *       之后按 smoothstep 把机体轴压向关机方向 —— 与真实火箭一样由姿态程序
- *       逐渐压低，而不是每 tick 硬设一个俯仰角。</li>
- *   <li><b>COAST</b>（关机后）：<b>纯惯性抛物线</b>。关机瞬间以关机点为起点
- *       解算一条在 {@code T} tick 后精确通过目标点的真空弹道
- *       {@code vx = R/T, vy = (Δy)/T + g·T/2}，之后每 tick 只做
- *       {@code velocity.y -= g}，<b>没有推力、没有转向、没有 S 形摆动</b>。
- *       姿态只是被动跟随速度矢量（真实弹头中段本来就是惯性飞行）。</li>
- *   <li><b>TERMINAL</b>（再入）：恢复放大重力 + 大气阻力，弹头以有限权限
- *       末制导修正阻力/地形高度带来的偏差，加热值上升驱动等离子辉光。</li>
- * </ol>
+ * 三阶段弹道
+ * - BOOST（0~100 tick）：垂直离筒 → 程序转弯（gravity turn）。推力沿速度方向、速度从 0.45 线性增到关机速度；前 16 tick 保持垂直，之后按 smoothstep 把机体轴压向关机方向，与真实火
+ * 箭一样由姿态程序逐渐压低，而不是每 tick 硬设一个俯仰角。
+ * - COAST（关机后）：纯惯性抛物线。关机瞬间以关机点为起点解算一条在 {@code T} tick 后精确通过目标点的真空弹道 {@code vx = R/T, vy = (Δy)/T + g·T/2}，之后每 tick 只做
+ * {@code velocity.y -= g}，没有推力、没有转向、没有 S 形摆动。姿态只是被动跟随速度矢量（真实弹头中段本来就是惯性飞行）。
+ * - TERMINAL（再入）：恢复放大重力 + 大气阻力，弹头以有限权限末制导修正阻力/地形高度带来的偏差，加热值上升驱动等离子辉光。
  *
- * <h2>缩尺世界等效重力（关键设计）</h2>
- * 真实 ICBM 的拱顶约是射程的 1/6；MC 的建筑高度只有 320 格，若照搬真实
- * 重力与速度，几千格射程的拱顶会冲到几千格高、飞出可视范围。因此重力由
- * <b>射程与期望拱顶反解</b>：{@code g = 8·apogee/T²}（抛物线拱顶 = g·T²/8），
- * 期望中段拱顶增量 {@code clamp(射程×0.18, 46, 240)}。结果：近距低平、
- * 远距高抛，叠加助推段爬升后总高度约 200~420 格（MC 的建筑高度只限制
- * 方块，实体可在更高处渲染，跟拍相机仍能覆盖）。远距射程的拱顶/射程比
- * 因此小于真实值，这是为了让弹道在游戏视距内保持可辨认的取舍。
- * 这是「缩尺地球」的等效参数，不是物理常数，注释与离线仿真脚本必须同步。
+ * 缩尺世界等效重力（关键设计）
+ * 真实 ICBM 的拱顶约是射程的 1/6；MC 的建筑高度只有 320 格，若照搬真实重力与速度，几千格射程的拱顶会冲到几千格高、飞出可视范围。因此重力由射程与期望拱顶反解：
+ * {@code g = 8·apogee/T²}（抛物线拱顶 = g·T²/8），期望中段拱顶增量 {@code clamp(射程×0.18, 46, 240)}。结果：近距低平、远距高抛，叠加助推段爬升后总高度约 200~420 格（MC 的建
+ * 筑高度只限制方块，实体可在更高处渲染，跟拍相机仍能覆盖）。远距射程的拱顶/射程比因此小于真实值，这是为了让弹道在游戏视距内保持可辨认的取舍。这是「缩尺地球」的等效参数，不是物理常数，
+ * 注释与离线仿真脚本必须同步。
  *
- * <h2>超远打击链路</h2>
- * <ul>
- *   <li>构造时按射程算出自适应寿命（上限 12000 tick），不再用固定 2400 tick
- *       把远距弹道拦腰截断；</li>
- *   <li>为<b>落点</b>申请独立区块票据（radius 2），飞行途中就把几千格外的
- *       目标区块生成/加载好，引爆时地形才真的会被炸开；</li>
- *   <li>末段用 {@code WORLD_SURFACE} 高度图一次性修正标称落点高度，
- *       吸收「未侦察区域只能用生成基准高度」带来的误差；</li>
- *   <li>命中判定改为「本 tick 位移线段到目标点的最近距离」，避免高速
- *       （4.5 格/tick）一步跨过 4 格近炸半径而漏判；</li>
- *   <li>引爆广播 {@code PHASE_IMPACT} 命中状态 + 全局表现事件，让几千格外的
- *       发射者也能收到明确反馈。</li>
- * </ul>
- *
- * <p><b>服务端权威</b>：位置/阶段/加热全部服务端计算，客户端只负责渲染与特效。
+ * 超远打击链路
+ * - 构造时按射程算出自适应寿命（上限 12000 tick），不再用固定 2400 tick 把远距弹道拦腰截断；
+ * - 为落点申请独立区块票据（radius 2），飞行途中就把几千格外的目标区块生成/加载好，引爆时地形才真的会被炸开；
+ * - 末段用 {@code WORLD_SURFACE} 高度图一次性修正标称落点高度，吸收「未侦察区域只能用生成基准高度」带来的误差；
+ * - 命中判定改为「本 tick 位移线段到目标点的最近距离」，避免高速（4.5 格/tick）一步跨过 4 格近炸半径而漏判；
+ * - 引爆广播 {@code PHASE_IMPACT} 命中状态 + 全局表现事件，让几千格外的发射者也能收到明确反馈。
+ * 服务端权威：位置/阶段/加热全部服务端计算，客户端只负责渲染与特效。
  */
 public class IcbmMissileEntity extends Entity {
 
@@ -82,10 +62,7 @@ public class IcbmMissileEntity extends Entity {
     public static final int BOOST_TICKS = 100;
     /** 助推段中保持纯垂直的 tick 数（离筒/清障）。 */
     private static final int VERTICAL_TICKS = 16;
-    /**
-     * 寿命硬上限（10 分钟）。实际寿命由射程动态计算，见 {@link #lifeTicks}；
-     * 这个常量只作为绝对兜底与诊断命令的循环上限。
-     */
+    /** 寿命硬上限（10 分钟）。实际寿命由射程动态计算，见 {@link #lifeTicks}；这个常量只作为绝对兜底与诊断命令的循环上限。 */
     public static final int MAX_LIFE_TICKS = 12000;
 
     // ---- 射程自适应速度 ----
@@ -135,16 +112,12 @@ public class IcbmMissileEntity extends Entity {
             SynchedEntityData.defineId(IcbmMissileEntity.class, EntityDataSerializers.BOOLEAN);
 
     /**
-     * 结构完整度上限：防空火力（近防炮 / 直升机机炮）每命中一次扣一截，
-     * <b>归零才解体</b>。旧实现是「命中一次直接 {@code intercept()}」，
-     * 20 发/s 的近防炮几乎在第一个点射里就能把导弹打下来。
+     * 结构完整度上限：防空火力（近防炮 / 直升机机炮）每命中一次扣一截，归零才解体。旧实现是「命中一次直接 {@code intercept()}」，20 发/s 的近防炮几乎在第一个点射里就能把导弹打下
+     * 来。
      *
-     * <p>标定：单发 30mm 扣 6 点 → 需要 34 次命中。典型来袭几何（目标在炮位附近，
-     * 从 180 格球面飞到爆点）下，一门 1130 的期望命中数随弹速变化：
-     * 4.5 格/t ≈ 7 次、3 格/t ≈ 11 次、2 格/t ≈ 16 次、1.2 格/t ≈ 27 次 ——
-     * <b>一门打不下来任何速度的洲际导弹</b>；两门能拦下 ≤2 格/t 的慢速弹，
-     * 4.5 格/t 的高速弹要三门。
-     * 详见 {@code tools/ciws_ballistic_sim.py} 第 6 节。
+     * 标定：单发 30mm 扣 6 点 → 需要 34 次命中。典型来袭几何（目标在炮位附近，从 180 格球面飞到爆点）下，一门 1130 的期望命中数随弹速变化：4.5 格/t ≈ 7 次、3 格/t ≈ 11 次、
+     * 2 格/t ≈ 16 次、1.2 格/t ≈ 27 次，一门打不下来任何速度的洲际导弹；两门能拦下 ≤2 格/t 的慢速弹，4.5 格/t 的高速弹要三门。详见 {@code tools/ciws_ballistic_sim.py} 第
+     * 6 节。
      */
     public static final float MAX_INTEGRITY = 200.0F;
 
@@ -308,10 +281,8 @@ public class IcbmMissileEntity extends Entity {
     /**
      * 构造时解算整条弹道计划（纯数学，客户端/服务端结果完全一致）。
      *
-     * <p>三次不动点迭代：先猜一个关机方向 → 数值预演 100 tick 助推段得到关机点
-     * → 以关机点为起点解惯性初速 → 用该初速方向作为新的关机方向再预演。
-     * 收敛后 BOOST 的末速度方向与大小恰好等于 COAST 初速，关机瞬间不出现
-     * 「速度突然拐弯」；关机时再用真实位置重解一次，吸收任何数值差异。
+     * 三次不动点迭代：先猜一个关机方向 → 数值预演 100 tick 助推段得到关机点 → 以关机点为起点解惯性初速 → 用该初速方向作为新的关机方向再预演。收敛后 BOOST 的末速度方向与大小恰
+     * 好等于 COAST 初速，关机瞬间不出现「速度突然拐弯」；关机时再用真实位置重解一次，吸收任何数值差异。
      */
     private void planBallistic(Vec3 start) {
         double dx = this.target.x - start.x;
@@ -371,9 +342,8 @@ public class IcbmMissileEntity extends Entity {
     }
 
     /**
-     * 关机点弹道解算：以真实关机位置为起点，求一条在 {@code coastTicks} tick
-     * 后精确通过目标点的真空抛物线初速。
-     * {@code y(T) = y0 + vy·T − g·T²/2 = yTarget} ⇒ {@code vy = Δy/T + g·T/2}。
+     * 关机点弹道解算：以真实关机位置为起点，求一条在 {@code coastTicks} tick 后精确通过目标点的真空抛物线初速。{@code y(T) = y0 + vy·T − g·T²/2 = yTarget} ⇒
+     * {@code vy = Δy/T + g·T/2}。
      */
     private void planCoast() {
         Vec3 p = this.position();
@@ -562,9 +532,7 @@ public class IcbmMissileEntity extends Entity {
     }
 
     /**
-     * 落点高度修正：目标区块由落点票据提前加载好之后，用真实
-     * {@code WORLD_SURFACE} 高度替换「未侦察区域」的生成基准高度。
-     * 只在末段前触发一次，竖直偏差交给 TERMINAL 末制导吸收。
+     * 落点高度修正：目标区块由落点票据提前加载好之后，用真实 {@code WORLD_SURFACE} 高度替换「未侦察区域」的生成基准高度。只在末段前触发一次，竖直偏差交给 TERMINAL 末制导吸收。
      */
     private void refineImpactHeight() {
         if (this.impactHeightFixed || this.dryRun
@@ -667,8 +635,7 @@ public class IcbmMissileEntity extends Entity {
     }
 
     /**
-     * 被防空火力命中一次：扣结构完整度，<b>只有打到 0 才解体</b>。
-     *
+     * 被防空火力命中一次：扣结构完整度，只有打到 0 才解体。
      * @param damage 本次命中扣除的点数（30mm 高爆弹取 6）
      * @return true 表示这一发打穿了，弹体已解体
      */
@@ -711,7 +678,7 @@ public class IcbmMissileEntity extends Entity {
     /**
      * 核爆：原版爆炸 + 冲击波杀伤 + 命中状态广播 + 全局表现事件。
      *
-     * <p>{@code dryRun}（selftest）时只标记引爆并清理跟踪/票据，不产生世界副作用。
+     * {@code dryRun}（selftest）时只标记引爆并清理跟踪/票据，不产生世界副作用。
      */
     private void detonate(Vec3 at) {
         if (this.detonated) {
@@ -734,11 +701,9 @@ public class IcbmMissileEntity extends Entity {
     }
 
     /**
-     * 推送一次实时状态给<b>发射者及其同载具乘员</b>（5Hz）。
+     * 推送一次实时状态给发射者及其同载具乘员（5Hz）。
      *
-     * <p>飞行状态只有发射者的 HUD/跟拍会读；旧实现发给同维度所有人，
-     * 100 人在线、2 枚在飞时每秒 1000 个包，其中 98% 是纯噪音。
-     * 命中事件走 {@link #broadcastImpact}（仍然全局广播）。
+     * 飞行状态只有发射者的 HUD/跟拍会读；旧实现发给同维度所有人，100 人在线、2 枚在飞时每秒 1000 个包，其中 98% 是纯噪音。命中事件走 {@link #broadcastImpact}（仍然全局广播）。
      */
     private void broadcastStatus(int phase) {
         if (!(this.level() instanceof ServerLevel sl) || sl.players().isEmpty()) {
@@ -747,7 +712,7 @@ public class IcbmMissileEntity extends Entity {
         if (this.ownerUuid == null) {
             return;
         }
-        // ownerUuid 是**发射车实体的 UUID**（见构造函数），不是玩家 UUID。
+        // ownerUuid 是发射车实体的 UUID（见构造函数），不是玩家 UUID。
         // 先解析回载具，再取它的驾驶员；直接 getPlayerByUUID 永远返回 null。
         Entity launcher = sl.getEntity(this.ownerUuid);
         Player ownerPlayer = null;
@@ -777,8 +742,7 @@ public class IcbmMissileEntity extends Entity {
     }
 
     /**
-     * 命中确认：复用状态包的 {@code speed} 字段携带飞行 tick 数，
-     * {@code x/y/z} 携带实际爆点，客户端据此显示「命中 / 射程 / 飞行时间」横幅。
+     * 命中确认：复用状态包的 {@code speed} 字段携带飞行 tick 数，{@code x/y/z} 携带实际爆点，客户端据此显示「命中 / 射程 / 飞行时间」横幅。
      */
     private void broadcastImpact(Vec3 at) {
         if (!(this.level() instanceof ServerLevel sl) || sl.players().isEmpty()) {
@@ -798,9 +762,8 @@ public class IcbmMissileEntity extends Entity {
     // ---------------------------------------------------------------- 区块票据
 
     /**
-     * 落点票据：radius 2，让几千格外的目标区块在导弹飞行途中就生成/加载完。
-     * 这是「超远打击能真正炸开地形」的前提；没有它，原版 explode 在未加载
-     * 区块上什么也破坏不了。幂等，重复调用只做一次 ChunkPos 比较。
+     * 落点票据：radius 2，让几千格外的目标区块在导弹飞行途中就生成/加载完。这是「超远打击能真正炸开地形」的前提；没有它，原版 explode 在未加载区块上什么也破坏不了。幂等，重复调用
+     * 只做一次 ChunkPos 比较。
      */
     private void ensureTargetTicket() {
         if (this.dryRun || !(this.level() instanceof ServerLevel sl)) {
@@ -828,14 +791,11 @@ public class IcbmMissileEntity extends Entity {
     }
 
     /**
-     * 弹体沿途票据：<b>radius 必须 ≥ 2</b>。
+     * 弹体沿途票据：radius 必须 ≥ 2。
      *
-     * <p>{@code addRegionTicket} 给中心区块的等级是 {@code 33 − radius}：
-     * radius 2 → 31 = {@code ENTITY_TICKING}；radius 1 → 32 = 仅 {@code TICKING}。
-     * 上一轮为减负改成 1 后，导弹飞出玩家模拟距离时所在区块达不到实体 tick
-     * 等级，实体会被区块管理器卸载/序列化 —— 弹道随之停止，5Hz 状态包断流，
-     * 跟拍相机 40 tick 后自动退出（用户看到的「飞出加载区就不显示、无法运作」）。
-     * 正确性优先于沿途 I/O：恢复 radius 2，且只在跨区块时换票。
+     * {@code addRegionTicket} 给中心区块的等级是 {@code 33 − radius}：radius 2 → 31 = {@code ENTITY_TICKING}；radius 1 → 32 = 仅 {@code TICKING}。上一轮为减负改成 1
+     * 后，导弹飞出玩家模拟距离时所在区块达不到实体 tick 等级，实体会被区块管理器卸载/序列化，弹道随之停止，5Hz 状态包断流，跟拍相机 40 tick 后自动退出（用户看到的「飞出加载区就不
+     * 显示、无法运作」）。正确性优先于沿途 I/O：恢复 radius 2，且只在跨区块时换票。
      */
     private void refreshChunkTicket() {
         if (!(this.level() instanceof ServerLevel sl)) {
@@ -862,24 +822,17 @@ public class IcbmMissileEntity extends Entity {
     }
 
     /**
-     * <b>移除即清理（结构性保障）</b>——把「票据 / 强引用必须成对释放」从
-     * 代码审查契约变成运行时保证。
+     * 移除即清理（结构性保障），把「票据 / 强引用必须成对释放」从代码审查契约变成运行时保证。
      *
-     * <p>原先依赖三条显式路径（`detonate` / `intercept` / `globalAdvance` 的
-     * `isRemoved` 分支）调用 {@code releaseChunkTicket + releaseTargetTicket +
-     * IcbmFlightTicker.untrack}。新增「残骸消失」「超时清场」「维度切换」这类
-     * 分支时一旦漏掉，后果是<b>静默的</b>：区块票据一直挂在 ChunkMap 上，
-     * {@code ConcurrentHashMap.newKeySet()} 强引用的实体永远无法 GC。
+     * 原先依赖三条显式路径（`detonate` / `intercept` / `globalAdvance` 的 `isRemoved` 分支）调用
+     * {@code releaseChunkTicket + releaseTargetTicket + IcbmFlightTicker.untrack}。新增「残骸消失」「超时清场」「维度切换」这类分支时一旦漏掉，后果是静默的：区块票据一直挂
+     * 在 ChunkMap 上，{@code ConcurrentHashMap.newKeySet()} 强引用的实体永远无法 GC。
      *
-     * <p>为什么覆写 {@code remove} 而不是 {@code setRemoved}：1.20.1 的
-     * {@code Entity.setRemoved} 与 {@code discard()} 都是 {@code final}，
-     * 而 {@code discard()} 的实现就是 {@code remove(RemovalReason.DISCARDED)}
-     * （已用 javap 核对字节码）—— 覆写唯一可扩展的 {@code remove} 即可覆盖
-     * 本模组全部「销毁实体」路径。
+     * 为什么覆写 {@code remove} 而不是 {@code setRemoved}：1.20.1 的 {@code Entity.setRemoved} 与 {@code discard()} 都是 {@code final}，而 {@code discard()} 的实现就是
+     * {@code remove(RemovalReason.DISCARDED)} （已用 javap 核对字节码），覆写唯一可扩展的 {@code remove} 即可覆盖本模组全部「销毁实体」路径。
      *
-     * <p>释放放在 {@code super.remove} <b>之前</b>：此刻 {@code level()} 仍然
-     * 有效（{@code ServerLevel} 判断才能成立）。{@code release*} 幂等
-     * （字段先置 null），与既有显式调用重复也安全。
+     * 释放放在 {@code super.remove} 之前：此刻 {@code level()} 仍然有效（{@code ServerLevel} 判断才能成立）。{@code release*} 幂等（字段先置 null），与既有显式调用重复也安
+     * 全。
      */
     @Override
     public void remove(Entity.RemovalReason reason) {

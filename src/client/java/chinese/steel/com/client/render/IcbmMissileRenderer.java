@@ -19,15 +19,11 @@ import net.minecraft.world.phys.Vec3;
 /**
  * 洲际导弹渲染器：弹体 + 尾段（助推器未分离时）+ 再入辉光。
  *
- * <p><b>尾迹已改为 GPU 着色器管线</b>：{@code IcbmPlumeFx} 在世界渲染阶段
- * 绘制双层锥焰（马赫钻石 / 湍流后掠）+ 沿飞行轨迹留在空中的体积烟柱 +
- * 发射台尘云 + 再入等离子尾迹。原 {@code spawnTrail()} 的 FLAME /
- * LARGE_SMOKE / CAMPFIRE_COSY_SMOKE / END_ROD 粒子已全部移除：2D 方片粒子
- * 既不会随气流膨胀，也无法形成连续尾迹，且与自研烟羽叠加会出现两套观感。
+ * 尾迹已改为 GPU 着色器管线：{@code IcbmPlumeFx} 在世界渲染阶段绘制双层锥焰（马赫钻石 / 湍流后掠）+ 沿飞行轨迹留在空中的体积烟柱 + 发射台尘云 + 再入等离子尾迹。原
+ * {@code spawnTrail()} 的 FLAME / LARGE_SMOKE / CAMPFIRE_COSY_SMOKE / END_ROD 粒子已全部移除：2D 方片粒子既不会随气流膨胀，也无法形成连续尾迹，且与自研烟羽叠加会出现两套观感。
  *
- * <p>渲染距离由 {@link #shouldRender} 控制（250 格）；烟羽有独立的
- * 760 格可见范围与三级 LOD，因此导弹飞出实体渲染范围后烟柱仍会继续消散。
- * 实体追踪范围仍保持 32 区块（512 格），烟羽采样不受影响。
+ * 渲染距离由 {@link #shouldRender} 控制（250 格）；烟羽有独立的 760 格可见范围与三级 LOD，因此导弹飞出实体渲染范围后烟柱仍会继续消散。实体追踪范围仍保持 32 区块（512 格），烟羽采
+ * 样不受影响。
  */
 public class IcbmMissileRenderer extends EntityRenderer<IcbmMissileEntity> {
 
@@ -36,8 +32,7 @@ public class IcbmMissileRenderer extends EntityRenderer<IcbmMissileEntity> {
     /**
      * 再入辉光的最远绘制距离（格）。
      *
-     * <p>辉光会把整份几何用自发光 RenderType <b>再画一遍</b>（法塔赫单枚约 7.9 万顶点），
-     * 120 格外的屏幕上增益已低于纹理噪点，不值得付这份顶点成本。
+     * 辉光会把整份几何用自发光 RenderType 再画一遍（法塔赫单枚约 7.9 万顶点），120 格外的屏幕上增益已低于纹理噪点，不值得付这份顶点成本。
      */
     private static final double GLOW_RANGE_SQR = 120.0D * 120.0D;
 
@@ -83,12 +78,12 @@ public class IcbmMissileRenderer extends EntityRenderer<IcbmMissileEntity> {
 
         pose.pushPose();
         // 姿态约定与 IcbmMissileEntity#dirFromRot 严格一致：
-        //   yaw 0 = 模型 −Z 指向世界 −Z；pitch 正 = 抬头。
+        // yaw 0 = 模型 −Z 指向世界 −Z；pitch 正 = 抬头。
         // 基础模组 GuidedMissileRenderer 同款写法（rotY(yaw)·rotX(pitch)）。
-        // ⚠️ 本项目存在两套弹药 yaw 约定（均有注释说明，新增弹药渲染器先看清模型
-        //    朝向再选）：本类与 IcbmBoosterRenderer 用 Y(yaw)——弹体网格 nose 沿 +Z；
-        //    OrdnanceRenderer（火箭/航弹）用 Y(180°−yaw)——网格 nose 沿 −Z。
-        //    不要混用：用错会把弹头调转 180°。
+        // 本项目存在两套弹药 yaw 约定（均有注释说明，新增弹药渲染器先看清模型
+        // 朝向再选）：本类与 IcbmBoosterRenderer 用 Y(yaw)，弹体网格 nose 沿 +Z；
+        // OrdnanceRenderer（火箭/航弹）用 Y(180°−yaw)，网格 nose 沿 −Z。
+        // 不要混用：用错会把弹头调转 180°。
         pose.mulPose(Axis.YP.rotationDegrees(yaw));
         pose.mulPose(Axis.XP.rotationDegrees(pitch));
 

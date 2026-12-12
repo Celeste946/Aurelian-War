@@ -18,15 +18,10 @@ import net.minecraft.world.entity.LivingEntity;
 /**
  * 降落伞渲染器：绘制 {@code entity/parachute_mesh.json}（由 GeckoLib 资产烘焙）。
  *
- * <h2>为什么渲染位置取「伞降者的插值坐标」而不是实体自己的坐标</h2>
- * 实体的位置由服务端每 tick 用服务端的玩家副本重写，再经位置包发回客户端：
- * 服务端副本本身慢 1~2 tick，客户端实体又走 3 tick 的 {@code lerpTo} 插值。
- * 两段延迟叠加后，玩家（本地预测、无延迟）与伞（服务端回环）每 tick 都在
- * 互相追赶 —— 游戏内表现为「伞在空中频繁抖动」。
+ * 实体的位置由服务端每 tick 用服务端的玩家副本重写，再经位置包发回客户端：服务端副本本身慢 1~2 tick，客户端实体又走 3 tick 的 {@code lerpTo} 插值。两段延迟叠加后，玩家（本地预测、
+ * 无延迟）与伞（服务端回环）每 tick 都在互相追赶，游戏内表现为「伞在空中频繁抖动」。
  *
- * <p>这里把伞钉在伞降者<b>客户端已插值</b>的位置上：本地玩家零延迟，
- * 远程玩家也只有一层网络插值，伞与人的相对位置逐帧严格一致。
- * 实体自身的坐标只用于生成/追踪，不参与绘制。
+ * 这里把伞钉在伞降者客户端已插值的位置上：本地玩家零延迟，远程玩家也只有一层网络插值，伞与人的相对位置逐帧严格一致。实体自身的坐标只用于生成/追踪，不参与绘制。
  */
 public class ParachuteRenderer extends EntityRenderer<ParachuteEntity> {
 
@@ -35,8 +30,7 @@ public class ParachuteRenderer extends EntityRenderer<ParachuteEntity> {
     /**
      * 伞整体相对玩家中心前移的距离（格）。
      *
-     * <p>玩家上举的双手落在身前约 0.5 格；当前取 0.35，挂具略靠后收进
-     * 双手之间，避免伞尖过于前探。负数即整体后移。
+     * 玩家上举的双手落在身前约 0.5 格；当前取 0.35，挂具略靠后收进双手之间，避免伞尖过于前探。负数即整体后移。
      */
     private static final double FORWARD_OFFSET = 0.35D;
 

@@ -8,7 +8,7 @@ import net.minecraft.network.FriendlyByteBuf;
 /**
  * 客户端 → 服务端：请求把 B-2 弹舱装满（地勤补给）。
  *
- * <p>服务端会校验「玩家在机体 8 格内 + 载具停在地面」，不满足直接忽略。
+ * 服务端会校验「玩家在机体 8 格内 + 载具停在地面」，不满足直接忽略。
  */
 public record B2LoadoutRefillPayload(int entityId) implements FabricPacket {
 

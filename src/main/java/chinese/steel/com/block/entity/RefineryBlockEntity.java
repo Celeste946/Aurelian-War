@@ -23,8 +23,7 @@ import net.minecraft.world.level.block.state.BlockState;
 /**
  * 航空燃油提炼机：1 煤 + 1 岩浆桶 → 1 满罐航空燃油（200 tick）。
  *
- * <p>槽位：0 煤、1 岩浆桶、2 输出。岩浆桶整桶消耗（不返还空桶），
- * 换取「煤液化」的仪式感；输出槽只出不进，避免玩家把成品塞回去。
+ * 槽位：0 煤、1 岩浆桶、2 输出。岩浆桶整桶消耗（不返还空桶），换取「煤液化」的仪式感；输出槽只出不进，避免玩家把成品塞回去。
  */
 public class RefineryBlockEntity extends BlockEntity implements Container, MachineData {
 

@@ -7,40 +7,28 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * <b>外弹道解算器</b>（纯数学：只依赖 {@link Vec3} 与 {@link Mth}，不碰 {@code Level} /
- * 渲染 / 实体，服务端与客户端共用同一份实现）。
+ * 外弹道解算器（纯数学：只依赖 {@link Vec3} 与 {@link Mth}，不碰 {@code Level} / 渲染 / 实体，服务端与客户端共用同一份实现）。
  *
- * <h2>为什么必须两端共用</h2>
- * 弹道由<b>客户端自行推算</b>（服务端只同步炮塔朝向，不逐发发包）。如果服务端用一套
- * 公式算提前量、客户端用另一套画轨迹，慢放的抛物线会明显偏离炮口指向，看起来像
- * 「炮口指东、弹往西飞」。所以「积分器 + 瞄准解算」只有这一份实现：服务端拿它算
- * 开火诸元，客户端拿它重建轨迹。
+ * 弹道由客户端自行推算（服务端只同步炮塔朝向，不逐发发包）。如果服务端用一套公式算提前量、客户端用另一套画轨迹，慢放的抛物线会明显偏离炮口指向，看起来像「炮口指东、弹往西飞」。所以「积
+ * 分器 + 瞄准解算」只有这一份实现：服务端拿它算开火诸元，客户端拿它重建轨迹。
  *
- * <h2>物理模型</h2>
- * <pre>
+ * 物理模型
+ *
  *   a = -g·ŷ - k·|v|·v            （二次阻力，30mm 弹跨音速段的主导项）
  *   v ← v + a·dt ;  p ← p + v·dt   （半隐式欧拉，dt = 1/8 tick）
- * </pre>
- * 半隐式（先更新速度再更新位置）比显式欧拉稳定；{@code dt} 取 1/8 tick 时与 200 子步
- * 参考解的落点差 &lt; 0.01 格，见 {@code tools/ciws_ballistic_sim.py} 的收敛回归。
+ * 半隐式（先更新速度再更新位置）比显式欧拉稳定；{@code dt} 取 1/8 tick 时与 200 子步参考解的落点差 &lt; 0.01 格，见 {@code tools/ciws_ballistic_sim.py} 的收敛回归。
  *
- * <h2>瞄准解算（为什么不是「直接指向目标」）</h2>
- * 有重力就必须<b>抬射角</b>，有飞行时间就必须算<b>提前量</b>，两者互相依赖：
- * <ol>
- *   <li><b>内层</b>：给定方位角与一个「假定的落点」，用 Illinois 试位法解俯仰角，
- *       使弹道恰好穿过该点（残差 &lt; 0.01 格）；</li>
- *   <li><b>外层</b>：设目标在 {@code t} 后到达 {@code target + v·t}，解出的实际飞行
- *       时间应等于 {@code t}。把残差 {@code h(t) = flight(t) − t} 当作一元函数，
- *       在 {@code [0, 交战窗口]} 上再做一次 Illinois 试位。</li>
- * </ol>
- * 外层为什么不用「t ← 实际飞行时间」的朴素迭代：{@code h} 的斜率是
- * {@code v_法向 / v_弹丸 − 1}，对 3 格/tick 的横穿目标斜率只有 −0.06，朴素迭代的
- * 收敛率接近 1，并且中间量会甩到几十 tick 之外（实测 4 次迭代后仍差 3.8 格）。
- * 带区间的试位法有单调区间保证，不会甩飞。
+ * 瞄准解算（为什么不是「直接指向目标」）
+ * 有重力就必须抬射角，有飞行时间就必须算提前量，两者互相依赖：
+ * - 内层：给定方位角与一个「假定的落点」，用 Illinois 试位法解俯仰角，使弹道恰好穿过该点（残差 &lt; 0.01 格）；
+ * - 外层：设目标在 {@code t} 后到达 {@code target + v·t}，解出的实际飞行时间应等于 {@code t}。把残差 {@code h(t) = flight(t) − t} 当作一元函数，在 {@code [0, 交战窗口]} 上再
+ * 做一次 Illinois 试位。
  *
- * <p>几何原点用<b>炮耳</b>（俯仰轴）而不是炮口：炮口在炮管末端、随俯仰角移动，拿它当
- * 原点会让「抬高 → 炮口前移 → 所需角度变化 → 再抬高」形成正反馈。炮耳在旋转轴上，
- * 用「炮耳 → 目标」解算才是无反馈的稳定解（与 {@code Type1130Entity} 的注释同源）。
+ * 外层为什么不用「t ← 实际飞行时间」的朴素迭代：{@code h} 的斜率是 {@code v_法向 / v_弹丸 − 1}，对 3 格/tick 的横穿目标斜率只有 −0.06，朴素迭代的收敛率接近 1，并且中间量会甩到
+ * 几十 tick 之外（实测 4 次迭代后仍差 3.8 格）。带区间的试位法有单调区间保证，不会甩飞。
+ *
+ * 几何原点用炮耳（俯仰轴）而不是炮口：炮口在炮管末端、随俯仰角移动，拿它当原点会让「抬高 → 炮口前移 → 所需角度变化 → 再抬高」形成正反馈。炮耳在旋转轴上，用「炮耳 → 目标」解算才是
+ * 无反馈的稳定解（与 {@code Type1130Entity} 的注释同源）。
  */
 public final class BallisticSolver {
 
@@ -54,8 +42,7 @@ public final class BallisticSolver {
     /**
      * 单条弹道最长积算时间（tick）。
      *
-     * <p>40 → 80 → 120：180 格交战距离的弹丸要飞 59 tick，高抛弹道更长；上限低于
-     * 实际飞行时间时，解算器拿不到「飞出斜距」那一刻，只能吐一个错误射角。
+     * 40 → 80 → 120：180 格交战距离的弹丸要飞 59 tick，高抛弹道更长；上限低于实际飞行时间时，解算器拿不到「飞出斜距」那一刻，只能吐一个错误射角。
      */
     public static final double MAX_FLIGHT_TICKS = 120.0D;
 
@@ -77,9 +64,8 @@ public final class BallisticSolver {
     /**
      * 目标相对炮耳的水平距离小于该值（格）时视为「正上方/正下方」。
      *
-     * <p>这种几何没有可用射角：弹丸在整个上升段必然横向漂移 {@code v·cosθ·t}
-     * （72 格高时即使 85° 也要漂 9 格），任何俯仰角都打不中。此处按最大仰角指向
-     * （看起来是「抬起来追」），但标记为不可开火。
+     * 这种几何没有可用射角：弹丸在整个上升段必然横向漂移 {@code v·cosθ·t} （72 格高时即使 85° 也要漂 9 格），任何俯仰角都打不中。此处按最大仰角指向（看起来是「抬起来追」），
+     * 但标记为不可开火。
      */
     private static final double NEAR_VERTICAL = 2.0D;
 
@@ -91,16 +77,12 @@ public final class BallisticSolver {
     /**
      * 发射装置几何 + 交战窗口。
      *
-     * <p>{@code maxInterceptTicks} 与炮塔的<b>索敌半径</b>是两个量：索敌半径决定
-     * 「能不能发现」，交战窗口决定「这一发还追不追得上」。高机动横穿目标的提前量会
-     * 把拦截点推到几十格之外、飞行时间急剧变长 —— 超窗就说明目标在弹丸到达前已经
-     * 离开交战线，此时照窗口边界取瞄准点（炮塔仍然朝正确方向跟），并由
-     * {@link Solution#feasible()} 告诉调用方不要开火。
-     *
-     * @param pivot             炮耳世界坐标
-     * @param barrelLength      炮耳到炮口的距离（格）
-     * @param minPitch          最低俯仰角（度）
-     * @param maxPitch          最高俯仰角（度）
+     * {@code maxInterceptTicks} 与炮塔的索敌半径是两个量：索敌半径决定「能不能发现」，交战窗口决定「这一发还追不追得上」。高机动横穿目标的提前量会把拦截点推到几十格之外、飞行时
+     * 间急剧变长，超窗就说明目标在弹丸到达前已经离开交战线，此时照窗口边界取瞄准点（炮塔仍然朝正确方向跟），并由 {@link Solution#feasible()} 告诉调用方不要开火。
+     * @param pivot 炮耳世界坐标
+     * @param barrelLength 炮耳到炮口的距离（格）
+     * @param minPitch 最低俯仰角（度）
+     * @param maxPitch 最高俯仰角（度）
      * @param maxInterceptTicks 允许的最大弹丸飞行时间（tick）
      */
     public record Mount(Vec3 pivot, double barrelLength, float minPitch, float maxPitch,
@@ -155,8 +137,7 @@ public final class BallisticSolver {
         }
 
         /**
-         * 截断副本：保留 {@code cutTime} 之前的所有采样点，并把 {@code cutPoint} 作为
-         * 精确终点追加进去（世界裁剪 / 命中实体时用，避免用采样点近似弹着点）。
+         * 截断副本：保留 {@code cutTime} 之前的所有采样点，并把 {@code cutPoint} 作为精确终点追加进去（世界裁剪 / 命中实体时用，避免用采样点近似弹着点）。
          */
         public Path trimmed(double cutTime, Vec3 cutPoint) {
             List<Vec3> pts = new ArrayList<>();
@@ -175,8 +156,7 @@ public final class BallisticSolver {
     }
 
     /**
-     * 瞄准解：方位角 / 俯仰角（度）+ 到达拦截点的真实飞行时间（tick）
-     * + 拦截点距离（格）+ 是否在交战窗口内（false = 追不上，只能跟踪不能开火）。
+     * 瞄准解：方位角 / 俯仰角（度）+ 到达拦截点的真实飞行时间（tick） + 拦截点距离（格）+ 是否在交战窗口内（false = 追不上，只能跟踪不能开火）。
      */
     public record Solution(float yaw, float pitch, float flight, float range, boolean feasible) {
     }
@@ -219,11 +199,10 @@ public final class BallisticSolver {
     // ---------------------------------------------------------------- 积分
 
     /**
-     * 积分一条弹道（自由飞行，不做世界碰撞 —— 碰撞由调用方按需裁剪）。
-     *
-     * @param origin  起点（炮口）
-     * @param dir     方向（应已归一化）
-     * @param bp      物理参数
+     * 积分一条弹道（自由飞行，不做世界碰撞，碰撞由调用方按需裁剪）。
+     * @param origin 起点（炮口）
+     * @param dir 方向（应已归一化）
+     * @param bp 物理参数
      * @param maxTick 最长积算时间（tick）
      * @return 采样间隔 {@link #SAMPLE_STEP} 的弹道
      */
@@ -284,15 +263,14 @@ public final class BallisticSolver {
 
     /**
      * 解出「打中 {@code target}（含提前量）」所需的方位角与俯仰角。
-     *
-     * @param mount      发射装置几何与交战窗口
+     * @param mount 发射装置几何与交战窗口
      * @param keepYawDeg 水平距离过近时沿用的方位角（通常传当前朝向）
-     * @param target     目标点（通常取目标包围盒中心）
-     * @param targetVel  目标速度（格/tick）
+     * @param target 目标点（通常取目标包围盒中心）
+     * @param targetVel 目标速度（格/tick）
      */
     public static Solution solveAim(Mount mount, float keepYawDeg, Vec3 target, Vec3 targetVel,
                                     BallisticParams bp) {
-        // 正上方/正下方：没有可用射角 —— 弹丸在上升段必然横向漂移（72 格高时即使 85°
+        // 正上方/正下方：没有可用射角，弹丸在上升段必然横向漂移（72 格高时即使 85°
         // 也要漂 9 格），任何俯仰角都打不中。按最大仰角指向（看起来是"抬起来追"），不开火。
         Vec3 toTarget = target.subtract(mount.pivot());
         if (Math.sqrt(toTarget.x * toTarget.x + toTarget.z * toTarget.z) < NEAR_VERTICAL) {
@@ -363,9 +341,8 @@ public final class BallisticSolver {
     /**
      * 内层：给定方位角，解出让弹道穿过 {@code aim} 的俯仰角。
      *
-     * <p>误差函数 {@code miss(θ)} = 「弹道经过瞄准点的水平距离时，比瞄准点高多少」。
-     * 在 [minPitch, maxPitch] 上单调递增（射角越高打得越远），所以试位法必定收敛。
-     * 用 Illinois 变体：某一端点被连续保留时把它的函数值减半，避免单侧停滞。
+     * 误差函数 {@code miss(θ)} = 「弹道经过瞄准点的水平距离时，比瞄准点高多少」。在 [minPitch, maxPitch] 上单调递增（射角越高打得越远），所以试位法必定收敛。用 Illinois 变体
+     * ：某一端点被连续保留时把它的函数值减半，避免单侧停滞。
      */
     private static Elevation solveElevation(Mount mount, float yaw, Vec3 aim, BallisticParams bp) {
         double lo = mount.minPitch();
@@ -406,20 +383,15 @@ public final class BallisticSolver {
     }
 
     /**
-     * 以 {@code pitch} 发射，求弹道与瞄准点在<b>等斜距球面</b>上的垂直偏移。
+     * 以 {@code pitch} 发射，求弹道与瞄准点在等斜距球面上的垂直偏移。
      *
-     * <p>度量方式：设瞄准方向 {@code u = normalize(aim − muzzle)}、斜距 {@code R}，
-     * 沿弹道找「到炮口距离首次达到 R」的点 {@code p*}，取
-     * {@code miss = (p* − muzzle) · n}，其中 {@code n} 是垂直于 {@code u}、朝上的单位向量。
-     * 正值 = 从瞄准点上方掠过，负值 = 从下方掠过。
+     * 度量方式：设瞄准方向 {@code u = normalize(aim − muzzle)}、斜距 {@code R}，沿弹道找「到炮口距离首次达到 R」的点 {@code p*}，取 {@code miss = (p* − muzzle) · n}，其
+     * 中 {@code n} 是垂直于 {@code u}、朝上的单位向量。正值 = 从瞄准点上方掠过，负值 = 从下方掠过。
      *
-     * <p><b>为什么不用「在目标的水平距离处比高度」</b>：那样在近垂直射击时会失效 ——
-     * 目标几乎在正上方时水平距离只有炮口偏移量（约 0.16 格），弹道刚出膛就"到达"了，
-     * 于是任何射角都判成「打低」，解算器直接顶到最大仰角，飞行时间还算出 0.5 tick。
-     * 等斜距度量对平射与高射是同一套公式，平射时 {@code n ≈ 上}，退化成原来的高度比较。
+     * 为什么不用「在目标的水平距离处比高度」：那样在近垂直射击时会失效，目标几乎在正上方时水平距离只有炮口偏移量（约 0.16 格），弹道刚出膛就"到达"了，于是任何射角都判成「打低」，
+     * 解算器直接顶到最大仰角，飞行时间还算出 0.5 tick。等斜距度量对平射与高射是同一套公式，平射时 {@code n ≈ 上}，退化成原来的高度比较。
      *
-     * <p>这里<b>不</b>调用 {@link #simulate}：解算要跑几十次试探，构建折线会产生大量
-     * 短命对象。标量积分只保留上一步的标量状态，零分配（除返回的记录）。
+     * 这里不调用 {@link #simulate}：解算要跑几十次试探，构建折线会产生大量短命对象。标量积分只保留上一步的标量状态，零分配（除返回的记录）。
      */
     private static Probe probe(Mount mount, float yaw, double pitch, Vec3 aim, BallisticParams bp) {
         Vec3 muzzle = muzzleOf(mount, yaw, (float) pitch);

@@ -4,16 +4,13 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * 履带行驶模型（移植自 ywzj_vehicle 的 {@code TrackedVehicle}，数值取
- * {@code vehicles/m1a2.json}）。
+ * 履带行驶模型（移植自 ywzj_vehicle 的 {@code TrackedVehicle}，数值取 {@code vehicles/m1a2.json}）。
  *
- * <h2>双流（dual flow）差速</h2>
- * <ul>
- *   <li>转向速度以 {@link #TURN_ACCELERATION} 爬升到 {@code steering × maxTurn}；</li>
- *   <li>偏航直接加到车身朝向（原地也能中立转向），倒车时自动反舵；</li>
- *   <li>转向时前进速度 ×0.98（履带差速的能量损失）；</li>
- *   <li>驱动力矩按 {@code 油门 ≠ 0} 补偿地面摩擦，否则会被摩擦减速吃掉。</li>
- * </ul>
+ * 双流（dual flow）差速
+ * - 转向速度以 {@link #TURN_ACCELERATION} 爬升到 {@code steering × maxTurn}；
+ * - 偏航直接加到车身朝向（原地也能中立转向），倒车时自动反舵；
+ * - 转向时前进速度 ×0.98（履带差速的能量损失）；
+ * - 驱动力矩按 {@code 油门 ≠ 0} 补偿地面摩擦，否则会被摩擦减速吃掉。
  */
 public final class TrackedDrive {
 
@@ -47,7 +44,6 @@ public final class TrackedDrive {
 
     /**
      * 生成驱动力 / 运动输入。
-     *
      * @param throttle 1 前进 / −1 倒车 / 0 松油门
      * @param steering 1 右 / −1 左 / 0
      */
@@ -55,10 +51,10 @@ public final class TrackedDrive {
         Vec3 velocity = this.vehicle.getDeltaMovement();
         Vec3 direction = this.vehicle.forwardDirection();
         if (!this.vehicle.hasPower()) {
-            // 断油 = 发动机停转：驱动链不出力，并且**不允许靠惯性继续滑行**。
+            // 断油 = 发动机停转：驱动链不出力，并且不允许靠惯性继续滑行。
             //
-            // ⚠️ 这里以前只 return、不动 deltaMovement，车体只能靠物理摩擦
-            // （FRICTION / MASS / 400 = 0.005 格/tick）慢慢减速 —— 满速 0.833 格/tick
+            // 这里以前只 return、不动 deltaMovement，车体只能靠物理摩擦
+            // （FRICTION / MASS / 400 = 0.005 格/tick）慢慢减速，满速 0.833 格/tick
             // 要 167 tick ≈ 8.3 秒才停，表现就是「没油了还能继续跑」。
             //
             // 现在直接清零水平速度（竖直分量留给悬挂求解器：清掉它会把车钉在半空
@@ -69,12 +65,12 @@ public final class TrackedDrive {
             this.vehicle.setDeltaMovement(new Vec3(0.0D, velocity.y, 0.0D));
             return Vec3.ZERO;
         }
-        // ⚠️ 接地判据必须用物理求解器自己的标志：实体每 tick 先 move()，
+        // 接地判据必须用物理求解器自己的标志：实体每 tick 先 move()，
         // 原版 onGround 会被 move() 按「竖直位移是否被拦」重写，稳态下恒为 false。
         boolean grounded = this.vehicle.physics().isGrounded()
                 || (this.vehicle.isInWater() && CAN_WADE);
         float powerScale = this.vehicle.suspensionPowerScale();
-        // 转向**不要求接地**：履带可以原地差速转向，腾空瞬间也不能把转向吞掉
+        // 转向不要求接地：履带可以原地差速转向，腾空瞬间也不能把转向吞掉
         this.turnSpeed = Mth.approach(this.turnSpeed, steering * MAX_TURN * powerScale,
                 TURN_ACCELERATION * powerScale);
         if (!grounded) {

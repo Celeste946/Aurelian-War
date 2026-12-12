@@ -25,10 +25,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * <b>RAM Mk 49 发射装置方块</b>：可放置的二十一联装防空导弹发射器。
+ * RAM Mk 49 发射装置方块：可放置的二十一联装防空导弹发射器。
  *
- * <p>渲染由 GeckoLib 的 {@code RamMk49Renderer} 接管（{@link RenderShape#ENTITYBLOCK_ANIMATED}），
- * 方块模型只留一个空壳；右键打开弹药 / 模式界面。
+ * 渲染由 GeckoLib 的 {@code RamMk49Renderer} 接管（{@link RenderShape#ENTITYBLOCK_ANIMATED}），方块模型只留一个空壳；右键打开弹药 / 模式界面。
  */
 public class RamMk49Block extends BaseEntityBlock {
 
@@ -87,7 +86,7 @@ public class RamMk49Block extends BaseEntityBlock {
     @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moved) {
         // 客户端判断是防御性写法：1.20.1 的 LevelChunk#setBlockState 只在服务端调
-        // onRemove，而 Containers.dropContents 内部没有端判断 —— 万一将来有客户端
+        // onRemove，而 Containers.dropContents 内部没有端判断，万一将来有客户端
         // 路径走到这里，会掉出永不消失的幽灵物品。
         if (!level.isClientSide && !state.is(newState.getBlock())
                 && level.getBlockEntity(pos) instanceof RamMk49BlockEntity launcher) {

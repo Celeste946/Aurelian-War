@@ -24,37 +24,24 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * <b>空空导弹尾烟</b>（J-20 / F-14 共用，纯客户端，逐渲染帧模拟）。
+ * 空空导弹尾烟（J-20 / F-14 共用，纯客户端，逐渲染帧模拟）。
  *
- * <p>做法参考 SuperbWarfare 卓越前线 {@code mediumTrail()} +
- * {@code CustomFlareParticle}（其空防导弹 Ru-9M336 / Igla / Javelin 共用的尾烟），
- * 模拟管线沿用本项目 {@link FlareDecoyFx} 的约定（世界空间烟团 + 自定义
- * 渲染类型，取代寿命短、不膨胀的 2D 原版粒子）。移植的 SW 视觉基因：
+ * 做法参考 SuperbWarfare 卓越前线 {@code mediumTrail()} + {@code CustomFlareParticle}（其空防导弹 Ru-9M336 / Igla / Javelin 共用的尾烟），模拟管线沿用本项目
+ * {@link FlareDecoyFx} 的约定（世界空间烟团 + 自定义渲染类型，取代寿命短、不膨胀的 2D 原版粒子）。移植的 SW 视觉基因：
+ * - 按距离连续布烟：沿「上一帧尾喷口 → 本帧尾喷口」的线段每 {@value #SPACING} 格一枚（SW 同款 {@code while (i < deltaMovement.length())} 线段回填），任何速度下烟带都是连续的，
+ * 不随弹速变稀/变密；
+ * - 白热出生 → 暖灰冷却：烟团出生近白（焰心余温），约 0.9 s 内冷却到 SW 的目标色 (0.5, 0.43, 0.36) 暖灰，火箭羽流的经典色彩过程；
+ * - 缓慢膨胀 + 长寿命消散：寿命 2.2~3.4 s（SW 名义寿命 160 tick，但 alpha ×0.93/tick 实际可见约 2~3 s，这里直接把寿命写成可见值），半径线性膨胀 + alpha 幂次衰减，烟带在空中悬挂
+ * 渐散；
+ * - 热浮力：烟团几乎不继承弹速（SW 出生速度为 0，纯靠浮力上飘），只带微量反向漂移和上浮，烟带「留在身后」而不是跟着弹跑；
+ * - 发动机光晕：尾喷口每帧绘制两层加色光晕（白热核心 + 橙晕，抖闪），对应 SW 弹尾的持续辉光。
  *
- * <ul>
- *   <li><b>按距离连续布烟</b>：沿「上一帧尾喷口 → 本帧尾喷口」的线段每
- *       {@value #SPACING} 格一枚（SW 同款 {@code while (i < deltaMovement.length())}
- *       线段回填）—— 任何速度下烟带都是连续的，不随弹速变稀/变密；</li>
- *   <li><b>白热出生 → 暖灰冷却</b>：烟团出生近白（焰心余温），约 0.9 s 内冷却到
- *       SW 的目标色 (0.5, 0.43, 0.36) 暖灰 —— 火箭羽流的经典色彩过程；</li>
- *   <li><b>缓慢膨胀 + 长寿命消散</b>：寿命 2.2~3.4 s（SW 名义寿命 160 tick，但
- *       alpha ×0.93/tick 实际可见约 2~3 s，这里直接把寿命写成可见值），半径线性
- *       膨胀 + alpha 幂次衰减，烟带在空中悬挂渐散；</li>
- *   <li><b>热浮力</b>：烟团几乎不继承弹速（SW 出生速度为 0，纯靠浮力上飘），
- *       只带微量反向漂移和上浮 —— 烟带「留在身后」而不是跟着弹跑；</li>
- *   <li><b>发动机光晕</b>：尾喷口每帧绘制两层加色光晕（白热核心 + 橙晕，抖闪）
- *       —— 对应 SW 弹尾的持续辉光。</li>
- * </ul>
+ * RAM-RIM116A 专属轨迹：烟柱更细（布点间距 {@value #RAM_SPACING} 格、半径约 AIM 系的 60%）、寿命更短（{@value #RAM_PUFF_LIFE_MIN}~ {@value #RAM_PUFF_LIFE_MAX} s）、配色偏冷
+ * 白（白热出生 → 浅灰白消散），并叠加小尺寸的喷口光晕与离筒瞬间的短促白闪，一眼可辨「近防小弹」，21 发齐射也不会糊成烟墙。不使用锥壳/带状几何，尾焰表现只用已验证的径向软边 billboard
+ * （几何上不可能出方形）。
  *
- * <p><b>RAM-RIM116A 专属轨迹</b>（2026-11-28 重新设计）：烟柱更细（布点间距
- * {@value #RAM_SPACING} 格、半径约 AIM 系的 60%）、寿命更短（{@value #RAM_PUFF_LIFE_MIN}~
- * {@value #RAM_PUFF_LIFE_MAX} s）、配色偏冷白（白热出生 → 浅灰白消散），并叠加小尺寸
- * 的喷口光晕与离筒瞬间的短促白闪 —— 一眼可辨「近防小弹」，21 发齐射也不会糊成烟墙。
- * 不使用锥壳/带状几何，尾焰表现只用已验证的径向软边 billboard（几何上不可能出方形）。
- *
- * <p>导弹命中/消失后其烟团转入<b>孤儿池</b>继续模拟到自然消散（爆点烟云残留）；
- * 状态按实体 id 缓存，逐帧清理已消失的弹。烟团按距离布点意味着与 tick 率/帧率
- * 无关，多人模式下任何被追踪的导弹（含对手的）都会正确拉烟。
+ * 导弹命中/消失后其烟团转入孤儿池继续模拟到自然消散（爆点烟云残留）；状态按实体 id 缓存，逐帧清理已消失的弹。烟团按距离布点意味着与 tick 率/帧率无关，多人模式下任何被追踪的导弹（含对
+ * 手的）都会正确拉烟。
  */
 public final class AamTrailFx {
 
@@ -185,9 +172,8 @@ public final class AamTrailFx {
     /**
      * 推进一枚导弹的烟团状态，返回本帧尾喷口位置（供光晕绘制）。
      *
-     * <p>布点用<b>线段重采样</b>：累计「上一帧尾喷口 → 本帧尾喷口」的长度，每满
-     * {@link #SPACING}（RAM 用 {@link #RAM_SPACING}）格在该距离处落一枚烟团 ——
-     * 与 SW 的按位移回填同构，高速 3.2 格/tick 与低速 0.9 格/tick 拉出的烟带密度一致。
+     * 布点用线段重采样：累计「上一帧尾喷口 → 本帧尾喷口」的长度，每满 {@link #SPACING}（RAM 用 {@link #RAM_SPACING}）格在该距离处落一枚烟团，与 SW 的按位移回填同构，高速 3.2
+     * 格/tick 与低速 0.9 格/tick 拉出的烟带密度一致。
      */
     private static Vec3 step(Trail tr, AircraftMissileEntity m, float partial, long now) {
         float dt = tr.lastNanos == 0L ? (1.0F / 60.0F) : (now - tr.lastNanos) / 1.0E9F;
@@ -310,9 +296,8 @@ public final class AamTrailFx {
     /**
      * 尾喷口发动机光晕：白热内核 + 橙色外晕两层加色方片，逐帧抖闪（羽流喘动感）。
      *
-     * <p>RAM 分支（2026-11-28 重新设计）：只画<b>径向软边 billboard</b>（几何上不可能
-     * 出现方形），尺寸按小弹体收缩到约 55%，内核偏冷白；离筒前 {@value #RAM_FLASH_TICKS}
-     * tick 另叠一圈快速扩散、二次方淡出的白色短闪，表现发射瞬间的喷焰。
+     * RAM 分支：只画径向软边 billboard（几何上不可能出现方形），尺寸按小弹体收缩到约 55%，内核偏冷白；离筒前 {@value #RAM_FLASH_TICKS} tick 另叠一圈快速扩散、二次方淡出的白色
+     * 短闪，表现发射瞬间的喷焰。
      */
     private static void drawExhaustGlow(VertexConsumer vc, Matrix4f mat, Vec3 left, Vec3 up,
                                         Vec3 tail, Trail tr, AircraftMissileEntity missile,

@@ -3,51 +3,31 @@ package chinese.steel.com.entity.flight;
 import org.joml.Quaternionf;
 
 /**
- * 航空器姿态的<b>单槽量化编解码</b>（smallest-three：2 bit 索引 + 3 × 20 bit 分量 = 62 bit）。
+ * 航空器姿态的单槽量化编解码（smallest-three：2 bit 索引 + 3 × 20 bit 分量 = 62 bit）。
  *
- * <h2>为什么需要它</h2>
- * 旧实现把姿态拆成 {@code DATA_ORIENT_X/Y/Z/W} 四个 {@code FLOAT} 数据槽。按
- * {@code ClientboundSetEntityDataPacket} 的线格式，每个 {@code FLOAT} 槽是
- * 「varint 索引(1) + varint 序列化器 id(1) + 4 字节载荷」= <b>6 字节</b>，
- * 四个槽 = <b>24 字节/tick</b>，且飞行中四分量每 tick 都在变 ⇒ <b>每 tick 全脏</b>。
+ * 旧实现把姿态拆成 {@code DATA_ORIENT_X/Y/Z/W} 四个 {@code FLOAT} 数据槽。按 {@code ClientboundSetEntityDataPacket} 的线格式，每个 {@code FLOAT} 槽是「varint 索引(1) +
+ * varint 序列化器 id(1) + 4 字节载荷」= 6 字节，四个槽 = 24 字节/tick，且飞行中四分量每 tick 都在变 ⇒ 每 tick 全脏。
  *
- * <p>打包成一个 {@code LONG} 槽后是 <b>10 字节/tick</b>（省 58%），并且只占 1 个槽位
- * （少 3 次槽头开销）。这一层对齐卓越前线「发得更少」的取向：姿态不是靠「发得更快」
- * 解决的，是靠「用更少的比特表达同一个姿态」解决的。
+ * 打包成一个 {@code LONG} 槽后是 10 字节/tick（省 58%），并且只占 1 个槽位（少 3 次槽头开销）。这一层对齐卓越前线「发得更少」的取向：姿态不是靠「发得更快」解决的，是靠「用更少的比
+ * 特表达同一个姿态」解决的。
  *
- * <h2>为什么是 smallest-three，而不是欧拉角或裸四元数</h2>
- * <table border="1">
- *   <caption>三种编码的取舍</caption>
- *   <tr><th>方案</th><th>比特</th><th>精度</th><th>致命问题</th></tr>
- *   <tr><td>yaw/pitch/roll 各 10 bit</td><td>30</td><td>0.35°</td>
- *       <td><b>万向节</b>：pitch→±90°（垂直爬升/俯冲）时 yaw 抖动、roll 失去意义。
- *           本项目 F-14 可以稳定保持 90° 垂直爬升，这是常规操作，不能接受</td></tr>
- *   <tr><td>四元数 3 分量固定丢弃 w</td><td>30</td><td>0.16°</td>
- *       <td>w≈0（旋转接近 180°，即筋斗顶部）时反解误差被 1/w 放大 →
- *           实测该姿态角误差可达 <b>4.5°</b></td></tr>
- *   <tr><td>四元数 3 分量 · 10 bit（INT 槽）</td><td>32</td><td>0.24° 最差</td>
- *       <td>无病态点，但 0.24° 在 10 格外的机身上约合 7 像素抖动（实测
- *           {@code tools/F14AttitudeCodecProbe}）</td></tr>
- *   <tr><td><b>smallest-three · 20 bit（本实现，LONG 槽）</b></td><td>62</td>
- *       <td><b>0.0007°</b></td>
- *       <td>无。多花 4 字节/tick 换 800 倍精度，性价比明显</td></tr>
- * </table>
+ * 三种编码的取舍：*
+ * - yaw/pitch/roll 各 10 bit，30，0.35°，万向节：pitch→±90°（垂直爬升/俯冲）时 yaw 抖动、roll 失去意义。本项目 F-14 可以稳定保持 90° 垂直爬升，这是常规操作，不能接受
+ * - 四元数 3 分量固定丢弃 w，30，0.16°，w≈0（旋转接近 180°，即筋斗顶部）时反解误差被 1/w 放大 → 实测该姿态角误差可达 4.5°
+ * - 四元数 3 分量 · 10 bit（INT 槽），32，0.24° 最差，无病态点，但 0.24° 在 10 格外的机身上约合 7 像素抖动（实测 {@code tools/F14AttitudeCodecProbe}）
+ * - smallest-three · 20 bit（本实现，LONG 槽），62，0.0007°，无。多花 4 字节/tick 换 800 倍精度，性价比明显
  *
- * <p>最大分量必被丢弃这一点是数学保证：四项平方和为 1 ⇒ 最大者 ≥ 1/2。
- * 因此反解 {@code m = √(1 − a² − b² − c²)} 的分母恒 ≥ 0.5，不存在误差放大。
+ * 最大分量必被丢弃这一点是数学保证：四项平方和为 1 ⇒ 最大者 ≥ 1/2。因此反解 {@code m = √(1 − a² − b² − c²)} 的分母恒 ≥ 0.5，不存在误差放大。
  *
- * <h2>精度实测</h2>
- * {@code tools/F14AttitudeCodecProbe.java} 在姿态球上均匀采样 200 万点：
- * 最大角误差 0.0007°、均值 0.0002°，单位/180°/垂直/连续横滚等病态姿态全部无尖峰、
- * 无 NaN，任意 int/long 输入都安全回落到单位四元数。
+ * 精度实测
+ * {@code tools/F14AttitudeCodecProbe.java} 在姿态球上均匀采样 200 万点：最大角误差 0.0007°、均值 0.0002°，单位/180°/垂直/连续横滚等病态姿态全部无尖峰、无 NaN，任意 int/long
+ * 输入都安全回落到单位四元数。
  *
- * <h2>符号约定</h2>
- * 编码前把整个四元数翻到「被丢弃分量 ≥ 0」的半球（{@code q} 与 {@code -q} 表示
- * 同一姿态，翻转无副作用）。这样丢弃的分量恒可由正根反解，不需要额外符号位。
+ * 符号约定
+ * 编码前把整个四元数翻到「被丢弃分量 ≥ 0」的半球（{@code q} 与 {@code -q} 表示同一姿态，翻转无副作用）。这样丢弃的分量恒可由正根反解，不需要额外符号位。
  *
- * <h2>⚠️ 本类不依赖 Minecraft</h2>
- * 只吃 JOML 的 {@link Quaternionf}，可以在离线探针里原样跑 —— 与
- * {@code tools/VertexOrderProbe} 同一条纪律：验证要打在真实实现上。
+ * 本类不依赖 Minecraft
+ * 只吃 JOML 的 {@link Quaternionf}，可以在离线探针里原样跑，与 {@code tools/VertexOrderProbe} 同一条纪律：验证要打在真实实现上。
  */
 public final class AircraftAttitudeCodec {
 
@@ -74,7 +54,6 @@ public final class AircraftAttitudeCodec {
 
     /**
      * 编码姿态。
-     *
      * @param q 机体 → 世界的旋转；内部会归一化，调用方无需预处理
      * @return 62 bit 打包值，可直接塞进一个 {@code LONG} 数据槽
      */
@@ -125,10 +104,9 @@ public final class AircraftAttitudeCodec {
     }
 
     /**
-     * 解码到目标四元数（<b>就地写入</b>，不分配）。
-     *
+     * 解码到目标四元数（就地写入，不分配）。
      * @param packed 编码值；任意 long 都安全（越界分量被 clamp，退化姿态回落到单位）
-     * @param dest   写入目标
+     * @param dest 写入目标
      */
     public static void decode(long packed, Quaternionf dest) {
         int omit = (int) (packed & 0x3L);

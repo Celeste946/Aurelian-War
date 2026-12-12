@@ -19,20 +19,13 @@ import java.util.Set;
 /**
  * AH-64 旋翼循环音：每架直升机一个常驻 {@link TickableSoundInstance}。
  *
- * <h2>为什么必须用循环实例，而不是反复 playSound</h2>
- * 旋翼是<b>连续</b>声源，且音量/音高要随转速实时变化。用 `playSound` 反复播会在每次
- * 重播时回到样本开头（听到周期性"咔"），而且无法做连续的音量渐变。
- * `TickableSoundInstance` 的 {@code getVolume()/getPitch()} 每 tick 被声音引擎查询一次，
- * 天然支持"转速→响度/音高"的连续映射。
+ * 旋翼是连续声源，且音量/音高要随转速实时变化。用 `playSound` 反复播会在每次重播时回到样本开头（听到周期性"咔"），而且无法做连续的音量渐变。`TickableSoundInstance` 的
+ * {@code getVolume()/getPitch()} 每 tick 被声音引擎查询一次，天然支持"转速→响度/音高"的连续映射。
  *
- * <h2>为什么扫描实体而不是挂在实体 tick 里</h2>
- * {@code Ah64Entity} 在 {@code src/main}，与客户端源集分离 —— 主源集不能引用
- * {@code client.*} 的类。因此改由客户端全局 tick 扫描，与 {@code RwrModel} 同一套做法。
+ * {@code Ah64Entity} 在 {@code src/main}，与客户端源集分离，主源集不能引用 {@code client.*} 的类。因此改由客户端全局 tick 扫描，与 {@code RwrModel} 同一套做法。
  *
- * <h2>音高映射的取舍</h2>
- * 真实旋翼的"音高"主要是<b>桨叶通过频率</b>（本素材实测 17.2 Hz）。
- * 用重采样拉音高会同时改变音色（花栗鼠效应），但在 0.72~1.12 这个窄区间内
- * 听感正好对应"起转/满转"，比换多个采样便宜得多。
+ * 音高映射的取舍
+ * 真实旋翼的"音高"主要是桨叶通过频率（本素材实测 17.2 Hz）。用重采样拉音高会同时改变音色（花栗鼠效应），但在 0.72~1.12 这个窄区间内听感正好对应"起转/满转"，比换多个采样便宜得多。
  */
 public final class HeliRotorSound {
 

@@ -27,16 +27,14 @@ import org.joml.Vector3f;
 import java.util.UUID;
 
 /**
- * <b>M1A2 艾布拉姆斯主战坦克</b>（可驾驶 / 履带差速 / 14 悬挂刚体物理 / 炮塔随视线 / 120mm 主炮）。
+ * M1A2 艾布拉姆斯主战坦克（可驾驶 / 履带差速 / 14 悬挂刚体物理 / 炮塔随视线 / 120mm 主炮）。
  *
- * <h2>权威模型</h2>
- * 物理、炮塔与火炮全部在<b>服务端</b>推进（{@link TankPhysics} + {@link TrackedDrive}），
- * 客户端每 tick 只上报意图（{@link M1A2ControlPayload}）并做插值渲染。
- * 水平位移走原版 {@code move(MoverType.SELF)}（方块碰撞），竖直 / 姿态由悬挂求解器负责。
+ * 权威模型
+ * 物理、炮塔与火炮全部在服务端推进（{@link TankPhysics} + {@link TrackedDrive}），客户端每 tick 只上报意图（{@link M1A2ControlPayload}）并做插值渲染。水平位移走原版
+ * {@code move(MoverType.SELF)}（方块碰撞），竖直 / 姿态由悬挂求解器负责。
  *
- * <h2>下车</h2>
- * 不实现 {@code ParkableVehicle}：Shift 由 {@code VehicleInputMode.syncVanillaShiftDismount}
- * 镜像给原版，走原版 {@code STOP_RIDING} 链路。
+ * 下车
+ * 不实现 {@code ParkableVehicle}：Shift 由 {@code VehicleInputMode.syncVanillaShiftDismount} 镜像给原版，走原版 {@code STOP_RIDING} 链路。
  */
 public class M1A2Entity extends Entity implements chinese.steel.com.entity.AircraftService {
 
@@ -70,12 +68,10 @@ public class M1A2Entity extends Entity implements chinese.steel.com.entity.Aircr
     /**
      * 油耗结算节拍（tick）：4 秒。
      *
-     * <p>{@code 5 mB / 4 s = 1.25 mB/s} ⇒ 满箱 8 000 mB 可连续行驶约 <b>107 分钟</b>。
-     * 之所以不用「每秒 N mB」的整数口径：整数只能取 1（133 分钟）或 2（67 分钟），
-     * 都偏离目标；把节拍拉长到 4 秒才能用整数表达 1.25。
+     * {@code 5 mB / 4 s = 1.25 mB/s} ⇒ 满箱 8 000 mB 可连续行驶约 107 分钟。之所以不用「每秒 N mB」的整数口径：整数只能取 1（133 分钟）或 2（67 分钟），都偏离目标；把节拍拉
+     * 长到 4 秒才能用整数表达 1.25。
      *
-     * <p>⚠️ 必须是 20 的整数倍：它在 {@code tickCount % 20 == 0} 的分支里判，
-     * 否则某些 tick 永远不会命中。
+     * 必须是 20 的整数倍：它在 {@code tickCount % 20 == 0} 的分支里判，否则某些 tick 永远不会命中。
      */
     private static final int FUEL_BURN_PERIOD_TICKS = 80;
     /** 怠速每秒耗电（FE）：火控待机。 */
@@ -115,15 +111,12 @@ public class M1A2Entity extends Entity implements chinese.steel.com.entity.Aircr
     /** 出厂备弹：机枪 1200 发 = 6 条弹链。 */
     private static final int DEFAULT_MG_BELTS = 6;
     /**
-     * <b>并列机枪枪口（模型空间）</b> = {@code Cupola_MG} 炮管前端面中心。
+     * 并列机枪枪口（模型空间） = {@code Cupola_MG} 炮管前端面中心。
      *
-     * <p>数值直接取自烘焙网格（{@code entity/m1a2_mesh.json}）：
-     * 该部件 bbox 为 x[0.500,0.925] / y[2.725,2.962] / z[−0.200,0.775]，
-     * z 最小的端面 = x[0.625,0.675]、y[2.888,2.938]（0.05 见方的管口截面），
-     * 中心即 (0.65, 2.9125, −0.20)。管口朝 −Z（车头方向）。
+     * 数值直接取自烘焙网格（{@code entity/m1a2_mesh.json}）：该部件 bbox 为 x[0.500,0.925] / y[2.725,2.962] / z[−0.200,0.775]，z 最小的端面 = x[0.625,0.675]、y[2.888,
+     * 2.938]（0.05 见方的管口截面），中心即 (0.65, 2.9125, −0.20)。管口朝 −Z（车头方向）。
      *
-     * <p>⚠️ 这台坦克的「并列机枪」在模型里没有独立几何 —— 唯一的机枪件就是
-     * 车长指挥塔上的 {@code Cupola_MG}，所以炮口焰与弹丸起点都落在它上面。
+     * 这台坦克的「并列机枪」在模型里没有独立几何，唯一的机枪件就是车长指挥塔上的 {@code Cupola_MG}，所以炮口焰与弹丸起点都落在它上面。
      */
     public static final Vec3 COAX_MUZZLE = new Vec3(0.65D, 2.9125D, -0.20D);
 
@@ -131,40 +124,34 @@ public class M1A2Entity extends Entity implements chinese.steel.com.entity.Aircr
     public static final Vec3 TURRET_PIVOT = new Vec3(0.0D, 1.575D, 0.5D);
     public static final Vec3 GUN_PIVOT = new Vec3(0.0D, 2.025D, -1.425D);
     /**
-     * 驾驶员座位（模型空间）：<b>车体正中、车体内部</b>。
+     * 驾驶员座位（模型空间）：车体正中、车体内部。
      *
-     * <p>玩家模型因此完全落在车体/炮塔几何内部 —— 第三人称下被不透明装甲遮住，
-     * 不再从舱盖里探出半个身子。第一人称的机位另行接管（见 {@link #barrelCameraPosition}）。
+     * 玩家模型因此完全落在车体/炮塔几何内部，第三人称下被不透明装甲遮住，不再从舱盖里探出半个身子。第一人称的机位另行接管（见 {@link #barrelCameraPosition}）。
      */
     private static final Vec3 SEAT = new Vec3(0.0D, 0.90D, 0.0D);
 
     /**
-     * <b>第三人称玩家模型的额外下沉量（格）</b> —— 纯渲染偏移，不移动实体。
+     * 第三人称玩家模型的额外下沉量（格），纯渲染偏移，不移动实体。
      *
-     * <p>为什么不去改 {@link #SEAT}：第三人称相机的锚点是<b>玩家眼位</b>
-     * （{@code Camera.setup} 取 {@code entity.getEyePosition}），{@code CameraMixin}
-     * 对 M1A2 只改「距离」不改「锚点」。把玩家实体真的往下挪 2 格，相机会跟着
-     * 沉进地面 —— 第三人称直接变成从地下往上看。
+     * 为什么不去改 {@link #SEAT}：第三人称相机的锚点是玩家眼位 （{@code Camera.setup} 取 {@code entity.getEyePosition}），{@code CameraMixin} 对 M1A2 只改「距离」不改「锚
+     * 点」。把玩家实体真的往下挪 2 格，相机会跟着沉进地面，第三人称直接变成从地下往上看。
      *
-     * <p>因此下沉只作用于绘制：{@code PlayerRendererMixin} 在 HEAD 里
-     * {@code translate(0, −RIDER_RENDER_DROP, 0)}，hitbox / 相机 / 交互全不受影响。
+     * 因此下沉只作用于绘制：{@code PlayerRendererMixin} 在 HEAD 里 {@code translate(0, −RIDER_RENDER_DROP, 0)}，hitbox / 相机 / 交互全不受影响。
      */
     public static final double RIDER_RENDER_DROP = 2.0D;
 
     /**
      * 第一人称机位：沿炮管轴距炮耳的距离（格）。
      *
-     * <p><b>0.22 = 炮管最里端</b>：炮尾在炮耳处（z=−1.425），炮塔前装甲面在 z=−1.55，
-     * 取 0.22 后机位落在 z≈−1.645 —— 刚好是「炮管从里往外的起点」，且已经越过炮塔
-     * 前装甲，向前视线不会被自己的装甲挡住。
+     * 0.22 = 炮管最里端：炮尾在炮耳处（z=−1.425），炮塔前装甲面在 z=−1.55，取 0.22 后机位落在 z≈−1.645，刚好是「炮管从里往外的起点」，且已经越过炮塔前装甲，向前视线不会被自
+     * 己的装甲挡住。
      */
     public static final double BARREL_CAM_DISTANCE = 0.22D;
     /**
      * 第一人称机位向右偏移（格）：模型 +X = 驾驶员右手侧（车长舱盖同侧）。
      *
-     * <p><b>必须大于炮管半径</b>：炮管在 z=−1.65 处的截面是 x∈[−0.15, 0.15]、
-     * y∈[1.875, 2.175]，机位若落在截面内会被管壁内表面糊住（画面全黑或全贴图）。
-     * 0.34 = 0.15 半径 + 0.19 余量，保证相机在炮管外侧、能看见整根炮管。
+     * 必须大于炮管半径：炮管在 z=−1.65 处的截面是 x∈[−0.15, 0.15]、y∈[1.875, 2.175]，机位若落在截面内会被管壁内表面糊住（画面全黑或全贴图）。0.34 = 0.15 半径 + 0.19 余量
+     * ，保证相机在炮管外侧、能看见整根炮管。
      */
     public static final double BARREL_CAM_RIGHT = 0.34D;
     /** 第一人称机位向下偏移（格）：0.26 ⇒ 机位 y≈1.765，高于车体顶面 1.675，仍是「右下角」视角。 */
@@ -187,10 +174,8 @@ public class M1A2Entity extends Entity implements chinese.steel.com.entity.Aircr
     private static final EntityDataAccessor<Byte> DATA_HATCH =
             SynchedEntityData.defineId(M1A2Entity.class, EntityDataSerializers.BYTE);
     /**
-     * 车身偏航（度）。<b>独立于原版旋转包</b>：单人模式下客户端可能通过
-     * {@code ServerboundMoveVehiclePacket} 把滞后的朝向回写服务端（见
-     * {@link #absMoveTo} 覆写），原版旋转包也可能被载具定位包顶掉 —— 渲染器
-     * 只认这一条同步槽，保证「服务端转了多少度，客户端就看到多少度」。
+     * 车身偏航（度）。独立于原版旋转包：单人模式下客户端可能通过 {@code ServerboundMoveVehiclePacket} 把滞后的朝向回写服务端（见 {@link #absMoveTo} 覆写），原版旋转包也可能被
+     * 载具定位包顶掉，渲染器只认这一条同步槽，保证「服务端转了多少度，客户端就看到多少度」。
      */
     private static final EntityDataAccessor<Float> DATA_YAW =
             SynchedEntityData.defineId(M1A2Entity.class, EntityDataSerializers.FLOAT);
@@ -303,13 +288,10 @@ public class M1A2Entity extends Entity implements chinese.steel.com.entity.Aircr
     }
 
     /**
-     * <b>前进速度（格/tick），两侧都可安全调用</b>。
+     * 前进速度（格/tick），两侧都可安全调用。
      *
-     * <p>⚠️ 不要在客户端直接读 {@code drive().forwardSpeed()}：{@code TrackedDrive} 的
-     * 那个字段只在服务端的 {@code tickMove()} 里赋值，客户端永远是 0 ——
-     * 客户端音频/特效若读它，履带与引擎加速层会静默失效（而服务端一切正常，
-     * 属于最难查的一类分叉）。客户端走同步槽 {@code DATA_SPEED}，
-     * 与轮组滚动（{@code clientTick} 里同一个槽）保持同源。
+     * 不要在客户端直接读 {@code drive().forwardSpeed()}：{@code TrackedDrive} 的那个字段只在服务端的 {@code tickMove()} 里赋值，客户端永远是 0，客户端音频/特效若读它，履带
+     * 与引擎加速层会静默失效（而服务端一切正常，属于最难查的一类分叉）。客户端走同步槽 {@code DATA_SPEED}，与轮组滚动（{@code clientTick} 里同一个槽）保持同源。
      */
     public float trackSpeed() {
         return this.level() != null && this.level().isClientSide
@@ -317,9 +299,7 @@ public class M1A2Entity extends Entity implements chinese.steel.com.entity.Aircr
                 : this.drive.forwardSpeed();
     }
 
-    /**
-     * <b>转向角速度（度/tick），两侧都可安全调用</b>（理由同 {@link #trackSpeed()}）。
-     */
+    /** 转向角速度（度/tick），两侧都可安全调用（理由同 {@link #trackSpeed()}）。 */
     public float trackTurnRate() {
         return this.level() != null && this.level().isClientSide
                 ? this.entityData.get(DATA_TURN)
@@ -401,7 +381,7 @@ public class M1A2Entity extends Entity implements chinese.steel.com.entity.Aircr
         } else if (this.getControllingPassenger() instanceof Player pilot
                 && pilot.containerMenu != pilot.inventoryMenu) {
             // 驾驶员打开了容器（弹药架）：客户端此时不再上报输入，但持有型字段
-            // （油门 / 机枪扳机）是「服务端保持上一次输入」的语义 —— 不清零的话
+            // （油门 / 机枪扳机）是「服务端保持上一次输入」的语义，不清零的话
             // 开着弹药架时车还在跑、机枪还在连发。
             throttle = 0;
             steering = 0;
@@ -417,7 +397,7 @@ public class M1A2Entity extends Entity implements chinese.steel.com.entity.Aircr
             this.serviceLockTicks--;
         }
         // ---- 燃油 / 电力结算 ----
-        // 油、电的节拍**不同**：电要按秒算（值机 + 炮塔回转），油的目标速率
+        // 油、电的节拍不同：电要按秒算（值机 + 炮塔回转），油的目标速率
         // 1.25 mB/s 在整数 API 下表达不出来（1 → 133 min、2 → 67 min 都不是 107 min），
         // 所以油用「4 秒一次、每次 5 mB」的节拍。
         if (this.tickCount % 20 == 0) {
@@ -462,10 +442,9 @@ public class M1A2Entity extends Entity implements chinese.steel.com.entity.Aircr
     // ==================== 武器模式 / 机枪 ====================
 
     /**
-     * <b>机枪逐 tick 推进</b>：扳机 → 冷却 → 连发 → 过热。
+     * 机枪逐 tick 推进：扳机 → 冷却 → 连发 → 过热。
      *
-     * <p>热量只在「本 tick 没有开火」时下降；过热后必须降到
-     * {@link #MG_HEAT_RESUME} 才解锁（滞回区间，避免在阈值上反复抖动）。
+     * 热量只在「本 tick 没有开火」时下降；过热后必须降到 {@link #MG_HEAT_RESUME} 才解锁（滞回区间，避免在阈值上反复抖动）。
      */
     private void tickMachineGun() {
         if (this.mgCooldown > 0) {
@@ -497,7 +476,7 @@ public class M1A2Entity extends Entity implements chinese.steel.com.entity.Aircr
     /**
      * 打一发机枪弹。返回是否真的打出（备弹 / 过热任一不满足都返回 false）。
      *
-     * <p>与主炮同一口径：<b>开火不消耗燃油也不消耗电力</b>，只受备弹与过热限制。
+     * 与主炮同一口径：开火不消耗燃油也不消耗电力，只受备弹与过热限制。
      */
     private boolean tryFireMachineGun() {
         if (!(this.level() instanceof ServerLevel sl)) {
@@ -517,7 +496,7 @@ public class M1A2Entity extends Entity implements chinese.steel.com.entity.Aircr
                 .scale(dir.length())).normalize();
         Vec3 muzzle = coaxMuzzlePosition();
         sl.addFreshEntity(new TankMgBulletEntity(sl, this, muzzle, dir));
-        // 开火不扣电（2026-12-06）：机炮只要备弹与不过热就能打。
+        // 开火不扣电：机炮只要备弹与不过热就能打。
         chinese.steel.com.net.WeaponFxBus.queueMuzzle(sl, muzzle, dir, 1.0F);
         this.mgHeat = Math.min(MG_HEAT_MAX, this.mgHeat + MG_HEAT_PER_SHOT);
         if (this.mgHeat >= MG_HEAT_MAX) {
@@ -537,18 +516,13 @@ public class M1A2Entity extends Entity implements chinese.steel.com.entity.Aircr
     }
 
     /**
-     * <b>服务端事件音</b>：启动 / 停车 / 刹车三个边沿。
+     * 服务端事件音：启动 / 停车 / 刹车三个边沿。
      *
-     * <p>为什么在服务端而不是客户端：
-     * <ul>
-     *   <li>三者都是<b>权威状态</b>的跳变（有人上车 / 断油 / 停下），客户端只能看到
-     *       同步后的近似值，判边界会晚 1~2 tick，双人游戏里还会各自播一次；</li>
-     *   <li>{@code Level.playSound} 天然按距离广播，附近玩家都听得到。</li>
-     * </ul>
+     * 为什么在服务端而不是客户端：
+     * - 三者都是权威状态的跳变（有人上车 / 断油 / 停下），客户端只能看到同步后的近似值，判边界会晚 1~2 tick，双人游戏里还会各自播一次；
+     * - {@code Level.playSound} 天然按距离广播，附近玩家都听得到。
      *
-     * <p>⚠️ 刹车判据必须用 {@link TankAudioState#of} 的同一份定义（速度从
-     * ≥0.12 掉到 <0.05）。若这里另写一份，就会出现"服务端播了刹车声、客户端
-     * 却在引擎层显示还在跑"的分叉。
+     * 刹车判据必须用 {@link TankAudioState#of} 的同一份定义（速度从 ≥0.12 掉到 <0.05）。若这里另写一份，就会出现"服务端播了刹车声、客户端却在引擎层显示还在跑"的分叉。
      */
     private void tickAudioEvents() {
         TankAudioState.Frame frame = TankAudioState.of(this, this.prevSpeedForAudio);
@@ -576,9 +550,8 @@ public class M1A2Entity extends Entity implements chinese.steel.com.entity.Aircr
     /**
      * 残骸分支专用：引擎若还在"运行"状态，补一次停机声（只响一次）。
      *
-     * <p>⚠️ 必须挡掉客户端：{@code ClientLevel.playSound} 会<b>本地</b>再播一次，
-     * 与服务端广播的那一次叠成双重音。{@code tick()} 的残骸分支在两侧都会进，
-     * 所以这个守卫写在这里、不是依赖调用方。
+     * 必须挡掉客户端：{@code ClientLevel.playSound} 会本地再播一次，与服务端广播的那一次叠成双重音。{@code tick()} 的残骸分支在两侧都会进，所以这个守卫写在这里、不是依赖调用方
+     * 。
      */
     private void playEngineStopIfRunning() {
         if (!this.engineWasRunning) {
@@ -661,11 +634,10 @@ public class M1A2Entity extends Entity implements chinese.steel.com.entity.Aircr
     }
 
     /**
-     * <b>插值后的火炮指向</b>（HUD 准星专用）。
+     * 插值后的火炮指向（HUD 准星专用）。
      *
-     * <p>与渲染器同源的中间态：炮塔偏航 {@link #turretYaw(float)}、火炮俯仰
-     * {@link #gunPitch(float)}、车体姿态 {@link #bodyRotation(float)} —— 准星
-     * 因此贴住模型上真正的炮口朝向，不会比模型慢一帧。
+     * 与渲染器同源的中间态：炮塔偏航 {@link #turretYaw(float)}、火炮俯仰 {@link #gunPitch(float)}、车体姿态 {@link #bodyRotation(float)}，准星因此贴住模型上真正的炮口朝向，
+     * 不会比模型慢一帧。
      */
     public Vec3 aimDirection(float partialTicks) {
         Vector3f dir = new Vector3f(0.0F, 0.0F, -1.0F);
@@ -724,9 +696,9 @@ public class M1A2Entity extends Entity implements chinese.steel.com.entity.Aircr
         if (!(this.level() instanceof ServerLevel sl)) {
             return;
         }
-        // ⚠️ 开火**不看也不扣燃油 / 电力**：断油只是发动机停转（不能行驶），
+        // 开火不看也不扣燃油 / 电力：断油只是发动机停转（不能行驶），
         // 击发机构与火控由炮塔自带伺服供电，资源见底也照样能打；反过来打炮
-        // 也不会吃掉油表 —— 油耗只发生在行驶（见 serverTick 的燃料结算）。
+        // 也不会吃掉油表，油耗只发生在行驶（见 serverTick 的燃料结算）。
         // 备弹打空 = 拒火：弹药架是唯一真源，HUD 显示的备弹数就是这里判的数
         if (this.entityData.get(DATA_SHELL_AMMO) <= 0 || !consumeShell()) {
             return;
@@ -741,13 +713,13 @@ public class M1A2Entity extends Entity implements chinese.steel.com.entity.Aircr
         Vec3 muzzle = muzzlePosition();
         TankShellEntity shell = new TankShellEntity(sl, this, muzzle, dir, this.shellKind);
         sl.addFreshEntity(shell);
-        // 开火不扣电（2026-12-06）：主炮只要备弹与装填就绪就能打。
+        // 开火不扣电：主炮只要备弹与装填就绪就能打。
         // 炮口焰走事件总线（与其它弹药同一条表现管线）
         chinese.steel.com.net.WeaponFxBus.queueMuzzle(sl, muzzle, dir, 3.0F);
         this.reload = RELOAD_TICKS;
         this.entityData.set(DATA_RELOAD, this.reload);
         this.physics.recoil(dir, SHELL_RECOIL);
-        // 主炮声：从<b>炮口</b>起播，不是车体。56 格衰减 ⇒ 168 格可听，
+        // 主炮声：从炮口起播，不是车体。56 格衰减 ⇒ 168 格可听，
         // 因此远处的玩家听到的是"闷响"，近处才是"炸"。pitch 微随机防止连发像机器。
         sl.playSound(null, muzzle.x, muzzle.y, muzzle.z,
                 chinese.steel.com.registry.IcbmRegistry.TANK_CANNON_FIRE,
@@ -765,7 +737,7 @@ public class M1A2Entity extends Entity implements chinese.steel.com.entity.Aircr
 
     /** 出厂 / 旧档升级的默认备弹：主炮 42 发 + 机枪 6 条弹链（1200 发）。 */
     private void fillDefaultAmmo() {
-        // ⚠️ 不用 SimpleContainer#clearContent：1.20.1 的实现直接清空内部列表，
+        // 不用 SimpleContainer#clearContent：1.20.1 的实现直接清空内部列表，
         // 之后 getContainerSize() 会变成 0、setItem 直接越界。逐格置空最稳。
         for (int i = 0; i < this.ammoRack.getContainerSize(); i++) {
             this.ammoRack.setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
@@ -793,8 +765,7 @@ public class M1A2Entity extends Entity implements chinese.steel.com.entity.Aircr
     /**
      * 重算备弹并同步。
      *
-     * <p>只在服务端做：客户端的容器内容来自菜单同步包，自己再算一遍只会在
-     * 「服务端还没推新值」的那一两 tick 里把本地同步槽改成错值。
+     * 只在服务端做：客户端的容器内容来自菜单同步包，自己再算一遍只会在「服务端还没推新值」的那一两 tick 里把本地同步槽改成错值。
      */
     private void recountAmmo() {
         if (this.level() != null && this.level().isClientSide) {
@@ -894,9 +865,8 @@ public class M1A2Entity extends Entity implements chinese.steel.com.entity.Aircr
     /**
      * 并列机枪炮口（服务端，未插值）。
      *
-     * <p>变换链 = <b>炮塔偏航（绕 {@link #TURRET_PIVOT}）→ 车体姿态</b>，
-     * <b>不含火炮俯仰</b>：{@code Cupola_MG} 在渲染器里画在炮塔姿态内、不跟主炮俯仰
-     * 也不吃后座（{@code M1A2Renderer} 的炮塔组），炮口位置必须与它同源。
+     * 变换链 = 炮塔偏航（绕 {@link #TURRET_PIVOT}）→ 车体姿态，不含火炮俯仰：{@code Cupola_MG} 在渲染器里画在炮塔姿态内、不跟主炮俯仰也不吃后座（{@code M1A2Renderer} 的炮塔
+     * 组），炮口位置必须与它同源。
      */
     public Vec3 coaxMuzzlePosition() {
         Vector3f local = new Vector3f((float) COAX_MUZZLE.x,
@@ -1102,7 +1072,7 @@ public class M1A2Entity extends Entity implements chinese.steel.com.entity.Aircr
 
     @Override
     protected AABB makeBoundingBox() {
-        // ⚠️ Entity 构造器里就会 setPos(0,0,0) → 回调这里，此时 physics 还没初始化
+        // Entity 构造器里就会 setPos(0,0,0) → 回调这里，此时 physics 还没初始化
         // （字段初始化在 super() 之后），必须回退到原版盒，否则生成实体直接 NPE。
         if (this.physics == null) {
             return super.makeBoundingBox();
@@ -1140,15 +1110,12 @@ public class M1A2Entity extends Entity implements chinese.steel.com.entity.Aircr
     }
 
     /**
-     * <b>插值后的车体姿态</b>（第一人称相机专用）。
+     * 插值后的车体姿态（第一人称相机专用）。
      *
-     * <p>与 {@code M1A2Renderer} 完全同源：偏航取同步槽插值 {@link #hullYaw(float)}，
-     * 俯仰取 {@code xRotO→xRot}，侧倾取 {@link #roll(float)}。
+     * 与 {@code M1A2Renderer} 完全同源：偏航取同步槽插值 {@link #hullYaw(float)}，俯仰取 {@code xRotO→xRot}，侧倾取 {@link #roll(float)}。
      *
-     * <p>⛔ 相机若用未插值的 tick 值（{@code physics.bodyRotation()} 读的是
-     * {@code getYRot()/getXRot()/getRoll()} 当前值），就会与「按 partialTicks 插值后
-     * 绘制」的坦克模型错开最多一个 tick —— 20Hz 的物理步进在 60fps 下表现为
-     * <b>第一人称里整车模型持续抖动</b>。
+     * 相机若用未插值的 tick 值（{@code physics.bodyRotation()} 读的是 {@code getYRot()/getXRot()/getRoll()} 当前值），就会与「按 partialTicks 插值后绘制」的坦克模型错开最
+     * 多一个 tick，20Hz 的物理步进在 60fps 下表现为第一人称里整车模型持续抖动。
      */
     public Quaternionf bodyRotation(float partialTicks) {
         boolean client = this.level() != null && this.level().isClientSide;
@@ -1162,14 +1129,10 @@ public class M1A2Entity extends Entity implements chinese.steel.com.entity.Aircr
     }
 
     /**
-     * <b>第一人称（炮管机位）世界坐标</b>：位于炮管最里端（炮尾出口），略微偏向
-     * 驾驶员<b>右下</b>（{@link #BARREL_CAM_RIGHT} / {@link #BARREL_CAM_DOWN}），
-     * 朝炮口方向看向外。
+     * 第一人称（炮管机位）世界坐标：位于炮管最里端（炮尾出口），略微偏向驾驶员右下（{@link #BARREL_CAM_RIGHT} / {@link #BARREL_CAM_DOWN}），朝炮口方向看向外。
      *
-     * <p>变换链与渲染器同源：偏移 → 炮耳 → 火炮俯仰（绕 +X）→ 炮塔偏航（绕 Y，
-     * 枢轴 {@code TURRET_PIVOT}）→ 车体姿态（{@link #bodyRotation(float)}）。
-     * 位置与姿态都按 {@code partialTicks} 插值，与模型绘制使用同一份中间态，
-     * 因此第一人称下模型不会相对镜头抖动。
+     * 变换链与渲染器同源：偏移 → 炮耳 → 火炮俯仰（绕 +X）→ 炮塔偏航（绕 Y，枢轴 {@code TURRET_PIVOT}）→ 车体姿态（{@link #bodyRotation(float)}）。位置与姿态都按
+     * {@code partialTicks} 插值，与模型绘制使用同一份中间态，因此第一人称下模型不会相对镜头抖动。
      */
     public Vec3 barrelCameraPosition(float partialTicks) {
         if (this.physics == null) {
@@ -1318,14 +1281,12 @@ public class M1A2Entity extends Entity implements chinese.steel.com.entity.Aircr
     }
 
     /**
-     * <b>服务端拒绝客户端的位置 / 朝向回写</b>（本坦克服务端权威）。
+     * 服务端拒绝客户端的位置 / 朝向回写（本坦克服务端权威）。
      *
-     * <p>单人模式下本地玩家骑乘时，客户端可能发出 {@code ServerboundMoveVehiclePacket}，
-     * 原版 {@code handleMoveVehicle} 会用 {@code absMoveTo} 把客户端的（滞后一 tick 的）
-     * 位置与朝向写回服务端 —— 转向角每 tick 刚加上就被旧值覆盖，表现为「完全无法左右
-     * 转向」；位置因为是同一来源的定点而看不出异常，所以只有转向失灵。
+     * 单人模式下本地玩家骑乘时，客户端可能发出 {@code ServerboundMoveVehiclePacket}，原版 {@code handleMoveVehicle} 会用 {@code absMoveTo} 把客户端的（滞后一 tick 的）位置
+     * 与朝向写回服务端，转向角每 tick 刚加上就被旧值覆盖，表现为「完全无法左右转向」；位置因为是同一来源的定点而看不出异常，所以只有转向失灵。
      *
-     * <p>客户端侧的 {@code absMoveTo}（{@code ClientboundTeleportEntityPacket}）照常放行。
+     * 客户端侧的 {@code absMoveTo}（{@code ClientboundTeleportEntityPacket}）照常放行。
      */
     @Override
     public void absMoveTo(double x, double y, double z, float yaw, float pitch) {

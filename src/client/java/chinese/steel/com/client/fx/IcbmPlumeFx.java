@@ -23,49 +23,36 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * <b>洲际导弹尾羽 v2 —— 着色器驱动的体积烟柱</b>（纯客户端）。
+ * 洲际导弹尾羽 v2，着色器驱动的体积烟柱（纯客户端）。
  *
- * <h2>为什么要换掉原版粒子</h2>
- * 旧 {@code IcbmMissileRenderer#spawnTrail} 每 tick 生成 FLAME / LARGE_SMOKE /
- * CAMPFIRE_COSY_SMOKE 粒子：粒子是 2D 方片、寿命短、不随气流膨胀，高速飞行时
- * 只能看到一串离散小方块，既没有真实火箭发射那种「白热射流 + 翻滚浓烟柱 +
- * 地面腾起尘云」的体积感，也没有留在空中的连续尾迹。
+ * 旧 {@code IcbmMissileRenderer#spawnTrail} 每 tick 生成 FLAME / LARGE_SMOKE / CAMPFIRE_COSY_SMOKE 粒子：粒子是 2D 方片、寿命短、不随气流膨胀，高速飞行时只能看到一串离散小方
+ * 块，既没有真实火箭发射那种「白热射流 + 翻滚浓烟柱 + 地面腾起尘云」的体积感，也没有留在空中的连续尾迹。
  *
- * <h2>分层（与 icbm_plume.fsh 一一对应）</h2>
- * <table border="1">
- *   <tr><th>层</th><th>混合</th><th>形态</th></tr>
- *   <tr><td>0 白热核心焰</td><td>加色</td><td>双层开口圆锥壳，马赫钻石驻波 + 喷口 bloom</td></tr>
- *   <tr><td>1 橙黄外焰</td><td>加色</td><td>外层锥壳，GPU 径向湍流翻涌、后掠条纹</td></tr>
- *   <tr><td>2 助推烟柱</td><td>普通半透明</td><td>沿历史轨迹的软烟团，随年龄膨胀/上浮/变冷</td></tr>
- *   <tr><td>3 发射台尘云</td><td>普通半透明</td><td>贴地外扩的暖褐烟环，被火光自下方照亮</td></tr>
- *   <tr><td>4 再入等离子</td><td>加色</td><td>短锥尾迹，随再入加热值转紫白</td></tr>
- *   <tr><td>5 高空凝结尾</td><td>普通半透明</td><td>亚轨道段的稀疏冷白细线</td></tr>
- * </table>
+ * 分层（与 icbm_plume.fsh 一一对应）
  *
- * <h2>写实化（2026-12-06）</h2>
+ * - 0 白热核心焰，加色，双层开口圆锥壳，马赫钻石驻波 + 喷口 bloom
+ * - 1 橙黄外焰，加色，外层锥壳，GPU 径向湍流翻涌、后掠条纹
+ * - 2 助推烟柱，普通半透明，沿历史轨迹的软烟团，随年龄膨胀/上浮/变冷
+ * - 3 发射台尘云，普通半透明，贴地外扩的暖褐烟环，被火光自下方照亮
+ * - 4 再入等离子，加色，短锥尾迹，随再入加热值转紫白
+ * - 5 高空凝结尾，普通半透明，亚轨道段的稀疏冷白细线
+ *
+ * 写实化
  * 在原有分层之上补了三处「实拍特征」：
- * <ul>
- *   <li><b>高空风切变</b>：烟团按年龄平方沿 {@link Trail#windX}/{@link Trail#windZ}
- *       漂移（近喷口≈0、柱头十几格），整根烟柱在顶端弯出去 —— 真实发射的烟柱
- *       不会笔直；每发导弹的弯向由种子固定，不会两发同姿态；</li>
- *   <li><b>温度梯度</b>：白热段只占前 1/4，之后橙 → 暗红余烬（着色器重标，
- *       旧实现整根射流保持白热，近场过曝成一整条白带）；</li>
- *   <li><b>激波节距递增</b>：马赫环越远越疏、幅度按 exp(-1.9t) 衰减，喷口 bloom
- *       只贴 1/6 段 —— 旧的常数节距 + 高增益在近场糊成一片。</li>
- * </ul>
+ * - 高空风切变：烟团按年龄平方沿 {@link Trail#windX}/{@link Trail#windZ} 漂移（近喷口≈0、柱头十几格），整根烟柱在顶端弯出去，真实发射的烟柱不会笔直；每发导弹的弯向由种子固定，不
+ * 会两发同姿态；
+ * - 温度梯度：白热段只占前 1/4，之后橙 → 暗红余烬（着色器重标，旧实现整根射流保持白热，近场过曝成一整条白带）；
+ * - 激波节距递增：马赫环越远越疏、幅度按 exp(-1.9t) 衰减，喷口 bloom 只贴 1/6 段，旧的常数节距 + 高增益在近场糊成一片。
  *
- * <h2>轨迹历史</h2>
- * 客户端 tick 按实体真实位移采样一条 ring buffer（{@value #MAX_POINTS} 点），
- * 每点带出生 tick / 阶段 / 加热值。烟团<b>留在世界里</b>而不是跟着弹体走，
- * 因此导弹飞出实体追踪范围后烟柱仍会在原地继续膨胀消散 —— 这是真实尾迹的
- * 关键。弹体只负责近场附着火焰。
+ * 轨迹历史
+ * 客户端 tick 按实体真实位移采样一条 ring buffer（{@value #MAX_POINTS} 点），每点带出生 tick / 阶段 / 加热值。烟团留在世界里而不是跟着弹体走，因此导弹飞出实体追踪范围后烟柱仍会在
+ * 原地继续膨胀消散，这是真实尾迹的关键。弹体只负责近场附着火焰。
  *
- * <h2>光影兼容</h2>
- * 自研程序未加载 / Iris 或 OptiFine 光影启用时走原版发光实体程序：同一份几何，
- * 换颜色贴图、顶点写满亮 UV2，颜色由 CPU 顶点色提供，CPU 端每帧重算烟团形态
- * 保证兼容路径也有翻涌与消散。{@code -Dicbm.plume.compat=true} 可强制回退验证。
+ * 光影兼容
+ * 自研程序未加载 / Iris 或 OptiFine 光影启用时走原版发光实体程序：同一份几何，换颜色贴图、顶点写满亮 UV2，颜色由 CPU 顶点色提供，CPU 端每帧重算烟团形态保证兼容路径也有翻涌与消散。
+ * {@code -Dicbm.plume.compat=true} 可强制回退验证。
  *
- * <p>性能：单发最多约 600 quad，按距离三级 LOD；最多 {@value #MAX_TRAILS} 发同屏。
+ * 性能：单发最多约 600 quad，按距离三级 LOD；最多 {@value #MAX_TRAILS} 发同屏。
  */
 public final class IcbmPlumeFx {
 
@@ -330,9 +317,7 @@ public final class IcbmPlumeFx {
     }
 
     /**
-     * 发射台尘云：出筒瞬间贴地腾起并向外翻滚的暖褐烟环。
-     * 现实里大型固体/液体导弹点火时，导流槽排出的燃气与尘土会形成比弹体
-     * 大一个数量级的烟云 —— 这是「威猛感」的主要来源。
+     * 发射台尘云：出筒瞬间贴地腾起并向外翻滚的暖褐烟环。现实里大型固体/液体导弹点火时，导流槽排出的燃气与尘土会形成比弹体大一个数量级的烟云，这是「威猛感」的主要来源。
      */
     private static void emitGroundCloud(VertexConsumer vc, Matrix4f mat, Vec3 cam, Trail tr,
                                         float time, float fade, int lod, boolean compat) {
@@ -609,16 +594,12 @@ public final class IcbmPlumeFx {
     /**
      * 唯一的顶点写入口。
      *
-     * <p><b>⚠️ 元素顺序必须严格等于 {@code DefaultVertexFormat.NEW_ENTITY} 的声明顺序</b>：
-     * Position → Color → UV0 → UV1(overlay) → UV2(light) → Normal。
-     * BufferBuilder 按「当前元素槽位」逐个推进 elementIndex，把 normal 提前会让
-     * 索引落在 Padding 槽上，{@code endVertex()} 抛
-     * {@code IllegalStateException: Not filled all elements of the vertex}
-     * （2026-11-01 J-20 尾焰崩溃的根因，编译期完全看不出来）。
+     * 元素顺序必须严格等于 {@code DefaultVertexFormat.NEW_ENTITY} 的声明顺序：Position → Color → UV0 → UV1(overlay) → UV2(light) → Normal。BufferBuilder 按「当前元
+     * 素槽位」逐个推进 elementIndex，把 normal 提前会让索引落在 Padding 槽上，{@code endVertex()} 抛
+     * {@code IllegalStateException: Not filled all elements of the vertex}。
      *
-     * <p>自研路径：UV1.x = layer，UV2 = (seed|strength&lt;&lt;8, age)，
-     * emissive 片元忽略光照图所以垃圾 UV2 安全；兼容路径：UV1 = 0、
-     * UV2 = FULL_BRIGHT，颜色由顶点色提供（原版程序把 UV2 当光照图采样）。
+     * 自研路径：UV1.x = layer，UV2 = (seed|strength&lt;&lt;8, age)，emissive 片元忽略光照图所以垃圾 UV2 安全；兼容路径：UV1 = 0、UV2 = FULL_BRIGHT，颜色由顶点色提供（原版
+     * 程序把 UV2 当光照图采样）。
      */
     private static void vertex(VertexConsumer vc, Matrix4f mat,
                                double x, double y, double z, float u, float v,
@@ -717,9 +698,8 @@ public final class IcbmPlumeFx {
         /**
          * 高空风切变方向（单位向量，按 {@link #seed} 固定）。
          *
-         * <p>真实发射的烟柱不会笔直上去：低空受地面风、高空受急流，越老的烟被吹得
-         * 越远，整条柱子在顶端「弯」出去。烟团位置按年龄的平方乘这个方向偏移
-         * （见 {@code emitTrailSmoke}），近喷口几乎零偏移、顶部漂出十几格。
+         * 真实发射的烟柱不会笔直上去：低空受地面风、高空受急流，越老的烟被吹得越远，整条柱子在顶端「弯」出去。烟团位置按年龄的平方乘这个方向偏移（见 {@code emitTrailSmoke}）
+         * ，近喷口几乎零偏移、顶部漂出十几格。
          */
         final float windX;
         final float windZ;

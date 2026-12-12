@@ -34,33 +34,24 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * <b>自定义模态上下文</b>：坐在本模组的载具上时，把整个输入切到一个独立模式。
+ * 自定义模态上下文：坐在本模组的载具上时，把整个输入切到一个独立模式。
  *
- * <h2>为什么不再用全局 KeyMapping 驱动载具</h2>
  * 原实现把所有载具动作注册成 {@link KeyMapping}，靠 {@code consumeClick()} 轮询：
- * <ul>
- *   <li>按键设置里出现一堆属于载具的条目，与主包 / 其他模组争抢同一个冲突池；</li>
- *   <li>点击是<b>计数式积压</b>的，换乘后会把别的载具上按过的键一次性回放；</li>
- *   <li>与主包同语义的 Q/E/R/X/J 需要反射合并实例，仍然是「改别人的绑定」。</li>
- * </ul>
+ * - 按键设置里出现一堆属于载具的条目，与主包 / 其他模组争抢同一个冲突池；
+ * - 点击是计数式积压的，换乘后会把别的载具上按过的键一次性回放；
+ * - 与主包同语义的 Q/E/R/X/J 需要反射合并实例，仍然是「改别人的绑定」。
  *
- * <h2>新架构</h2>
- * <ul>
- *   <li><b>普通模式</b>：一个都不额外拦截，原版与其他模组的 KeyMapping 完全不动；</li>
- *   <li><b>载具模态</b>（{@link #isActive()}）：由 {@code KeyboardHandlerMixin} /
- *       {@code MouseHandlerMixin} 挂在 GLFW 原始事件上，<b>早于</b>原版
- *       {@code KeyMapping.set/click}：</li>
- *   <li>属于载具键表的键 → 只喂给本表（{@link VehicleKey}），原版回调不再触发；</li>
- *   <li>不在键表里的键 → 按 {@link #passthrough} 的选择性屏蔽策略处理
- *       （放行聊天/指令/ESC/F1-F3/F11/第三人称，其余移动、物品栏、攻击全部吞掉）；</li>
- *   <li><b>退出载具</b>：标记关闭、原始输入不再拦截，原版/其他模组按键逐位复原。</li>
- * </ul>
+ * 新架构
+ * - 普通模式：一个都不额外拦截，原版与其他模组的 KeyMapping 完全不动；
+ * - 载具模态（{@link #isActive()}）：由 {@code KeyboardHandlerMixin} / {@code MouseHandlerMixin} 挂在 GLFW 原始事件上，早于原版 {@code KeyMapping.set/click}：
+ * - 属于载具键表的键 → 只喂给本表（{@link VehicleKey}），原版回调不再触发；
+ * - 不在键表里的键 → 按 {@link #passthrough} 的选择性屏蔽策略处理（放行聊天/指令/ESC/F1-F3/F11/第三人称，其余移动、物品栏、攻击全部吞掉）；
+ * - 退出载具：标记关闭、原始输入不再拦截，原版/其他模组按键逐位复原。
  *
- * <h2>按住 / 连按 / 消抖</h2>
- * 本表自己维护每个动作的 down 与 clickCount：按下沿 +1（不吃 GLFW_REPEAT），
- * {@link #consumeClick} 递减。模态开启/关闭时整表清零，因此不存在跨载具积压。
+ * 按住 / 连按 / 消抖
+ * 本表自己维护每个动作的 down 与 clickCount：按下沿 +1（不吃 GLFW_REPEAT），{@link #consumeClick} 递减。模态开启/关闭时整表清零，因此不存在跨载具积压。
  *
- * <p>架构与新增加键步骤见 {@code docs/载具输入模态架构/}。
+ * 架构与新增加键步骤见 {@code docs/载具输入模态架构/}。
  */
 public final class VehicleInputMode {
 
@@ -85,10 +76,8 @@ public final class VehicleInputMode {
     /**
      * 原版 Shift 下机通道的镜像状态。
      *
-     * <p>服务端每 tick 用 {@code ServerboundPlayerInputPacket} 覆盖 shiftKeyDown，
-     * 单独发 Shift 状态包会被冲掉；因此模态的离机键直接镜像到
-     * {@code options.keyShift.isDown()}，由原版链路完成下机（详见
-     * {@link #syncVanillaShiftDismount}）。
+     * 服务端每 tick 用 {@code ServerboundPlayerInputPacket} 覆盖 shiftKeyDown，单独发 Shift 状态包会被冲掉；因此模态的离机键直接镜像到 {@code options.keyShift.isDown()}，
+     * 由原版链路完成下机（详见 {@link #syncVanillaShiftDismount}）。
      */
     private static boolean shiftForwarded;
     /** 打开独立按键面板的原版 KeyMapping（属于「普通模式」那一套，不参与载具键表）。 */
@@ -114,8 +103,7 @@ public final class VehicleInputMode {
     /**
      * 当前是否处于载具模态。
      *
-     * <p>每次查询都顺手校验一次状态机：上/下载具、开/关界面都会在这里推进，
-     * 因此输入钩子不需要依赖 tick 的先后顺序。
+     * 每次查询都顺手校验一次状态机：上/下载具、开/关界面都会在这里推进，因此输入钩子不需要依赖 tick 的先后顺序。
      */
     public static boolean isActive() {
         refresh();
@@ -154,7 +142,6 @@ public final class VehicleInputMode {
 
     /**
      * GLFW 原始键盘事件（{@code KeyboardHandler.keyPress} 的 HEAD）。
-     *
      * @return {@code true} 表示事件已被模态消费，调用方应取消原版处理
      */
     public static boolean onRawKey(int key, int scanCode, int action) {
@@ -170,7 +157,6 @@ public final class VehicleInputMode {
 
     /**
      * GLFW 原始鼠标按键事件（{@code MouseHandler.onPress} 的 HEAD）。
-     *
      * @return {@code true} 表示事件已被模态消费
      */
     public static boolean onRawMouse(int button, int action) {
@@ -187,13 +173,11 @@ public final class VehicleInputMode {
 
     /**
      * 模态内的选择性放行：只保留「无法在载具逻辑里重建」的原版交互。
+     * - ESC / F1 / F2 / F3 / F11：暂停、隐藏 HUD、截图、调试屏、全屏；
+     * - 聊天 / 指令：按玩家当前绑定放行（进去后界面打开，模态自动让位）；
+     * - 第三人称切换：J-20 / F-14 等仍可 F5；B-2 座舱不透明，必须吞掉；
+     * - 独立按键面板的打开键。
      *
-     * <ul>
-     *   <li>ESC / F1 / F2 / F3 / F11：暂停、隐藏 HUD、截图、调试屏、全屏；</li>
-     *   <li>聊天 / 指令：按玩家当前绑定放行（进去后界面打开，模态自动让位）；</li>
-     *   <li>第三人称切换：J-20 / F-14 等仍可 F5；B-2 座舱不透明，必须吞掉；</li>
-     *   <li>独立按键面板的打开键。</li>
-     * </ul>
      * 其余（WASD、空格、Shift、数字栏、E、Q、F、Tab、其他模组的技能键…）一律吞掉。
      */
     private static boolean passthrough(int key, int scanCode) {
@@ -271,17 +255,12 @@ public final class VehicleInputMode {
     /**
      * 把模态的「离开载具」镜像到原版 {@code keyShift}（仅地面载具如 TEL 使用）。
      *
-     * <h2>为什么不能直接发 PRESS_SHIFT_KEY</h2>
-     * 玩家骑乘时 {@code LocalPlayer.tick()} 每 tick 都会发送
-     * {@code ServerboundPlayerInputPacket}，其中携带 {@code input.shiftKeyDown}；
-     * 服务端 {@code handlePlayerInput} 会用它<b>覆盖</b> shiftKeyDown。单独补发
-     * {@code PRESS_SHIFT_KEY} 会被下一帧的输入包立刻冲成 false，服务端的
-     * {@code Player.rideTick()} 根本看不到按下 —— 表现就是「按 Shift 没反应」。
+     * 玩家骑乘时 {@code LocalPlayer.tick()} 每 tick 都会发送 {@code ServerboundPlayerInputPacket}，其中携带 {@code input.shiftKeyDown}；服务端
+     * {@code handlePlayerInput} 会用它覆盖 shiftKeyDown。单独补发 {@code PRESS_SHIFT_KEY} 会被下一帧的输入包立刻冲成 false，服务端的 {@code Player.rideTick()} 根本看不到
+     * 按下，表现就是「按 Shift 没反应」。
      *
-     * <p>正确做法是把模态的离机键<b>镜像</b>到 {@code options.keyShift}：
-     * {@code KeyboardInput.tick()} 读 {@code keyShift.isDown()} 写入
-     * {@code input.shiftKeyDown}，原版输入包、服务端下机链路、玩家自己改键全部照旧生效。
-     * 这样也支持在独立面板里把「离开载具」改成别的键。
+     * 正确做法是把模态的离机键镜像到 {@code options.keyShift}：{@code KeyboardInput.tick()} 读 {@code keyShift.isDown()} 写入 {@code input.shiftKeyDown}，原版输入包、服
+     * 务端下机链路、玩家自己改键全部照旧生效。这样也支持在独立面板里把「离开载具」改成别的键。
      */
     public static void syncVanillaShiftDismount(Minecraft mc) {
         LocalPlayer player = mc.player;
@@ -331,7 +310,7 @@ public final class VehicleInputMode {
             // 1.20.1 的 KeyMapping#key 是 private，且没有公开 getter。
             // 用公开的 saveString()（返回 "key.keyboard.w" / "key.mouse.left" 这类
             // 序列化名）再交给 InputConstants.getKey(String) 还原，语义与直接读
-            // key 字段完全一致，且不依赖 accesswidener —— IDE / 独立 javac 编译
+            // key 字段完全一致，且不依赖 accesswidener，IDE / 独立 javac 编译
             // 也不会再报「'key' 具有 private 访问权限」。
             InputConstants.Key resolved = InputConstants.getKey(vanilla.saveString());
             if (resolved != null && resolved != InputConstants.UNKNOWN) {

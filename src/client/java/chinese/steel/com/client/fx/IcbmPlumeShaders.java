@@ -10,15 +10,13 @@ import org.jetbrains.annotations.Nullable;
 /**
  * 洲际导弹尾羽的自研核心着色器注册（与 {@link ExhaustShaders} 同一套路）。
  *
- * <p>程序资源：
- * <pre>
+ * 程序资源：
+ *
  *   assets/chinas-heavy-duty-steel-vehicles/shaders/core/icbm_plume.json
  *   assets/chinas-heavy-duty-steel-vehicles/shaders/core/icbm_plume.vsh/.fsh
- * </pre>
  *
- * <p>顶点格式固定 {@link DefaultVertexFormat#NEW_ENTITY}（火焰锥壳与烟团
- * billboard 共用一份几何管线）。资源重载会重新回调并替换实例；
- * 光影包启用时 {@link IcbmPlumeRenderTypes} 自动切到原版发光实体兼容路径。
+ * 顶点格式固定 {@link DefaultVertexFormat#NEW_ENTITY}（火焰锥壳与烟团 billboard 共用一份几何管线）。资源重载会重新回调并替换实例；光影包启用时 {@link IcbmPlumeRenderTypes} 自动
+ * 切到原版发光实体兼容路径。
  */
 public final class IcbmPlumeShaders {
 

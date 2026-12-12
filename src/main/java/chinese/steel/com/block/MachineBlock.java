@@ -27,9 +27,8 @@ import net.minecraft.world.phys.BlockHitResult;
 /**
  * 功能方块基类：水平朝向 + 0–4 档储量状态。
  *
- * <p>为什么用 {@code level} 而不是把储量写进模型：blockstate 是原版同步的一部分，
- * 客户端换档时只收一个 5 bit 的状态，不需要每 tick 发 BlockEntity 包；
- * 储量数值仍走 {@link BlockEntity#getUpdateTag()}，用于 tooltip / 比较器读数。
+ * 为什么用 {@code level} 而不是把储量写进模型：blockstate 是原版同步的一部分，客户端换档时只收一个 5 bit 的状态，不需要每 tick 发 BlockEntity 包；储量数值仍走
+ * {@link BlockEntity#getUpdateTag()}，用于 tooltip / 比较器读数。
  */
 public abstract class MachineBlock extends Block implements EntityBlock {
 
@@ -118,13 +117,10 @@ public abstract class MachineBlock extends Block implements EntityBlock {
     }
 
     /**
-     * <b>破块掉落容器内容</b>：燃油泵里的燃油罐、供电方块里的储能电池原先会随方块
-     * 一起蒸发（战利品表只管方块本体，不管 {@code Container} 里的东西）。
+     * 破块掉落容器内容：燃油泵里的燃油罐、供电方块里的储能电池原先会随方块一起蒸发（战利品表只管方块本体，不管 {@code Container} 里的东西）。
      *
-     * <p>客户端判断是防御性写法：1.20.1 的 {@code LevelChunk#setBlockState} 只在
-     * 服务端调 {@code onRemove}（客户端分支只做 {@code removeBlockEntity}），所以这里
-     * 本就不会被客户端走到；保留它是因为 {@code Containers.dropContents} 内部没有
-     * 端判断，任何未来从客户端路径调用都会生成永不消失的幽灵掉落物。
+     * 客户端判断是防御性写法：1.20.1 的 {@code LevelChunk#setBlockState} 只在服务端调 {@code onRemove}（客户端分支只做 {@code removeBlockEntity}），所以这里本就不会被客户
+     * 端走到；保留它是因为 {@code Containers.dropContents} 内部没有端判断，任何未来从客户端路径调用都会生成永不消失的幽灵掉落物。
      */
     @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState,

@@ -19,7 +19,7 @@ import java.util.List;
 /**
  * M1A2 坦克召唤物品：右键方块生成一台 {@link M1A2Entity}。
  *
- * <p>车头朝向 = 玩家朝向（模型 −Z 为车头，与实体 yaw 的原版约定一致）。
+ * 车头朝向 = 玩家朝向（模型 −Z 为车头，与实体 yaw 的原版约定一致）。
  */
 public class M1A2SpawnItem extends Item {
 

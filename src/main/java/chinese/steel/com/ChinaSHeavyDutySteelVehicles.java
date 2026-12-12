@@ -10,8 +10,7 @@ import net.fabricmc.loader.api.FabricLoader;
 /**
  * 中国钢铁扩展包入口。
  *
- * <p>只负责「重型载具 + 战略武器」一条线：洲际导弹车（TEL）、洲际导弹、助推器残骸。
- * 不引用基础模组（chinese-steel）的任何类，只复用其「服务端权威 + 客户端表现」的架构约定。
+ * 只负责「重型载具 + 战略武器」一条线：洲际导弹车（TEL）、洲际导弹、助推器残骸。不引用基础模组（chinese-steel）的任何类，只复用其「服务端权威 + 客户端表现」的架构约定。
  */
 public final class ChinaSHeavyDutySteelVehicles implements ModInitializer {
 
@@ -37,17 +36,12 @@ public final class ChinaSHeavyDutySteelVehicles implements ModInitializer {
     }
 
     /**
-     * 基础模组（{@code chinese-steel}）是<b>可选</b>依赖：本扩展包不引用它的任何类，
-     * 主包缺席时仍可独立运行（按键会自动退回独立注册）。
+     * 基础模组（{@code chinese-steel}）是可选依赖：本扩展包不引用它的任何类，主包缺席时仍可独立运行（按键会自动退回独立注册）。
      *
-     * <p>但多人/局域网时必须保证<b>两端 mod 集合与版本完全一致</b>。常见误配是：
-     * 主机装了「主包 + 扩展包」，加入的客户端只装了扩展包 —— 客户端会收到
-     * 「收到了 N 个此客户端未知的注册表条目（命名空间 chinese-steel）」，
-     * 因为主包的物品/实体/音效/菜单它一个都没有。这个提示来自
-     * {@code fabric-registry-sync-v0}，扩展包无法拦截或伪造主包注册项。
+     * 但多人/局域网时必须保证两端 mod 集合与版本完全一致。常见误配是：主机装了「主包 + 扩展包」，加入的客户端只装了扩展包，客户端会收到「收到了 N 个此客户端未知的注册表条目（命名
+     * 空间 chinese-steel）」，因为主包的物品/实体/音效/菜单它一个都没有。这个提示来自 {@code fabric-registry-sync-v0}，扩展包无法拦截或伪造主包注册项。
      *
-     * <p>这里在启动日志里主动说明，让排查从「进了游戏才看到 41 条未知条目」
-     * 提前到「看启动日志就能定位」。
+     * 这里在启动日志里主动说明，让排查从「进了游戏才看到 41 条未知条目」提前到「看启动日志就能定位」。
      */
     private static void logOptionalMainMod() {
         if (FabricLoader.getInstance().isModLoaded("chinese-steel")) {

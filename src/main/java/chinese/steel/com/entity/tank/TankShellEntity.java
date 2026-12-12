@@ -20,11 +20,10 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * <b>120mm 主炮炮弹</b>（APFSDS 尾翼稳定脱壳穿甲弹 / HEAT 破甲弹）。
+ * 120mm 主炮炮弹（APFSDS 尾翼稳定脱壳穿甲弹 / HEAT 破甲弹）。
  *
- * <p>初速 20 格/tick（400 格/s）下逐 tick 点检必然穿墙，因此用「上一位置 → 本位置」
- * 线段做方块裁剪 + 目标包围盒扫掠（与 {@code CiwsBulletEntity} 同一范式）。
- * 弹道只有重力（坦克炮初速极高，弹道近乎平直），命中结算全部在服务端。
+ * 初速 20 格/tick（400 格/s）下逐 tick 点检必然穿墙，因此用「上一位置 → 本位置」线段做方块裁剪 + 目标包围盒扫掠（与 {@code CiwsBulletEntity} 同一范式）。弹道只有重力（坦克炮初速
+ * 极高，弹道近乎平直），命中结算全部在服务端。
  */
 public class TankShellEntity extends Entity {
 
@@ -107,15 +106,14 @@ public class TankShellEntity extends Entity {
         this.setDeltaMovement(v);
     }
 
-    /** 线段扫掠的命中结果：目标 + <b>真实接触点</b>（不是本 tick 的终点）。 */
+    /** 线段扫掠的命中结果：目标 + 真实接触点（不是本 tick 的终点）。 */
     private record SweepHit(Entity entity, Vec3 point) {
     }
 
     /**
      * 线段扫掠命中（最近者）。
      *
-     * <p>⚠️ 必须连<b>接触点</b>一起返回：本弹初速 20 格/tick，一个 tick 的位移就有 20 格，
-     * 用 {@code to} 当爆心会让爆炸偏移到目标后方十几格（旧实现就是这个偏差）。
+     * 必须连接触点一起返回：本弹初速 20 格/tick，一个 tick 的位移就有 20 格，用 {@code to} 当爆心会让爆炸偏移到目标后方十几格（旧实现就是这个偏差）。
      */
     @Nullable
     private SweepHit sweepEntity(Vec3 from, Vec3 to) {
@@ -186,9 +184,8 @@ public class TankShellEntity extends Entity {
     /**
      * 命中爆炸声。
      *
-     * <p>从 {@code explode()} 里提出来：「静音的大火球」是最违和的组合 —— 穿甲弹命中
-     * 现在也会放满场火光，声音必须两种弹一致。40 格衰减 ⇒ 104 格可听，
-     * pitch 微随机避免同一发多目标命中时完全同相。
+     * 从 {@code explode()} 里提出来：「静音的大火球」是最违和的组合，穿甲弹命中现在也会放满场火光，声音必须两种弹一致。40 格衰减 ⇒ 104 格可听，pitch 微随机避免同一发多目标命中
+     * 时完全同相。
      */
     private void playImpactSound(ServerLevel sl, Vec3 at) {
         sl.playSound(null, at.x, at.y, at.z,
@@ -199,13 +196,11 @@ public class TankShellEntity extends Entity {
     }
 
     /**
-     * HEAT 破甲弹：实体伤害按 ywzj 数值自算（1500 × 距离衰减，半径 4），
-     * 地形破坏走 {@link MunitionRules} 总开关并自行挖坑 —— 不用原版
-     * {@code explode}，避免原版爆炸伤害与自定义结算叠加。
+     * HEAT 破甲弹：实体伤害按 ywzj 数值自算（1500 × 距离衰减，半径 4），地形破坏走 {@link MunitionRules} 总开关并自行挖坑，不用原版 {@code explode}，避免原版爆炸伤害与自定义
+     * 结算叠加。
      *
-     * <p>⚠️ <b>本方法不含任何表现</b>：火光/烟/冲击波/碎屑统一由
-     * {@code impactEntity} / {@code impactBlock} 的 {@code TankBlastFxPayload} 负责，
-     * 这里再 {@code queueDetonation} 就是两套爆炸叠在同一个点上（双重闪光 + 双倍粒子）。
+     * 本方法不含任何表现：火光/烟/冲击波/碎屑统一由 {@code impactEntity} / {@code impactBlock} 的 {@code TankBlastFxPayload} 负责，这里再 {@code queueDetonation} 就是两套
+     * 爆炸叠在同一个点上（双重闪光 + 双倍粒子）。
      */
     private void explode(ServerLevel sl, Vec3 at) {
         double radius = HEAT_EXPLOSION_RADIUS;

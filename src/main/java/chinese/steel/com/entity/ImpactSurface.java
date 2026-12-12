@@ -4,19 +4,15 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * <b>弹着表面分类</b>（服务端算好随 {@code WeaponFxPayload} 下发，客户端只读 byte）。
+ * 弹着表面分类（服务端算好随 {@code WeaponFxPayload} 下发，客户端只读 byte）。
  *
- * <h2>为什么在服务端分类</h2>
- * 命中点所在的区块在客户端<b>不一定已加载</b>（弹着事件会发给 256 格内的玩家，
- * 远处玩家的视距可能覆盖不到命中点）。服务端分类后下发，客户端演出不依赖本地区块，
- * 只有「取真实方块状态的碎块」才需要本地有区块（取不到时退泥土）。
+ * 命中点所在的区块在客户端不一定已加载（弹着事件会发给 256 格内的玩家，远处玩家的视距可能覆盖不到命中点）。服务端分类后下发，客户端演出不依赖本地区块，只有「取真实方块状态的碎块」才需
+ * 要本地有区块（取不到时退泥土）。
  *
- * <h2>分类依据</h2>
- * 用 {@link SoundType}（方块自己声明的材质声学分类）而不是硬编码方块 id：
- * 模组方块同样会声明 SoundType，新材质不需要改这里。
+ * 分类依据
+ * 用 {@link SoundType}（方块自己声明的材质声学分类）而不是硬编码方块 id：模组方块同样会声明 SoundType，新材质不需要改这里。
  *
- * <p>⚠️ 未列出的 SoundType（深板岩、下界岩、凝灰岩等模组/新版本材质）一律归
- * {@link #DIRT} —— 尘土颜色会偏棕，但不会出错（不会把金属当木头）。
+ * 未列出的 SoundType（深板岩、下界岩、凝灰岩等模组/新版本材质）一律归 {@link #DIRT}，尘土颜色会偏棕，但不会出错（不会把金属当木头）。
  */
 public final class ImpactSurface {
 
@@ -41,14 +37,13 @@ public final class ImpactSurface {
     /** 软质（羊毛 / 黏液 / 蜂蜜）：只有碎屑，无尘无火花。 */
     public static final byte SOFT = 9;
     /**
-     * <b>载具实体</b>（不是方块）：装甲板 + 金属火花，<b>不留焦痕、不出方块碎屑</b>。
+     * 载具实体（不是方块）：装甲板 + 金属火花，不留焦痕、不出方块碎屑。
      *
-     * <p>与 {@link #METAL} 的区别只在「有没有真实方块」：铁块命中要留焦痕、要掉铁屑，
-     * 而打在坦克/飞机蒙皮上没有方块可掉。{@code of(BlockState)} 永远不会返回本值，
-     * 只有命中结算（{@code TankShellEntity}）会对非生物实体显式指定。
+     * 与 {@link #METAL} 的区别只在「有没有真实方块」：铁块命中要留焦痕、要掉铁屑，而打在坦克/飞机蒙皮上没有方块可掉。{@code of(BlockState)} 永远不会返回本值，只有命中结算（
+     * {@code TankShellEntity}）会对非生物实体显式指定。
      */
     public static final byte VEHICLE = 10;
-    /** <b>生物实体</b>：无碎屑、无焦痕、无尘环（只有火光与血雾）。 */
+    /** 生物实体：无碎屑、无焦痕、无尘环（只有火光与血雾）。 */
     public static final byte FLESH = 11;
 
     /** 方块状态 → 表面类。 */
@@ -110,7 +105,7 @@ public final class ImpactSurface {
         return surface == METAL || surface == STONE || surface == VEHICLE;
     }
 
-    /** 是否有真实方块可供「掉落碎屑」——{@link #VEHICLE} / {@link #FLESH} 没有。 */
+    /** 是否有真实方块可供「掉落碎屑」，{@link #VEHICLE} / {@link #FLESH} 没有。 */
     public static boolean hasDebris(byte surface) {
         return surface != UNKNOWN && surface != VEHICLE && surface != FLESH;
     }

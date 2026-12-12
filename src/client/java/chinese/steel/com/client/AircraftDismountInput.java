@@ -16,23 +16,16 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
 /**
- * <b>飞机离机输入（所有机型统一）</b>：客户端只发「离机意图」，不发落点。
+ * 飞机离机输入（所有机型统一）：客户端只发「离机意图」，不发落点。
  *
- * <h2>按键语义</h2>
- * <ul>
- *   <li><b>地面</b>：按一次 Shift 直接普通离机；</li>
- *   <li><b>空中第一次按 Shift</b>：不立即下机，提示「再按一次确认」；</li>
- *   <li><b>空中 20 tick 内第二次按 Shift</b>：普通离机；</li>
- *   <li><b>空中双击 Shift（间隔 ≤8 tick）</b>：弹射离机（沿机体局部 UP 抛出）。</li>
- * </ul>
+ * 按键语义
+ * - 地面：按一次 Shift 直接普通离机；
+ * - 空中第一次按 Shift：不立即下机，提示「再按一次确认」；
+ * - 空中 20 tick 内第二次按 Shift：普通离机；
+ * - 空中双击 Shift（间隔 ≤8 tick）：弹射离机（沿机体局部 UP 抛出）。
+ * 这样做是为了避免「高速飞行中误触 Shift 直接坠落」，同时把弹射与普通离机收口到同一条服务端权威管线（{@code AircraftDismount}）。
  *
- * <p>这样做是为了避免「高速飞行中误触 Shift 直接坠落」，同时把弹射与普通离机
- * 收口到同一条服务端权威管线（{@code AircraftDismount}）。
- *
- * <h2>为什么不在客户端直接 {@code stopRiding()}</h2>
- * 下机落点要考虑机体姿态（倒飞/侧飞）、碰撞、攀爬方块、速度继承与无敌帧；
- * 这些只能由服务端在权威状态下计算。客户端只把「看到的机体末态」一并上报，
- * 供服务端消除 1 tick 副本滞后。
+ * 下机落点要考虑机体姿态（倒飞/侧飞）、碰撞、攀爬方块、速度继承与无敌帧；这些只能由服务端在权威状态下计算。客户端只把「看到的机体末态」一并上报，供服务端消除 1 tick 副本滞后。
  */
 public final class AircraftDismountInput {
 
@@ -112,8 +105,8 @@ public final class AircraftDismountInput {
             qw = q.w;
         }
         // 冻结本地预测：从这一 tick 到真正下机（乘客包到达）之间，客户端不再推进
-        // 本地物理。否则高速飞行时客户端会多飞 1~3 tick，而服务端采纳的是**发意图
-        // 这一刻**的坐标 —— 停止预测的瞬间机体就会向后拉回（离机瞬移）。
+        // 本地物理。否则高速飞行时客户端会多飞 1~3 tick，而服务端采纳的是发意图
+        // 这一刻的坐标，停止预测的瞬间机体就会向后拉回（离机瞬移）。
         if (vehicle instanceof F14Entity tomcat) {
             tomcat.markDismountPending();
         } else if (vehicle instanceof J20Entity jet) {

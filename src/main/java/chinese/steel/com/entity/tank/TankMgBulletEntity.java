@@ -18,15 +18,13 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * <b>12.7mm 并列机枪弹</b>（实体弹丸，服务端结算命中）。
+ * 12.7mm 并列机枪弹（实体弹丸，服务端结算命中）。
  *
- * <p>与 {@link TankShellEntity} 同一范式：弹速 6 格/tick 下逐 tick 点检会穿过薄目标，
- * 因此用「上一位置 → 本位置」线段做方块裁剪 + 目标包围盒扫掠。弹道只有重力
- * （12.7mm 初速约 890 m/s，游戏内按可读性压到 6 格/tick）。
+ * 与 {@link TankShellEntity} 同一范式：弹速 6 格/tick 下逐 tick 点检会穿过薄目标，因此用「上一位置 → 本位置」线段做方块裁剪 + 目标包围盒扫掠。弹道只有重力（12.7mm 初速约 890 m/s
+ * ，游戏内按可读性压到 6 格/tick）。
  *
- * <p>客户端不结算命中；曳光也不按实体位置画，而是用 {@link #tracerHead(float)}
- * 复刻同一条解析弹道（见 {@code anchorReady} 的说明）—— 位置同步包每 2 tick 才来一次，
- * 拿它当渲染位置会让曳光周期性地被拽回，表现为高频抽搐。
+ * 客户端不结算命中；曳光也不按实体位置画，而是用 {@link #tracerHead(float)} 复刻同一条解析弹道（见 {@code anchorReady} 的说明），位置同步包每 2 tick 才来一次，拿它当渲染位置会让
+ * 曳光周期性地被拽回，表现为高频抽搐。
  */
 public class TankMgBulletEntity extends Entity {
 
@@ -51,13 +49,11 @@ public class TankMgBulletEntity extends Entity {
     /**
      * 生成时（客户端首个 tick，位置 / 速度仍是生成包原值）记下的起点与初速。
      *
-     * <p><b>为什么曳光不能用实体位置画</b>：注册时 {@code updateInterval = 2}，
-     * 服务端每 2 tick 才发一次移动包。客户端每 tick 自己积分 +6 格，第 2 tick 的
-     * 移动包又把它 <b>setPos</b> 回服务端值 —— 两条位置源不同相，逐帧抖动在 6 格
-     * 量级上反复横跳，屏幕上看就是曳光「抽搐」。项目里 F-14 机炮曳光踩过同一个坑
-     * （24 格/tick 被传送包拽回 → 锯齿状颠簸），解法同样是<b>本地运动学复刻</b>。
+     * 为什么曳光不能用实体位置画：注册时 {@code updateInterval = 2}，服务端每 2 tick 才发一次移动包。客户端每 tick 自己积分 +6 格，第 2 tick 的移动包又把它 setPos 回服务端值
+     * ，两条位置源不同相，逐帧抖动在 6 格量级上反复横跳，屏幕上看就是曳光「抽搐」。项目里 F-14 机炮曳光踩过同一个坑（24 格/tick 被传送包拽回 → 锯齿状颠簸），解法同样是本地运动学
+     * 复刻。
      *
-     * <p>本弹的弹道是纯解析的（直线 + 恒定重力），所以不缓存路径点也能精确复刻。
+     * 本弹的弹道是纯解析的（直线 + 恒定重力），所以不缓存路径点也能精确复刻。
      */
     private boolean anchorReady;
     private double anchorX;
@@ -98,8 +94,8 @@ public class TankMgBulletEntity extends Entity {
             return;
         }
         if (this.level().isClientSide) {
-            // 客户端<b>不做</b>本地积分：位置与姿态只由服务端包兜底，曳光走
-            // {@link #tracerHead(float)} 的解析弹道 —— 两份位置源同时写位置就是
+            // 客户端不做本地积分：位置与姿态只由服务端包兜底，曳光走
+            // {@link #tracerHead(float)} 的解析弹道，两份位置源同时写位置就是
             // 抽搐的根因，这里只留一份（服务端），表现层另起一份解析解。
             if (!this.anchorReady) {
                 this.captureAnchor();
@@ -149,13 +145,13 @@ public class TankMgBulletEntity extends Entity {
     }
 
     /**
-     * <b>本地解析弹道在 {@code t = tickCount + partial} 处的位置</b>。
+     * 本地解析弹道在 {@code t = tickCount + partial} 处的位置。
      *
-     * <p>与服务端逐 tick 积分同解。服务端每 tick 是
-     * {@code p' = p + v − G·ŷ}、{@code v' = v − G·ŷ}，展开得
-     * <pre>p(n) = p0 + n·v0 − G·n(n+1)/2</pre>
-     * 因此这里不需要保存路径点，任意 {@code partial} 都能算出连续位置 —— 帧率无关、
-     * 不受移动包影响，也就没有可抖的东西。
+     * 与服务端逐 tick 积分同解。服务端每 tick 是 {@code p' = p + v − G·ŷ}、{@code v' = v − G·ŷ}，展开得
+     *
+     * p(n) = p0 + n·v0 − G·n(n+1)/2
+     *
+     * 因此这里不需要保存路径点，任意 {@code partial} 都能算出连续位置，帧率无关、不受移动包影响，也就没有可抖的东西。
      */
     public Vec3 tracerHead(float partial) {
         double t = this.tickCount + partial;

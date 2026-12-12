@@ -9,18 +9,13 @@ import net.minecraft.util.Mth;
 /**
  * 服务端 → 客户端：洲际导弹车当前可打击的区块范围。
  *
- * <h2>为什么要服务端给范围</h2>
- * 打击地图的地形采样只能读<b>客户端已加载</b>的区块，多人服务器上驾驶员的视距往往
- * 小于服务端视距，其余玩家周围的区块在地图上是一片“未加载”深蓝格 —— 明明那边有人、
- * 有地形，却不能选点。这个报文把「服务器上所有玩家已加载的区块」以<b>方形区块块</b>
- * 的形式下发，客户端据此把打击范围扩展到全体队友的视野。
+ * 打击地图的地形采样只能读客户端已加载的区块，多人服务器上驾驶员的视距往往小于服务端视距，其余玩家周围的区块在地图上是一片“未加载”深蓝格，明明那边有人、有地形，却不能选点。这个报文把
+ * 「服务器上所有玩家已加载的区块」以方形区块块的形式下发，客户端据此把打击范围扩展到全体队友的视野。
  *
- * <h2>为什么传方形而不是区块列表</h2>
- * 一个玩家视距 12 区块 = 625 个区块坐标 × 8 字节 ≈ 5 KB，每开一次地图就 5 KB；
- * 而玩家已加载区域天然是<b>以自己为中心的方形</b>，用 (中心区块 + 半径) 三个整数
- * 就能无损表达，报文从 5 KB 压到 9 字节/人。
+ * 一个玩家视距 12 区块 = 625 个区块坐标 × 8 字节 ≈ 5 KB，每开一次地图就 5 KB；而玩家已加载区域天然是以自己为中心的方形，用 (中心区块 + 半径) 三个整数就能无损表达，报文从 5 KB 压
+ * 到 9 字节/人。
  *
- * <p>半径由服务端逐圈收缩到「整圈都已加载」为止，所以客户端拿到的方形里不会有空洞。
+ * 半径由服务端逐圈收缩到「整圈都已加载」为止，所以客户端拿到的方形里不会有空洞。
  */
 public record TelStrikeAreaPayload(int telId, int[] chunkX, int[] chunkZ, int[] radius)
         implements FabricPacket {
@@ -34,8 +29,8 @@ public record TelStrikeAreaPayload(int telId, int[] chunkX, int[] chunkZ, int[] 
     }
 
     /**
-     * 单包方块块上限：写入端 {@code TelLauncherEntity.MAX_AREA_PLAYERS = 32}，这里留 2 倍余量。
-     * 读端按此数分配 3 个数组，畸形 count 必须在分配前夹紧（见 {@link PayloadCodec}）。
+     * 单包方块块上限：写入端 {@code TelLauncherEntity.MAX_AREA_PLAYERS = 32}，这里留 2 倍余量。读端按此数分配 3 个数组，畸形 count 必须在分配前夹紧（见
+     * {@link PayloadCodec}）。
      */
     private static final int MAX_SQUARES = 64;
 
@@ -80,8 +75,7 @@ public record TelStrikeAreaPayload(int telId, int[] chunkX, int[] chunkZ, int[] 
     /**
      * 世界坐标是否落在可打击范围内。
      *
-     * <p>与客户端地图「已加载」判定同一口径（区块粒度），所以「地图上亮着的格子」
-     * 与「能确认打击的点」永远一致，不会出现点得下去却打不了的情况。
+     * 与客户端地图「已加载」判定同一口径（区块粒度），所以「地图上亮着的格子」与「能确认打击的点」永远一致，不会出现点得下去却打不了的情况。
      */
     public boolean contains(double x, double z) {
         int cx = Mth.floor(x) >> 4;

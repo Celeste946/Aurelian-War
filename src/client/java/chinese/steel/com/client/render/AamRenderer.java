@@ -10,15 +10,11 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 
 /**
- * 空空导弹渲染器：按 {@code AircraftMissileEntity.model()} 选网格——
- * {@code MODEL_PL}（旧协议默认 / 无专属网格的中距弹）走 rocket 网格，
- * {@code MODEL_AIM9} 走 aim9 网格、{@code MODEL_AIM120} 走 aim120 网格
- * （均由 tools/bake_aircraft.py 烘焙），
- * {@code MODEL_RAM}（RAM Mk 49）走 RAM-RIM116A 转换出的 ram 网格，
- * {@code MODEL_PL10/11/12/15} 走各自的 PL 网格（tools/bake_pl_missile.py 烘焙）。
+ * 空空导弹渲染器：按 {@code AircraftMissileEntity.model()} 选网格，{@code MODEL_PL}（旧协议默认 / 无专属网格的中距弹）走 rocket 网格，{@code MODEL_AIM9} 走 aim9 网格、
+ * {@code MODEL_AIM120} 走 aim120 网格（均由 tools/bake_aircraft.py 烘焙），{@code MODEL_RAM}（RAM Mk 49）走 RAM-RIM116A 转换出的 ram 网格，{@code MODEL_PL10/11/12/15} 走各
+ * 自的 PL 网格（tools/bake_pl_missile.py 烘焙）。
  *
- * <p>{@link #meshIdOfModel(int)} 与 {@link #drawAtStation} 同时服务三架战机的
- * 挂载渲染：混装后每个挂点各挂各的型号，两处必须用同一张型号 → 网格表。
+ * {@link #meshIdOfModel(int)} 与 {@link #drawAtStation} 同时服务三架战机的挂载渲染：混装后每个挂点各挂各的型号，两处必须用同一张型号 → 网格表。
  */
 public class AamRenderer extends OrdnanceRenderer<AircraftMissileEntity> {
 
@@ -48,18 +44,12 @@ public class AamRenderer extends OrdnanceRenderer<AircraftMissileEntity> {
     }
 
     /**
-     * 在机体模型空间按挂点行绘制一枚弹体
-     * （{@code station = {x, y, z, refTop, budget, maxScale}}）。
+     * 在机体模型空间按挂点行绘制一枚弹体（{@code station = {x, y, z, refTop, budget, maxScale}}）。
+     * - 弹顶对齐：{@code drawY = y - (弹顶*s - refTop)}，弹顶恒落在 {@code y + refTop}，换弹种不改变与翼面的净空；
+     * - 放不下就缩小：{@code s = min(maxScale, budget / 弹体半宽)}。{@code budget} 管横向半宽，{@code maxScale} 管弹长与弹高（内埋舱多层排布时两者都要限）。缩放只影响外观，
+     * 飞行弹体尺寸不变。
      *
-     * <ul>
-     *   <li><b>弹顶对齐</b>：{@code drawY = y - (弹顶*s - refTop)}，弹顶恒落在
-     *       {@code y + refTop}，换弹种不改变与翼面的净空；</li>
-     *   <li><b>放不下就缩小</b>：{@code s = min(maxScale, budget / 弹体半宽)}。
-     *       {@code budget} 管横向半宽，{@code maxScale} 管弹长与弹高（内埋舱多层
-     *       排布时两者都要限）。缩放只影响外观，飞行弹体尺寸不变。</li>
-     * </ul>
-     *
-     * <p>发射点取同一行的 {@code (x, y, z)}，因此「看得见的弹」与「打出去的弹」同源。
+     * 发射点取同一行的 {@code (x, y, z)}，因此「看得见的弹」与「打出去的弹」同源。
      */
     public static void drawAtStation(PoseStack pose, MultiBufferSource buffers, int light,
                                      String meshId, float[] station) {

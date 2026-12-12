@@ -12,8 +12,7 @@ import net.minecraft.world.entity.player.Inventory;
 /**
  * 燃油泵 / 供电方块界面：原版熔炉底图 + 熔炉火焰/箭头精灵，无自定义 GUI 贴图。
  *
- * <p>火焰高度 = 储量比例；箭头在运行时显示；右侧标题栏显示运行/待机；
- * 下方两行显示储量与 6 格内飞机的名称/血量/距离/锁定状态。
+ * 火焰高度 = 储量比例；箭头在运行时显示；右侧标题栏显示运行/待机；下方两行显示储量与 6 格内飞机的名称/血量/距离/锁定状态。
  */
 public class MachineScreen extends AbstractContainerScreen<MachineMenu> {
 

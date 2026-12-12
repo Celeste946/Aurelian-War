@@ -26,34 +26,26 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * <b>降落伞实体</b>：挂在跳伞玩家头顶的纯表现实体 + 伞降物理限速源。
+ * 降落伞实体：挂在跳伞玩家头顶的纯表现实体 + 伞降物理限速源。
  *
- * <h2>为什么是实体而不是玩家渲染层</h2>
- * 玩家模型渲染层只能在客户端画图，服务端无从知道「这个人正在伞降」，
- * 也就无法可靠地做落点/摔伤判定。实体方案让服务端持有唯一真源：
- * 每 tick 跟随伞降者、落地/入水/上载具即销毁，客户端由原版 spawn 包看到同一把伞。
+ * 玩家模型渲染层只能在客户端画图，服务端无从知道「这个人正在伞降」，也就无法可靠地做落点/摔伤判定。实体方案让服务端持有唯一真源：每 tick 跟随伞降者、落地/入水/上载具即销毁，客户端由原
+ * 版 spawn 包看到同一把伞。
  *
- * <h2>下降是怎么实现的</h2>
- * 不直接写玩家的 {@code deltaMovement}（玩家移动是客户端权威的，服务端硬拽
- * 会表现为橡皮筋），而是在 {@code LivingEntity.travel} 的 HEAD 注入
- * {@link #applyDescent}：<b>双端各算一份</b>，用同一个实体登记表判断
- * 「这个人是否在伞降」。垂直速度被钳到 {@link #DESCENT_SPEED}（约 4 格/秒），
- * 水平速度按 {@link #HORIZONTAL_DECAY} 逐 tick 收敛到 {@link #HORIZONTAL_CAP}，
- * 继承自飞机的高速不会让玩家像炮弹一样横飞。
+ * 下降是怎么实现的
+ * 不直接写玩家的 {@code deltaMovement}（玩家移动是客户端权威的，服务端硬拽会表现为橡皮筋），而是在 {@code LivingEntity.travel} 的 HEAD 注入 {@link #applyDescent}：双端各算一份
+ * ，用同一个实体登记表判断「这个人是否在伞降」。垂直速度被钳到 {@link #DESCENT_SPEED}（约 4 格/秒），水平速度按 {@link #HORIZONTAL_DECAY} 逐 tick 收敛到
+ * {@link #HORIZONTAL_CAP}，继承自飞机的高速不会让玩家像炮弹一样横飞。
  *
- * <h2>开伞条件</h2>
- * 由 {@code AircraftDismount#dismount} 在服务端离机成功后调用 {@link #deploy}：
- * 飞机弹药舱里（或玩家背包里）有 {@link ParachuteItem}、离机点离地超过
- * {@link #MIN_ALTITUDE} 格、且当前没有已经打开的伞。
- * 伞是重复使用的装备，开伞<b>不消耗</b>物品。
+ * 开伞条件
+ * 由 {@code AircraftDismount#dismount} 在服务端离机成功后调用 {@link #deploy}：飞机弹药舱里（或玩家背包里）有 {@link ParachuteItem}、离机点离地超过 {@link #MIN_ALTITUDE} 格、
+ * 且当前没有已经打开的伞。伞是重复使用的装备，开伞不消耗物品。
  */
 public class ParachuteEntity extends Entity {
 
     /**
      * 伞降垂直速度（格/tick）：{@code -0.16} ≈ 3.2 格/秒。
      *
-     * <p>原 {@code -0.12}（≈2.4 格/秒）下降偏慢，按要求略微加快约 33%；
-     * 仍远低于自由落体，落地不结算摔伤。
+     * 原 {@code -0.12}（≈2.4 格/秒）下降偏慢，按要求略微加快约 33%；仍远低于自由落体，落地不结算摔伤。
      */
     public static final double DESCENT_SPEED = -0.16D;
     /** 伞降水平速度上限（格/tick）：约 6 格/秒。 */
@@ -65,9 +57,8 @@ public class ParachuteEntity extends Entity {
     /**
      * 伞模型挂点相对玩家脚底的偏移（格）。
      *
-     * <p>上调到 1.75 后，挂具落在头顶上方，伞衣与头盔之间留出更明显的间距；
-     * 玩家上举的手端（y≈1.9）仍然落在挂点与伞沿之间的伞绳段内。
-     * 渲染器也读这个常量，保证服务端跟随与客户端绘制用同一个高度。
+     * 上调到 1.75 后，挂具落在头顶上方，伞衣与头盔之间留出更明显的间距；玩家上举的手端（y≈1.9）仍然落在挂点与伞沿之间的伞绳段内。渲染器也读这个常量，保证服务端跟随与客户端绘制用
+     * 同一个高度。
      */
     public static final double HANG_OFFSET_Y = 1.75D;
     /** 最长存在时间（tick）：防止玩家卡在虚空/未加载区块时伞永久跟随。 */
@@ -79,9 +70,7 @@ public class ParachuteEntity extends Entity {
     /**
      * 「谁正在伞降」登记表。
      *
-     * <p>键是实体实例而不是 UUID：单人存档里客户端/服务端各有一份玩家实体，
-     * 实例键天然隔离两端状态，不会出现「服务端的伞让客户端也限速」这种串台。
-     * 弱键在实体被回收后自动清理。
+     * 键是实体实例而不是 UUID：单人存档里客户端/服务端各有一份玩家实体，实例键天然隔离两端状态，不会出现「服务端的伞让客户端也限速」这种串台。弱键在实体被回收后自动清理。
      */
     private static final Map<LivingEntity, ParachuteEntity> ACTIVE =
             Collections.synchronizedMap(new WeakHashMap<>());
@@ -116,8 +105,7 @@ public class ParachuteEntity extends Entity {
 
     /**
      * 服务端：尝试为刚离机的乘客开伞。
-     *
-     * @param aircraft  离机的飞机（用于读取弹药舱）
+     * @param aircraft 离机的飞机（用于读取弹药舱）
      * @param passenger 离机乘客
      * @return 是否真的打开了伞
      */
@@ -173,8 +161,7 @@ public class ParachuteEntity extends Entity {
     /**
      * 伞降物理：由 {@code LivingEntity.travel} HEAD 每 tick 调用（双端）。
      *
-     * <p>垂直速度钳制在下限，水平速度向 {@link #HORIZONTAL_CAP} 收敛；
-     * {@code fallDistance} 清零保证落地不结算摔伤。未开伞时是空操作。
+     * 垂直速度钳制在下限，水平速度向 {@link #HORIZONTAL_CAP} 收敛；{@code fallDistance} 清零保证落地不结算摔伤。未开伞时是空操作。
      */
     public static void applyDescent(LivingEntity entity) {
         ParachuteEntity chute = ACTIVE.get(entity);

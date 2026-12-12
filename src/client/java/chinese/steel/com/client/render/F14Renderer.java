@@ -25,7 +25,6 @@ import org.joml.Vector3f;
 /**
  * F-14 渲染器。
  *
- * <pre>
  *   机体     直接 mulPose(orientationAt(partialTick)) —— 四元数即渲染姿态
  *   机翼     绕翼根竖直铰链后掠：左翼 +Δ、右翼 −Δ（模型静态即 20° 展开位）
  *   襟翼     先跟随机翼后掠（外层 pose），再绕自身展向轴偏转（内层 drawSpun）
@@ -33,18 +32,13 @@ import org.joml.Vector3f;
  *   平尾     整片绕展向轴随俯仰偏转（全动平尾）
  *   起落架   放下原样；收起 = 前起绕 X 向后、主起绕 Z 向内折叠
  *   舱门     绕纵向 Z 轴关闭贴合腹部
- *   座舱盖   半透明玻璃（专用 texel）；<b>第一人称整片跳绘</b>（眼位在壳内）
- * </pre>
+ *   座舱盖   半透明玻璃（专用 texel）；第一人称整片跳绘（眼位在壳内）
  *
- * <p>旋转一律 {@code translate(p) → rotate → translate(−p)}。轴与枢轴来自烘焙文件
- * （{@code f14_mesh.json}），不在这里硬编码。
+ * 旋转一律 {@code translate(p) → rotate → translate(−p)}。轴与枢轴来自烘焙文件（{@code f14_mesh.json}），不在这里硬编码。
  */
 public class F14Renderer extends EntityRenderer<F14Entity> {
 
-    /**
-     * 模型静态后掠角（度）：烘焙时源模型的机翼就摆在 20° 展开位，
-     * 所以渲染旋转量 = 当前后掠角 − 此值（1:1，无缩放）。
-     */
+    /** 模型静态后掠角（度）：烘焙时源模型的机翼就摆在 20° 展开位，所以渲染旋转量 = 当前后掠角 − 此值（1:1，无缩放）。 */
     private static final float MODEL_STATIC_SWEEP_DEG =
             chinese.steel.com.entity.FlightSpec.F14_SWEEP_MIN;
 
@@ -66,8 +60,8 @@ public class F14Renderer extends EntityRenderer<F14Entity> {
     private static final float DOOR_CLOSE_DEG = 88.0F;
 
     // ---- 挂点表 ----
-    // ⛔ 不要再在这里写坐标：挂点已收口到 {@link F14Stations#SLOT_STATIONS}（唯一真源），
-    //    渲染与发射读同一张表。
+    // 不要再在这里写坐标：挂点已收口到 {@link F14Stations#SLOT_STATIONS}（唯一真源），
+    // 渲染与发射读同一张表。
 
     public F14Renderer(EntityRendererProvider.Context context) {
         super(context);
@@ -91,14 +85,14 @@ public class F14Renderer extends EntityRenderer<F14Entity> {
         }
         // 残骸外观：进度化烧焦 / 烧穿 / 自发光热区 + 区域解体（详见 IcbmMesh.setWreckMode）
         IcbmMesh.setWreckMode(entity);
-        // ⚠️ 半透明 VertexConsumer 最后一个创建：MultiBufferSource 按首次 getBuffer
+        // 半透明 VertexConsumer 最后一个创建：MultiBufferSource 按首次 getBuffer
         // 的顺序 flush 批次，透明批次若抢先创建会被不透明几何覆盖（J-20 同款约束）。
         VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(mesh.texture()));
 
         // ---- 渲染位置跳变探针（诊断用）----
         // 渲染位置 = dispatcher 用的同一条插值：lerp(partialTicks, xo, x)。
         // 正常每帧位移 ≈ 速度/帧率（2.95/60 ≈ 0.05 格）；跳变阈值取 2 格（≈40 帧）。
-        // 命中说明「物理连续但渲染跳」——那是插值/相机层的问题，不是物理。
+        // 命中说明「物理连续但渲染跳」，那是插值/相机层的问题，不是物理。
         double rx = Mth.lerp(partialTicks, entity.xo, entity.getX());
         double ry = Mth.lerp(partialTicks, entity.yo, entity.getY());
         double rz = Mth.lerp(partialTicks, entity.zo, entity.getZ());
@@ -133,12 +127,12 @@ public class F14Renderer extends EntityRenderer<F14Entity> {
         }
 
         // ---- 解体碎片：机翼被撕开后由这里画成飞出的刚体（wingL/R 从主体剔除）----
-        // ⚠️ 紧跟 body/seat：后面切贴图/切半透明都会 endBatch，旧 vc 复位后写入无效。
+        // 紧跟 body/seat：后面切贴图/切半透明都会 endBatch，旧 vc 复位后写入无效。
         chinese.steel.com.client.fx.WreckShell.draw(entity, mesh, pose, vc, packedLight, partialTicks);
 
         // ---- 可变后掠翼 ----
         // 角度由 partialTicks 在两 tick 之间插值（同步值是 0.5° 量化的台阶，
-        // 直接用会一跳一跳）；1:1 映射 —— 模型静态即 20°，旋转量 = 后掠角 − 20°，
+        // 直接用会一跳一跳）；1:1 映射，模型静态即 20°，旋转量 = 后掠角 − 20°，
         // 这样 75° 甲板位也能画出来（旧的「构型比例 × 48°」会把 75° 截到 68°）。
         float sweepDeg = entity.sweepDegAt(partialTicks);
         float wingDeg = sweepDeg - MODEL_STATIC_SWEEP_DEG;
@@ -185,10 +179,10 @@ public class F14Renderer extends EntityRenderer<F14Entity> {
         // ---- 座舱盖：框架（不透明）+ 玻璃（半透明）是两个部件 ----
         // 2026-11-08 起烘焙把座舱盖拆成 `canopy`（框架，沿用原 UV）与 `canopyGlass`
         // （玻璃，独占 512² 的柱面展开 UV 区）。这么拆的三个理由：
-        //   ① 整块舱盖原先只分到 540 texel（2048² 的 0.013%），近看是一团团色块；
-        //   ② 玻璃 UV 岛被不透明 texel 包围 → mipmap 把框架色混进来，「脏灰罩子」；
-        //   ③ 玻璃与框架同一趟半透明绘制 → 玻璃盖在框架上，框架发灰。
-        // ⛔ 不要把玻璃并回 `canopy`：那会同时退回上面三个问题。
+        // ① 整块舱盖原先只分到 540 texel（2048² 的 0.013%），近看是一团团色块；
+        // ② 玻璃 UV 岛被不透明 texel 包围 → mipmap 把框架色混进来，「脏灰罩子」；
+        // ③ 玻璃与框架同一趟半透明绘制 → 玻璃盖在框架上，框架发灰。
+        // 不要把玻璃并回 `canopy`：那会同时退回上面三个问题。
         IcbmMesh.Part canopyFrame = mesh.part("canopy");
         if (canopyFrame != null) {
             canopyFrame.draw(pose.last().pose(), pose.last().normal(), vc, packedLight);
@@ -197,19 +191,19 @@ public class F14Renderer extends EntityRenderer<F14Entity> {
         // ---- 翼下挂弹：必须在所有使用 F-14 机体贴图的几何之后 ----
         // drawOrdnance 会 getBuffer(aim9 / ordnance 贴图)。1.20.1 的 MultiBufferSource
         // 切换 RenderType 时会 endBatch 掉上一个共享缓冲；旧顺序在平尾后立刻画挂弹，
-        // 之后再用 vc 画起落架/舱门/舱盖框架，这些顶点会被按**弹体贴图** flush ——
+        // 之后再用 vc 画起落架/舱门/舱盖框架，这些顶点会被按弹体贴图 flush，
         // 表现为换弹种后机身局部纹理被污染（J-20 同款根因）。
         drawOrdnance(entity, pose, buffers, packedLight);
 
         // 玻璃必须最后画：半透明批次按 getBuffer 首次调用顺序 flush。
         //
-        // ⚠️ 不能跳绘：跳掉会让眼位上方出现「敞篷洞」（bone13 同时覆盖机背蒙皮，
-        //    整片挖掉会漏出机体内部）。
-        // ⛔ 但必须用**不写深度**的 RenderType（{@link CockpitGlassRenderType}）：
-        //    座舱盖是双层壳，从舱内看内层玻璃是正面（背面剔除不会剔掉它），
-        //    投影后覆盖约 53% 的前向视野。原版 entityTranslucentCull 会写深度，
-        //    于是所有在它之后渲染的**其它生物实体 / 粒子特效**都被深度测试挡掉 ——
-        //    实机表现就是「机舱视角只能看到地形，看不到实体和特效」（2026-11-15）。
+        // 不能跳绘：跳掉会让眼位上方出现「敞篷洞」（bone13 同时覆盖机背蒙皮，
+        // 整片挖掉会漏出机体内部）。
+        // 但必须用不写深度的 RenderType（{@link CockpitGlassRenderType}）：
+        // 座舱盖是双层壳，从舱内看内层玻璃是正面（背面剔除不会剔掉它），
+        // 投影后覆盖约 53% 的前向视野。原版 entityTranslucentCull 会写深度，
+        // 于是所有在它之后渲染的其它生物实体 / 粒子特效都被深度测试挡掉，
+        // 实机表现就是「机舱视角只能看到地形，看不到实体和特效」。
         VertexConsumer vcGlass = buffers.getBuffer(
                 CockpitGlassRenderType.of(mesh.texture()));
         IcbmMesh.Part canopy = mesh.part("canopyGlass");
@@ -218,9 +212,9 @@ public class F14Renderer extends EntityRenderer<F14Entity> {
         }
 
         // ---- 机翼翼尖气流线：2026-11-28 按用户要求移除（WingtipVapor 类与
-        //      wingtipSpec 后掠解算保留，恢复显示 = 重新调用 WingtipVapor.render）----
-        // ⚠️ 半透明批次必须在 vcGlass 之后获取：否则翼尖涡迹会被座舱玻璃的
-        //    批次提前 flush，或反过来覆盖玻璃。
+        // wingtipSpec 后掠解算保留，恢复显示 = 重新调用 WingtipVapor.render）----
+        // 半透明批次必须在 vcGlass 之后获取：否则翼尖涡迹会被座舱玻璃的
+        // 批次提前 flush，或反过来覆盖玻璃。
 
         // ---- 光影阴影代理：只在 Iris shadow pass 执行（主渲染路径直接返回）----
         // 加力羽流的投影必须由实体渲染器提交（详见 EffectShadowProxy 的类注释）；
@@ -235,12 +229,8 @@ public class F14Renderer extends EntityRenderer<F14Entity> {
     /**
      * 当前后掠角下的翼尖坐标（模型空间）。
      *
-     * <p>左翼尖烘焙位（模型静态 20° 后掠）为 {@code (-7.0, 1.734, 2.7986)}，
-     * 实际绘制时绕翼根 {@code (-1.6994, 1.7319, 0.7618)} 的 Y 轴旋转
-     * {@code sweepDeg − 20°}（与 {@link #drawSpun} 同一变换）。取镜像后的半翼展
-     * 与当前后缘 z 交给 {@link WingtipVapor} —— 左右对称，翼尖随 68° 甲板位
-     * 内收后移，白雾不会从旧翼尖位置冒出来。
-     *（2026-11-28 气流特效已按用户要求移除，方法保留供恢复。）
+     * 左翼尖烘焙位（模型静态 20° 后掠）为 {@code (-7.0, 1.734, 2.7986)}，实际绘制时绕翼根 {@code (-1.6994, 1.7319, 0.7618)} 的 Y 轴旋转 {@code sweepDeg − 20°}（与
+     * {@link #drawSpun} 同一变换）。取镜像后的半翼展与当前后缘 z 交给 {@link WingtipVapor}，左右对称，翼尖随 68° 甲板位内收后移，白雾不会从旧翼尖位置冒出来。
      */
     @SuppressWarnings("unused")
     private static WingtipVapor.Spec wingtipSpec(F14Entity entity, float partialTicks) {
@@ -274,45 +264,32 @@ public class F14Renderer extends EntityRenderer<F14Entity> {
     /**
      * 掠射时额外叠加的反射强度。
      *
-     * <p>2026-11-13「脏灰罩子」修复：原值 180 让掠射区 alpha 冲到 38+180=218
-     * （再乘贴图 alpha 240 ≈ <b>81% 不透明</b>），弧形舱盖对水平视线大部分是掠射
-     * ⇒ 从外面看整片灰白蒙罩、座椅/HUD 全糊。对照 AshVehicle 的观感（玻璃面贴图
-     * alpha=0 几乎全透，只留少量青色高光 texel），把菲涅尔幅度砍掉 61%：
-     * 掠射最高 28+70=98 ≈ 37%，舱内恢复可读；反光「有」但不再糊。
+     * 2026-11-13「脏灰罩子」修复：原值 180 让掠射区 alpha 冲到 38+180=218 （再乘贴图 alpha 240 ≈ 81% 不透明），弧形舱盖对水平视线大部分是掠射 ⇒ 从外面看整片灰白蒙罩、座椅
+     * /HUD 全糊。对照 AshVehicle 的观感（玻璃面贴图 alpha=0 几乎全透，只留少量青色高光 texel），把菲涅尔幅度砍掉 61%：掠射最高 28+70=98 ≈ 37%，舱内恢复可读；反光「有」但不再
+     * 糊。
      */
     private static final float GLASS_FRESNEL_ALPHA = 70.0F;
-    /**
-     * 高光（太阳反光）强度：小片锐利的高光区允许接近不透明 —— 反射辨识度靠它，
-     * 且它只占整片玻璃极小面积，不参与「蒙罩」。
-     */
+    /** 高光（太阳反光）强度：小片锐利的高光区允许接近不透明，反射辨识度靠它，且它只占整片玻璃极小面积，不参与「蒙罩」。 */
     private static final float GLASS_SPEC_ALPHA = 60.0F;
 
     /**
-     * 画座舱玻璃：<b>逐顶点菲涅尔</b>，让玻璃像真玻璃一样随视角变化。
+     * 画座舱玻璃：逐顶点菲涅尔，让玻璃像真玻璃一样随视角变化。
      *
-     * <h2>为什么必须逐顶点（不能只靠贴图）</h2>
-     * 真玻璃的观感来自两条与<b>视角</b>有关的物理：
-     * <ul>
-     *   <li><b>菲涅尔反射</b>：正视几乎全透，掠射（视线贴着一层薄膜）强烈反射天光；</li>
-     *   <li><b>太阳高光</b>：反射光方向与光源对齐时出现一小片高亮。</li>
-     * </ul>
-     * 贴图只知道 UV，做出来的是「转到某个角度才亮」的死反光。这里在 CPU 上按顶点算：
-     * 顶点 alpha 与颜色随 {@code |N·V|} 变化，贴图只提供一层中性玻璃色。
+     * 真玻璃的观感来自两条与视角有关的物理：
+     * - 菲涅尔反射：正视几乎全透，掠射（视线贴着一层薄膜）强烈反射天光；
+     * - 太阳高光：反射光方向与光源对齐时出现一小片高亮。
      *
-     * <h2>坐标系（关键）</h2>
-     * {@code EntityRenderDispatcher} 已经把实体平移到「相对相机」的位置，所以
-     * {@code pose.last().pose()} 是<b>模型 → 相机相对世界</b>的矩阵，<b>相机就在原点</b>。
-     * 把它的逆作用到原点上就得到「相机在模型空间的位置」，逐顶点算 {@code V = cam − p}
-     * 即可 —— 不需要去读 {@code Camera} 的世界坐标（那样还要再减实体位置，容易错）。
+     * 贴图只知道 UV，做出来的是「转到某个角度才亮」的死反光。这里在 CPU 上按顶点算：顶点 alpha 与颜色随 {@code |N·V|} 变化，贴图只提供一层中性玻璃色。
+     *
+     * 坐标系（关键）
+     * {@code EntityRenderDispatcher} 已经把实体平移到「相对相机」的位置，所以 {@code pose.last().pose()} 是模型 → 相机相对世界的矩阵，相机就在原点。把它的逆作用到原点上就得
+     * 到「相机在模型空间的位置」，逐顶点算 {@code V = cam − p} 即可，不需要去读 {@code Camera} 的世界坐标（那样还要再减实体位置，容易错）。
      */
     /**
-     * 玻璃是否使用<b>面法线着色</b>（true = 整片三角一个颜色/法线，出现「钻石切面」感；
-     * false = 逐顶点插值，连续渐变）。
+     * 玻璃是否使用面法线着色（true = 整片三角一个颜色/法线，出现「钻石切面」感；false = 逐顶点插值，连续渐变）。
      *
-     * <p>⛔ 2026-11-13 改回 false：面法线让每个三角形一整片同色，近看就是一块块
-     * 「纯色灰补丁」（玩家反馈的「座舱玻璃有些地方是纯色灰色」有一半来自这里）。
-     * 玻璃三角只有几百个，弧面上相邻面的法线差很小、菲涅尔差异却被量化成台阶；
-     * 逐顶点插值后高光带连续，才像真玻璃。离线预览仍用面法线近似（仅诊断用）。
+     * 2026-11-13 改回 false：面法线让每个三角形一整片同色，近看就是一块块「纯色灰补丁」（玩家反馈的「座舱玻璃有些地方是纯色灰色」有一半来自这里）。玻璃三角只有几百个，弧面上相邻
+     * 面的法线差很小、菲涅尔差异却被量化成台阶；逐顶点插值后高光带连续，才像真玻璃。离线预览仍用面法线近似（仅诊断用）。
      */
     private static final boolean GLASS_FLAT_SHADING = false;
 
@@ -334,7 +311,6 @@ public class F14Renderer extends EntityRenderer<F14Entity> {
 
     /**
      * 逐顶点玻璃着色（{@link IcbmMesh.Part#drawShaded} 的回调）。
-     *
      * @param nx/ny/nz 模型空间法线
      * @param vx/vy/vz 模型空间「顶点 → 相机」
      * @return 打包 ARGB
@@ -363,7 +339,7 @@ public class F14Renderer extends EntityRenderer<F14Entity> {
 
         float k = Mth.clamp(fresnel + 0.75F * spec, 0.0F, 1.0F);
         // 天空反射随法线朝上程度偏冷白（机背天光 vs 地平线灰）。
-        // 反射色的 k 项同步压暗（2026-11-13）：k≈1 的掠射区原来是全白 (0.60+0.40k)，
+        // 反射色的 k 项同步压暗：k≈1 的掠射区原来是全白 (0.60+0.40k)，
         // 叠在 81% 不透明 alpha 上就是「白雾罩」；压到 0.85 后是清透的天光带。
         float sky = 0.66F + 0.22F * Mth.clamp(GLASS_NW.y * 0.5F + 0.5F, 0.0F, 1.0F);
         int r = (int) (255.0F * (0.55F + 0.30F * k) * sky);
@@ -395,15 +371,11 @@ public class F14Renderer extends EntityRenderer<F14Entity> {
     /**
      * 跟随主机翼后掠的部件（襟翼）。
      *
-     * <p>烘焙时机翼与襟翼是<b>各自独立的部件</b>，枢轴都写在模型空间 —— 机翼绕
-     * 翼根旋转时，襟翼不会自动跟随。这里在襟翼自身偏转之外再套一层「绕同一
-     * 翼根铰链的后掠旋转」，两层 pose 叠加即等价于「子节点继承父节点变换」。
+     * 烘焙时机翼与襟翼是各自独立的部件，枢轴都写在模型空间，机翼绕翼根旋转时，襟翼不会自动跟随。这里在襟翼自身偏转之外再套一层「绕同一翼根铰链的后掠旋转」，两层 pose 叠加即等价于
+     * 「子节点继承父节点变换」。
      *
-     * <p>⛔ <b>必须用该侧机翼自己的枢轴</b>。左右机翼的 {@code pivot.x} 符号相反
-     * （-1.699 / +1.696），初版用 {@code Math.abs(wingL.px)} 给两侧共用 ——
-     * 左翼襟翼于是绕镜像点旋转，后掠 48° 时整个襟翼偏出机身 <b>3.4 格</b>，
-     * 表现为「机翼收起时部件纹理位置偏移」（2026-11-07 实机截图）。
-     *
+     * 必须用该侧机翼自己的枢轴。左右机翼的 {@code pivot.x} 符号相反（-1.699 / +1.696），初版用 {@code Math.abs(wingL.px)} 给两侧共用，左翼襟翼于是绕镜像点旋转，后掠 48° 时
+     * 整个襟翼偏出机身 3.4 格，表现为「机翼收起时部件纹理位置偏移」。
      * @param wing 该侧机翼部件（提供翼根铰链的三维位置）；为 null 时退化为襟翼自身枢轴
      */
     private static void drawFollowingWing(PoseStack pose, VertexConsumer vc,
@@ -425,11 +397,10 @@ public class F14Renderer extends EntityRenderer<F14Entity> {
     }
 
     /**
-     * 客户端起落架动画（0 = 放下，1 = 收起），<b>帧率无关</b>。
+     * 客户端起落架动画（0 = 放下，1 = 收起），帧率无关。
      *
-     * <p>⛔ 不能用 {@code Mth.approach} 的固定步长：那是「每帧加 0.03」，
-     * 240 fps 下 0.14 秒收完、30 fps 下 1.1 秒 —— 同一动作的时长随帧率变 8 倍。
-     * 这里用指数平滑 {@code 1−exp(−dt/τ)}，τ 固定 0.16 s，任何帧率下都是同一条曲线。
+     * 不能用 {@code Mth.approach} 的固定步长：那是「每帧加 0.03」，240 fps 下 0.14 秒收完、30 fps 下 1.1 秒，同一动作的时长随帧率变 8 倍。这里用指数平滑
+     * {@code 1−exp(−dt/τ)}，τ 固定 0.16 s，任何帧率下都是同一条曲线。
      */
     private static float gearAnim(F14Entity entity) {
         float target = entity.isGearDown() ? 0.0F : 1.0F;
@@ -450,8 +421,7 @@ public class F14Renderer extends EntityRenderer<F14Entity> {
     /**
      * 机身底部挂弹（2×2 机腹挂架）：逐槽按该槽实际装填的弹种选网格、按该槽的挂点绘制。
      *
-     * <p>弹种来自同步槽 {@code DATA_SLOT_KINDS}，挂点来自
-     * {@link F14Stations#SLOT_STATIONS} 的同一行 —— 发射走的是同一张表。
+     * 弹种来自同步槽 {@code DATA_SLOT_KINDS}，挂点来自 {@link F14Stations#SLOT_STATIONS} 的同一行，发射走的是同一张表。
      */
     private static void drawOrdnance(F14Entity entity, PoseStack pose,
                                      MultiBufferSource buffers, int light) {

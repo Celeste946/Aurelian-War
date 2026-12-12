@@ -23,9 +23,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * RAM Mk 49 的弹药 / 模式界面。
  *
- * <p>60 个弹药槽（10 列 × 6 行，容量见 {@link RamMk49BlockEntity#BAYS}），
- * 只接受 {@link ModItems#RAM_MISSILE}。
- * 数据槽：0 模式、1 剩余弹药、2 目标 id+1、3 授权剩余 tick、4 发射冷却。
+ * 60 个弹药槽（10 列 × 6 行，容量见 {@link RamMk49BlockEntity#BAYS}），只接受 {@link ModItems#RAM_MISSILE}。数据槽：0 模式、1 剩余弹药、2 目标 id+1、3 授权剩余 tick、4 发射
+ * 冷却。
  */
 public class RamMk49Menu extends AbstractContainerMenu {
 
@@ -58,10 +57,10 @@ public class RamMk49Menu extends AbstractContainerMenu {
         this.blockEntity = blockEntity;
         Container container = blockEntity instanceof Container c ? c : new SimpleContainer(BAYS);
         RamMk49BlockEntity launcher = blockEntity instanceof RamMk49BlockEntity l ? l : null;
-        // ⚠️ 数据槽必须区分端：服务端读实时状态，客户端<b>只能</b>读服务端网络包下发的
+        // 数据槽必须区分端：服务端读实时状态，客户端只能读服务端网络包下发的
         // 缓存值。客户端 BlockEntity 的 mode/target 不会随方块更新包同步（getUpdateTag
         // 只带 Target），旧实现 set() 是空实现，于是服务端切换模式后客户端 get() 仍
-        // 读本地旧字段 —— 表现就是「点按钮没反应」（2026-11-28 实锤）。
+        // 读本地旧字段，表现就是「点按钮没反应」。
         final boolean clientSide = inventory.player.level().isClientSide;
         final int[] clientCache = clientSide ? new int[5] : null;
         this.data = launcher == null ? new SimpleContainerData(5) : new ContainerData() {

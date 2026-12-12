@@ -16,18 +16,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * <b>载具独立按键面板</b>（与「选项 → 控制」完全隔离）。
+ * 载具独立按键面板（与「选项 → 控制」完全隔离）。
  *
- * <p>里面列的 {@link VehicleKey} 不注册进原版 KeyMapping 池，因此：
- * <ul>
- *   <li>不会和任何模组抢同一个键位冲突池，重键也不报警；</li>
- *   <li>只在坐进本模组载具（{@code VehicleInputMode} 模态开启）时生效；</li>
- *   <li>基础操纵（WASD / 空格 / 鼠标左右键）默认跟随原版绑定，这里显示的是
- *       它们当前的实际键；玩家也可以单独覆盖，只影响载具内。</li>
- * </ul>
+ * 里面列的 {@link VehicleKey} 不注册进原版 KeyMapping 池，因此：
+ * - 不会和任何模组抢同一个键位冲突池，重键也不报警；
+ * - 只在坐进本模组载具（{@code VehicleInputMode} 模态开启）时生效；
+ * - 基础操纵（WASD / 空格 / 鼠标左右键）默认跟随原版绑定，这里显示的是它们当前的实际键；玩家也可以单独覆盖，只影响载具内。
  *
- * <p>操作：点击条目 → 按任意键绑定；右键条目 → 恢复该项默认；
- * Delete / Backspace → 清除覆盖；底部按钮一次重置全部。
+ * 操作：点击条目 → 按任意键绑定；右键条目 → 恢复该项默认；Delete / Backspace → 清除覆盖；底部按钮一次重置全部。
  */
 public final class VehicleKeysScreen extends Screen {
 

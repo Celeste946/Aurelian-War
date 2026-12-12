@@ -15,9 +15,8 @@ import net.minecraft.resources.ResourceLocation;
 /**
  * B-2 渲染器：飞翼机体 + 可收放起落架。
  *
- * <p>起落架部件（`octagon` 的 16 个轮组）整体沿 Y 上移 {@code 1.35 × gear}：
- * 收起过程中轮组缩进机翼内部（机体是不透明的，先画 body 后画 gear，深度测试会把
- * 缩进去的部分遮住），收到 90% 以上直接跳绘，避免贴面闪烁。
+ * 起落架部件（`octagon` 的 16 个轮组）整体沿 Y 上移 {@code 1.35 × gear}：收起过程中轮组缩进机翼内部（机体是不透明的，先画 body 后画 gear，深度测试会把缩进去的部分遮住），收到 90
+ * % 以上直接跳绘，避免贴面闪烁。
  */
 public class B2Renderer extends EntityRenderer<B2BomberEntity> {
 
@@ -62,7 +61,7 @@ public class B2Renderer extends EntityRenderer<B2BomberEntity> {
         }
 
         // ---- 解体碎片：外侧翼面被撕开后由这里画成飞出的刚体 ----
-        // ⚠️ 紧跟 body：后面切贴图/切半透明都会 endBatch，旧 vc 复位后写入无效。
+        // 紧跟 body：后面切贴图/切半透明都会 endBatch，旧 vc 复位后写入无效。
         chinese.steel.com.client.fx.WreckShell.draw(entity, mesh, pose, vc, packedLight, partialTicks);
 
         IcbmMesh.Part gear = mesh.part("gear");

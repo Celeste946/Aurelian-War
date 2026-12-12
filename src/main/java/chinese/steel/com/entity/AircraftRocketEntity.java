@@ -19,10 +19,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * <b>航空火箭弹</b>（AH-64 火箭巢，无制导）。
+ * 航空火箭弹（AH-64 火箭巢，无制导）。
  *
- * <p>直线飞行 + 极小重力，撞到方块/实体即爆。判定用「上一 tick 位置 → 本 tick 位置」
- * 的线段裁剪，而不是逐 tick 点检测 —— 1.45 格/tick 的速度下点检测会直接穿过薄墙。
+ * 直线飞行 + 极小重力，撞到方块/实体即爆。判定用「上一 tick 位置 → 本 tick 位置」的线段裁剪，而不是逐 tick 点检测，1.45 格/tick 的速度下点检测会直接穿过薄墙。
  */
 public class AircraftRocketEntity extends Entity {
 
@@ -109,12 +108,10 @@ public class AircraftRocketEntity extends Entity {
     }
 
     /**
-     * 引爆：结算留在服务端，<b>表现改走事件总线</b>。
+     * 引爆：结算留在服务端，表现改走事件总线。
      *
-     * <p>旧实现发的 2 个 {@code EXPLOSION} 粒子只到 32 格内的玩家（{@code sendParticles}
-     * 的硬限），火箭巢打在 100+ 格外时画面上什么都没有。现在由 {@code WeaponFxBus}
-     * 把地爆/空爆作为事件发给 512 格内的玩家，客户端按距离决定演出等级。
-     *
+     * 旧实现发的 2 个 {@code EXPLOSION} 粒子只到 32 格内的玩家（{@code sendParticles} 的硬限），火箭巢打在 100+ 格外时画面上什么都没有。现在由 {@code WeaponFxBus} 把地爆/空
+     * 爆作为事件发给 512 格内的玩家，客户端按距离决定演出等级。
      * @param ground true = 撞方块/地面（地爆），false = 命中实体（空爆）
      */
     private void detonate(Vec3 at, boolean ground) {

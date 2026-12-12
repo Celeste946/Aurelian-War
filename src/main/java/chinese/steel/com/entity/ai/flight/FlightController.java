@@ -6,27 +6,22 @@ import chinese.steel.com.entity.FlightSpec;
 import net.minecraft.util.Mth;
 
 /**
- * <b>控制器层</b> —— 把（航向 / 高度 / 速度）目标变成三轴杆量与动作位。
+ * 控制器层，把（航向 / 高度 / 速度）目标变成三轴杆量与动作位。
  *
- * <h2>定位</h2>
- * 本层是重写中<b>唯一沿用旧实现的部分</b>：内环骨架（升力指令俯仰 PI + 滚转 PD +
- * 能量平衡油门）已被离线台反复验证，改动它的风险远大于收益。重写的是它<b>之上</b>的
- * 状态机、技能库与地形守卫。
+ * 定位
+ * 本层是重写中唯一沿用旧实现的部分：内环骨架（升力指令俯仰 PI + 滚转 PD + 能量平衡油门）已被离线台反复验证，改动它的风险远大于收益。重写的是它之上的状态机、技能库与地形守卫。
  *
- * <h2>控制结构</h2>
- * <pre>
+ * 控制结构
+ *
  *   航向目标 ─(4t 延迟 + τ=0.35s)─► 坡度指令 ──► 滚转 PD ──► 滚转杆
  *   高度目标 ─(4t 延迟 + τ=0.35s)─► 航迹角指令 ─┐
  *                                               ├─► 升力指令 ─► 迎角 [0,αMax] ─► 机头俯仰 ─► 俯仰 PI ─► 俯仰杆
  *   速度目标 ─► 能量平衡前馈 ─► 油门按键 ───────┘
- * </pre>
- * ⛔ 平滑只加在目标量上，不加在杆量输出上（加在输出上滚转回路阻尼比会掉到 0.25）。
+ * 平滑只加在目标量上，不加在杆量输出上（加在输出上滚转回路阻尼比会掉到 0.25）。
  *
- * <h2>地形守卫（滞回 + 最短驻留 + 受限转向）</h2>
- * 旧实现在 {@code terrainAhead < probe×0.75} 时每 tick 判定：真实地形下该标志<b>逐 tick
- * 闪烁</b>，转向指令在「转」与 {@code bankCmd=0} 之间跳变 —— 实机表现为「来回摆 +
- * 转了被拉回/改平」。本层改为：进入阈值 0.60、退出阈值 0.85、最短驻留 25 tick；
- * 守卫激活期间<b>允许 ≤30° 的受限转向</b>（边爬边转），不再强制改平。
+ * 地形守卫（滞回 + 最短驻留 + 受限转向）
+ * 旧实现在 {@code terrainAhead < probe×0.75} 时每 tick 判定：真实地形下该标志逐 tick 闪烁，转向指令在「转」与 {@code bankCmd=0} 之间跳变，实机表现为「来回摆 + 转了被拉回/改平」
+ * 。本层改为：进入阈值 0.60、退出阈值 0.85、最短驻留 25 tick；守卫激活期间允许 ≤30° 的受限转向（边爬边转），不再强制改平。
  */
 final class FlightController {
 
@@ -66,11 +61,9 @@ final class FlightController {
     private static final float CRUISE_FRACTION = 0.90F;
     /** 爬升速度 = vLevel × 0.88。 */
     private static final float CLIMB_FRACTION = 0.88F;
-    /** 追击速度 = vLevel × 0.97。⛔ 不得 ≥1.0：越过配平速度后平飞需负迎角，
-     *  而迎角只取 [0, αMax]（升力「减不下来」），高度会失控上飘。 */
+    /** 追击速度 = vLevel × 0.97。不得 ≥1.0：越过配平速度后平飞需负迎角，而迎角只取 [0, αMax]（升力「减不下来」），高度会失控上飘。 */
     private static final float COMBAT_FRACTION = 0.97F;
-    /** 高度积分增益（每度航迹角残差 / tick）。积分源必须是航迹角残差而不是高度误差
-     *  —— 下沉权限天生弱于爬升，积高度误差会做慢幅极限环。 */
+    /** 高度积分增益（每度航迹角残差 / tick）。积分源必须是航迹角残差而不是高度误差，下沉权限天生弱于爬升，积高度误差会做慢幅极限环。 */
     private static final float ALT_I = 0.004F;
     /** 高度积分限幅（度航迹角）。 */
     private static final float ALT_I_MAX = 1.5F;
@@ -174,11 +167,10 @@ final class FlightController {
 
     /**
      * 外环 + 内环：目标 → 杆量与动作位。
-     *
-     * @param hdgTarget   航向目标（MC 度）
-     * @param altTarget   高度目标（格）
+     * @param hdgTarget 航向目标（MC 度）
+     * @param altTarget 高度目标（格）
      * @param speedTarget 速度目标（格/tick）
-     * @param bankCapDeg  坡度上限（度）
+     * @param bankCapDeg 坡度上限（度）
      */
     void control(FlightModel model, FlightSpec spec, FlightStack.Sensors s, FlightStack.Command out,
                  float hdgTarget, double altTarget, float speedTarget, float bankCapDeg) {
@@ -239,7 +231,7 @@ final class FlightController {
             bankCmd = 0.0F;
         }
 
-        // ---- 油门：能量平衡前馈（⛔ 不能「慢了就按住加」：油门是积分器）----
+        // ---- 油门：能量平衡前馈（不能「慢了就按住加」：油门是积分器）----
         float target = speedTarget;
         if (terrain || s.speed < this.vSafe * 1.05F) {
             target = 99.0F;
@@ -314,9 +306,8 @@ final class FlightController {
     /**
      * 航迹角指令 → 迎角指令（度，恒在 {@code [0, αMax]} 内）。
      *
-     * <p>⛔ 迎角只用正半轴：本模型升力在 α=0 是极小值（负迎角侧 k 随 |sin α| 增长），
-     * 同一升力目标常有两个根（正侧稳定、负侧不稳定）；「减升力」一律取 α=0，
-     * 下沉靠这个有限能力 + 收油门完成。
+     * 迎角只用正半轴：本模型升力在 α=0 是极小值（负迎角侧 k 随 |sin α| 增长），同一升力目标常有两个根（正侧稳定、负侧不稳定）；「减升力」一律取 α=0，下沉靠这个有限能力 + 收油
+     * 门完成。
      */
     private static float alphaForPath(FlightModel model, FlightSpec spec, FlightStack.Sensors s,
                                       float gammaCmd, float gammaNow, boolean afterburner) {

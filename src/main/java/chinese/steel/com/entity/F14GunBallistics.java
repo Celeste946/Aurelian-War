@@ -15,20 +15,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * F-14 机炮的<b>服务端弹道列表</b>：不再为每发炮弹生成实体。
+ * F-14 机炮的服务端弹道列表：不再为每发炮弹生成实体。
  *
- * <h2>为什么不是 hitscan</h2>
- * 机炮满射程 960 格 / 24 格每 tick = <b>2 秒飞行时间</b>，提前量是玩法的一部分，
- * 且 {@code isBulletTarget} 允许机炮反导。hitscan 会同时删掉这两点。
- * 这里保留「位置 + 速度 + 重力」的逐 tick 积分与扫掠碰撞，只是把状态从
- * {@code Entity} 挪到本列表：不再有实体 spawn/metadata/位置同步包，
- * 也不再依赖 entity-ticking 区块。
+ * 机炮满射程 960 格 / 24 格每 tick = 2 秒飞行时间，提前量是玩法的一部分，且 {@code isBulletTarget} 允许机炮反导。hitscan 会同时删掉这两点。这里保留「位置 + 速度 + 重力」的逐
+ * tick 积分与扫掠碰撞，只是把状态从 {@code Entity} 挪到本列表：不再有实体 spawn/metadata/位置同步包，也不再依赖 entity-ticking 区块。
  *
- * <h2>与实体版的物理一致性</h2>
- * 常量直接引用 {@link F14GunBulletEntity#GRAVITY} / {@link F14GunBulletEntity#MAX_LIFE}，
- * 碰撞/弹着逻辑复用它的静态方法 —— 不存在第二份公式。
+ * 与实体版的物理一致性
+ * 常量直接引用 {@link F14GunBulletEntity#GRAVITY} / {@link F14GunBulletEntity#MAX_LIFE}，碰撞/弹着逻辑复用它的静态方法，不存在第二份公式。
  *
- * <p>只在服务端主线程调用；{@code level} 只用于同维度推进。
+ * 只在服务端主线程调用；{@code level} 只用于同维度推进。
  */
 public final class F14GunBallistics {
 
@@ -97,7 +92,7 @@ public final class F14GunBallistics {
             Vec3 from = new Vec3(this.x, this.y, this.z);
             Vec3 to = from.add(this.vx, this.vy, this.vz);
 
-            // ⛔ ClipContext 的 entity 参数不能为 null：1.20.1 的
+            // ClipContext 的 entity 参数不能为 null：1.20.1 的
             // CollisionContext.of(null) 会直接 new EntityCollisionContext(null)
             // 并在构造里调 entity.isDescending() → NPE（服务端 tick 崩溃）。
             // 用开火载具作为碰撞上下文；它即使已移除也是合法对象。

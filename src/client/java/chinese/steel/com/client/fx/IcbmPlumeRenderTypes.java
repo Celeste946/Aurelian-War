@@ -9,22 +9,14 @@ import net.minecraft.resources.ResourceLocation;
 
 /**
  * 洲际导弹尾羽的渲染类型（四条批次：火焰/烟 × 自研/兼容）。
+ * - FIRE：加色混合（1.20.1 没有 ADDITION_TRANSPARENCY，用原版闪电同款 {@link #LIGHTNING_TRANSPARENCY}），只写颜色不写深度，双层锥壳与沿轴排列的火焰片元必须互相叠亮，而不是互相切
+ * 出条纹；
+ * - SMOKE：普通半透明混合，同样不写深度，浓烟是遮蔽体，但不能让前排烟团把它后面的整条烟柱从深度缓冲上抹掉；
+ * - COMPAT：光影包启用 / 程序未加载时回退到原版发光半透明实体程序，换用颜色贴图（白色软盘），因为原版程序做的是 {@code texture.rgb × vertexColor}，直接采样数据贴图会把噪声通道当
+ * 颜色用。
  *
- * <ul>
- *   <li><b>FIRE</b>：加色混合（1.20.1 没有 ADDITION_TRANSPARENCY，用原版闪电同款
- *       {@link #LIGHTNING_TRANSPARENCY}），只写颜色不写深度 —— 双层锥壳与沿轴
- *       排列的火焰片元必须互相叠亮，而不是互相切出条纹；</li>
- *   <li><b>SMOKE</b>：普通半透明混合，同样不写深度 —— 浓烟是遮蔽体，但不能
- *       让前排烟团把它后面的整条烟柱从深度缓冲上抹掉；</li>
- *   <li><b>COMPAT</b>：光影包启用 / 程序未加载时回退到原版发光半透明实体程序，
- *       换用<b>颜色贴图</b>（白色软盘），因为原版程序做的是
- *       {@code texture.rgb × vertexColor}，直接采样数据贴图会把噪声通道当颜色用。</li>
- * </ul>
- *
- * <p>四条批次都用 {@link DefaultVertexFormat#NEW_ENTITY}，因此同一份顶点写入逻辑
- * 可以在自研/兼容之间复用；兼容路径用
- * {@link #RENDERTYPE_ENTITY_TRANSLUCENT_EMISSIVE_SHADER} + {@code NO_LIGHTMAP} +
- * {@code NO_OVERLAY}，完全不采样光照图，任何光影包下都不会被染红/压暗。
+ * 四条批次都用 {@link DefaultVertexFormat#NEW_ENTITY}，因此同一份顶点写入逻辑可以在自研/兼容之间复用；兼容路径用 {@link #RENDERTYPE_ENTITY_TRANSLUCENT_EMISSIVE_SHADER} +
+ * {@code NO_LIGHTMAP} + {@code NO_OVERLAY}，完全不采样光照图，任何光影包下都不会被染红/压暗。
  */
 public final class IcbmPlumeRenderTypes extends RenderType {
 

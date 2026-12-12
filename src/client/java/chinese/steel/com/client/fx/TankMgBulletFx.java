@@ -19,21 +19,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * <b>12.7mm 并列机枪弹曳光</b>（纯客户端，无状态逐帧绘制）。
+ * 12.7mm 并列机枪弹曳光（纯客户端，无状态逐帧绘制）。
  *
- * <p>结构与 {@link CiwsBulletFx} 同构（弹丸是真实实体，曳光跟着每颗弹画，画面与
- * 服务端结算严格一致），差别只在配色与长度：机枪弹更细、更短、偏橙红，
- * 与近防炮的白热弹幕区分开。
+ * 结构与 {@link CiwsBulletFx} 同构（弹丸是真实实体，曳光跟着每颗弹画，画面与服务端结算严格一致），差别只在配色与长度：机枪弹更细、更短、偏橙红，与近防炮的白热弹幕区分开。
  *
- * <h2>2026-12-06 两处调整</h2>
- * <ul>
- *   <li><b>移除头部发光</b>：原实现有三层头部高亮 —— {@code TracerStrip.beam} 内部
- *       的圆头 + 外圈光晕（{@link TracerStrip#headCap}），以及这里额外叠的一枚
- *       「弹头亮点」圆盘。前者的圆头本来是为盖住条带平头设计的，在这里读成了
- *       「轨迹前端的光点」，一并关掉（{@code cap = false}）。</li>
- *   <li><b>拖尾两端各延长 2 px</b>（{@link #STREAK_EXTEND_PX}）：光条宽度是屏幕
- *       空间的，所以「2 px」必须按弹头距离换算成世界长度，不能直接加到 {@code streak}。</li>
- * </ul>
+ * 2026-12-06 两处调整
+ * - 移除头部发光：原实现有三层头部高亮，{@code TracerStrip.beam} 内部的圆头 + 外圈光晕（{@link TracerStrip#headCap}），以及这里额外叠的一枚「弹头亮点」圆盘。前者的圆头本来是为盖
+ * 住条带平头设计的，在这里读成了「轨迹前端的光点」，一并关掉（{@code cap = false}）。
+ * - 拖尾两端各延长 2 px（{@link #STREAK_EXTEND_PX}）：光条宽度是屏幕空间的，所以「2 px」必须按弹头距离换算成世界长度，不能直接加到 {@code streak}。
  */
 public final class TankMgBulletFx {
 
@@ -49,11 +42,10 @@ public final class TankMgBulletFx {
     private static final double STREAK_PER_DISTANCE = 0.010D;
     private static final double STREAK_FAR_MAX = 5.0D;
     /**
-     * 拖尾两端各延长的屏幕像素（2026-12-06）。
+     * 拖尾两端各延长的屏幕像素。
      *
-     * <p>光条宽度是屏幕空间恒定的，长度是世界空间的 —— 「延长 N px」只能在弹头
-     * 所在距离上换算成世界长度（`N × 距离 × pxScale`）。两端各延长一次，
-     * 所以整条曳光净增 {@code 2 × 2 = 4} px；只想净增 2 px 就把这个数改成 1.0。
+     * 光条宽度是屏幕空间恒定的，长度是世界空间的，「延长 N px」只能在弹头所在距离上换算成世界长度（`N × 距离 × pxScale`）。两端各延长一次，所以整条曳光净增 {@code 2 × 2 = 4}
+     * px；只想净增 2 px 就把这个数改成 1.0。
      */
     private static final double STREAK_EXTEND_PX = 2.0D;
 
@@ -93,9 +85,9 @@ public final class TankMgBulletFx {
         float partial = ctx.tickDelta();
 
         for (TankMgBulletEntity b : bullets) {
-            // ⚠️ 位置与方向<b>只读本地解析弹道</b>，不读实体位置。
+            // 位置与方向只读本地解析弹道，不读实体位置。
             // 实体位置每 updateInterval(=2) tick 才被服务端移动包写一次，而客户端
-            // 又在自己的 tick 里积分 —— 两份位置源不同相，逐帧在 6 格量级上反复
+            // 又在自己的 tick 里积分，两份位置源不同相，逐帧在 6 格量级上反复
             // 横跳，就是「曳光抽搐」。tracerHead() 的解析解与帧率、封包节拍都无关。
             if (!b.hasTracerAnchor()) {
                 continue;
@@ -115,7 +107,7 @@ public final class TankMgBulletFx {
             streak = Math.min(streak + head.distanceTo(camPos) * STREAK_PER_DISTANCE,
                     STREAK_FAR_MAX);
 
-            // ---- 拖尾两端各延长 STREAK_EXTEND_PX 个屏幕像素（2026-12-06）----
+            // ---- 拖尾两端各延长 STREAK_EXTEND_PX 个屏幕像素----
             // 光条的宽度是屏幕空间的，长度却是世界空间的；「延长 2 px」只能在
             // 弹头所在距离上换算：1 px 的世界尺寸 = 距离 × pxScale（与 band 里
             // pa/pb 同一套公式），两端各延长一次 ⇒ 整条光条净增 2 × 2 = 4 px。
@@ -125,7 +117,7 @@ public final class TankMgBulletFx {
             Vec3 front = head.add(dir.scale(extend));
 
             // 主曳光：橙红（与近防炮的暖黄 / AH-64 的橙区分）。
-            // cap = false：<b>不画弹头圆头 + 光晕</b>，条带平头收口 —— 这就是
+            // cap = false：不画弹头圆头 + 光晕，条带平头收口，这就是
             // 原来的「轨迹前端光点」，2026-12-06 按要求移除。
             TracerStrip.beam(vc, mat, camPos, tail, front,
                     0.6F * ramp, 255, 150, 90, pxScale, false);

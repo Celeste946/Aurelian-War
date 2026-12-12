@@ -25,30 +25,21 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * <b>B-2 隐身轰炸机</b>（飞翼布局，可驾驶 / 起落架收放 / 弹舱投放）。
+ * B-2 隐身轰炸机（飞翼布局，可驾驶 / 起落架收放 / 弹舱投放）。
  *
- * <h2>飞行模型（卓越前线 {@code aircraftEngine} 同构）</h2>
- * <ul>
- *   <li><b>油门 → 沿机头推力 → 二次阻力</b>：没有「直接设定速度」的代码，加速/减速
- *       全是力与阻力的结果，极速 ≈ 1.45 格/tick（29 格/s）。</li>
- *   <li><b>速度是升力的前提</b>：升力 = 0.055 × clamp(v / 0.72)，速度越低升力越小，
- *       必须先滑跑加速才能离地（2026-11-22 起不再有失速速度门限）。</li>
- *   <li><b>Space 加速 / 左 Ctrl 减速</b>（油门，松杆保持）；<b>S 抬头 / W 低头</b>
- *       （角速度指令，松杆保持俯仰角，与 J-20 同一套语义）；
- *       <b>A/D</b> 方向舵微调，转弯按偏航速率自动压坡度；<b>鼠标</b>是自由视角。</li>
- *   <li><b>姿态</b>：俯仰 ±30°，滚转 ±45°，地面自动回正。</li>
- * </ul>
+ * 飞行模型（卓越前线 {@code aircraftEngine} 同构）
+ * - 油门 → 沿机头推力 → 二次阻力：没有「直接设定速度」的代码，加速/减速全是力与阻力的结果，极速 ≈ 1.45 格/tick（29 格/s）。
+ * - 速度是升力的前提：升力 = 0.055 × clamp(v / 0.72)，速度越低升力越小，必须先滑跑加速才能离地。
+ * - Space 加速 / 左 Ctrl 减速（油门，松杆保持）；S 抬头 / W 低头 （角速度指令，松杆保持俯仰角，与 J-20 同一套语义）；A/D 方向舵微调，转弯按偏航速率自动压坡度；鼠标是自由视角。
+ * - 姿态：俯仰 ±30°，滚转 ±45°，地面自动回正。
  *
- * <h2>起落架 / 弹舱</h2>
- * <ul>
- *   <li>起落架 {@code G}：2 秒收放动画。收起后触地 = 机腹擦地，按 tick 掉血并冒火花。</li>
- *   <li>弹舱 {@code H}：1.5 秒开合。舱门未开满时投放会提示。</li>
- *   <li>左键投 1 枚，右键投 4 枚连投（间隔 4 tick）。</li>
- * </ul>
+ * 起落架 / 弹舱
+ * - 起落架 {@code G}：2 秒收放动画。收起后触地 = 机腹擦地，按 tick 掉血并冒火花。
+ * - 弹舱 {@code H}：1.5 秒开合。舱门未开满时投放会提示。
+ * - 左键投 1 枚，右键投 4 枚连投（间隔 4 tick）。
  *
- * <h2>视角限制</h2>
- * 驾驶 B-2 时禁止第一人称（座舱是整块蒙皮，第一人称只会看到机体内壁）：
- * 客户端在骑乘期间强制第三人称并吃掉 F5 的按键（见 {@code IcbmClient}）。
+ * 视角限制
+ * 驾驶 B-2 时禁止第一人称（座舱是整块蒙皮，第一人称只会看到机体内壁）：客户端在骑乘期间强制第三人称并吃掉 F5 的按键（见 {@code IcbmClient}）。
  */
 public class B2BomberEntity extends AbstractAircraftEntity {
 
@@ -65,9 +56,7 @@ public class B2BomberEntity extends AbstractAircraftEntity {
     /**
      * 方向性 RCS（相对基准 1.0）：前向 ±30° 0.05、侧向 0.45、后向 1.0。
      *
-     * <p>与战斗机相反 —— 飞翼没有垂尾，后向的镜面/行波反射比侧向更强。
-     * 三向比值 1 : 9 : 20，而常规战斗机是 1 : 4 : 3，靠基类的标量 + 全局曲线
-     * 无法表达，必须作为机体数据给出。
+     * 与战斗机相反，飞翼没有垂尾，后向的镜面/行波反射比侧向更强。三向比值 1: 9: 20，而常规战斗机是 1: 4: 3，靠基类的标量 + 全局曲线无法表达，必须作为机体数据给出。
      */
     public static final RcsProfile RCS_PROFILE = new RcsProfile(0.05F, 0.45F, 1.0F);
     /** 弹舱全开时的 RCS 倍率：舱内框体、挂架与弹体是多面角反射器。 */
@@ -101,11 +90,9 @@ public class B2BomberEntity extends AbstractAircraftEntity {
     /** 升力到达满值的速度（格/tick）。 */
     private static final double LIFT_FULL_SPEED = 0.72D;
     /**
-     * 俯仰角速度（度/tick）—— 按住 W/S 时每秒改变多少度。
+     * 俯仰角速度（度/tick），按住 W/S 时每秒改变多少度。
      *
-     * <p>1.8°/t = 36°/s：从平飞到 30° 抬头约 0.83 秒。旧值是「目标角 14°、按 1.1°/t
-     * 逼近」，语义是开关式的；换成角速度指令后必须给足速率，否则松开就停在半路、
-     * 手感比原来更闷。
+     * 1.8°/t = 36°/s：从平飞到 30° 抬头约 0.83 秒。旧值是「目标角 14°、按 1.1°/t 逼近」，语义是开关式的；换成角速度指令后必须给足速率，否则松开就停在半路、手感比原来更闷。
      */
     private static final float PITCH_RATE = 1.8F;
     private static final float PITCH_LIMIT = 30.0F;
@@ -180,7 +167,9 @@ public class B2BomberEntity extends AbstractAircraftEntity {
         return this.entityData.get(DATA_NUKES);
     }
 
-    /** 当前弹种：{@link GravityBombEntity#TYPE_CONVENTIONAL} / {@link GravityBombEntity#TYPE_NUKE}。 */
+    /**
+ * 当前弹种：{@link GravityBombEntity#TYPE_CONVENTIONAL} / {@link GravityBombEntity#TYPE_NUKE}。
+ */
     public int selectedBombType() {
         return this.entityData.get(DATA_BOMB_TYPE);
     }
@@ -201,14 +190,11 @@ public class B2BomberEntity extends AbstractAircraftEntity {
     }
 
     /**
-     * 地勤补给：装满两种弹药 + <b>重敷吸波涂层</b>。
+     * 地勤补给：装满两种弹药 + 重敷吸波涂层。
      *
-     * <p>涂层是 B-2 唯一的隐身来源，受损后必须能在地面恢复 —— 与其新造一个「维修物品」，
-     * 不如复用已有的一次性地勤动作：反正在地面才能补给，语义一致。
+     * 涂层是 B-2 唯一的隐身来源，受损后必须能在地面恢复，与其新造一个「维修物品」，不如复用已有的一次性地勤动作：反正在地面才能补给，语义一致。
      *
-     * <p>只允许在「停在地面」时进行 —— 空中补给等于无限弹药 + 无限隐身，
-     * 服务端自己做这道校验，客户端界面的按钮只是个入口。
-     *
+     * 只允许在「停在地面」时进行，空中补给等于无限弹药 + 无限隐身，服务端自己做这道校验，客户端界面的按钮只是个入口。
      * @return 是否真的补给了（供界面播放音效/提示）
      */
     public boolean refillAmmo() {
@@ -239,10 +225,9 @@ public class B2BomberEntity extends AbstractAircraftEntity {
     }
 
     /**
-     * 右键交互：<b>蹲下右键打开挂载界面</b>，普通右键上机。
+     * 右键交互：蹲下右键打开挂载界面，普通右键上机。
      *
-     * <p>界面打开由服务端发 {@link B2LoadoutOpenPayload} 驱动 —— 实体类在主源集，
-     * 拿不到客户端 {@code Screen}；服务端先校验「玩家确实在附近」再下发。
+     * 界面打开由服务端发 {@link B2LoadoutOpenPayload} 驱动，实体类在主源集，拿不到客户端 {@code Screen}；服务端先校验「玩家确实在附近」再下发。
      */
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
@@ -312,8 +297,7 @@ public class B2BomberEntity extends AbstractAircraftEntity {
     /**
      * 涂层完整度对 RCS 的倍率：每掉 1 点 +5%，掉光 = ×6。
      *
-     * <p>0.05 × 6 = 0.3，正好回到「常规轰炸机」量级 —— 数值与旧实现里 B-2 的标量
-     * 基础值一致，说明这条曲线不是拍脑袋：涂层是 B-2 唯一的隐身来源，掉了就没了。
+     * 0.05 × 6 = 0.3，正好回到「常规轰炸机」量级，数值与旧实现里 B-2 的标量基础值一致，说明这条曲线不是拍脑袋：涂层是 B-2 唯一的隐身来源，掉了就没了。
      */
     @Override
     public float stealthRcsFactor() {
@@ -328,8 +312,7 @@ public class B2BomberEntity extends AbstractAircraftEntity {
     /**
      * 弹舱暴露倍率：按实际开度线性放大，关舱瞬间恢复。
      *
-     * <p>用开度而不是布尔量：舱门开到一半时舱内反射面已经暴露一部分，1.5 秒的开合
-     * 过程本身就是一段「RCS 爬升 → 回落」的窗口，玩家能靠 HUD 的暴露读数感知到。
+     * 用开度而不是布尔量：舱门开到一半时舱内反射面已经暴露一部分，1.5 秒的开合过程本身就是一段「RCS 爬升 → 回落」的窗口，玩家能靠 HUD 的暴露读数感知到。
      */
     @Override
     public float bayRcsFactor() {
@@ -373,9 +356,8 @@ public class B2BomberEntity extends AbstractAircraftEntity {
     /**
      * 电磁静默只对米波频段生效（×0.3），厘米波火控雷达照常照射。
      *
-     * <p>米波雷达的低频段包含<b>被动接收通道</b>：机载雷达高度表、数据链、敌我识别
-     * 应答机都在这个波段工作，静默后这些辐射源全部关闭，被动通道失去信号源。
-     * 厘米波是纯主动照射，与目标是否辐射无关，所以不受影响。
+     * 米波雷达的低频段包含被动接收通道：机载雷达高度表、数据链、敌我识别应答机都在这个波段工作，静默后这些辐射源全部关闭，被动通道失去信号源。厘米波是纯主动照射，与目标是否辐射无关
+     * ，所以不受影响。
      */
     @Override
     public float emSilenceFactor(RadarBand band) {
@@ -447,8 +429,7 @@ public class B2BomberEntity extends AbstractAircraftEntity {
     /**
      * 受击：涂层随伤害损耗（0.35 / 点，单次上限 8 点）。
      *
-     * <p>必须在 {@code super.hurt} 返回 true 之后再扣 —— 出生保护、己方弹药豁免、
-     * 同 tick 同源去重都会被基类拦下，那些「没真正打中」的情况不该磨涂层。
+     * 必须在 {@code super.hurt} 返回 true 之后再扣，出生保护、己方弹药豁免、同 tick 同源去重都会被基类拦下，那些「没真正打中」的情况不该磨涂层。
      */
     @Override
     public boolean hurt(DamageSource source, float amount) {
@@ -464,23 +445,19 @@ public class B2BomberEntity extends AbstractAircraftEntity {
     /**
      * 固定翼飞行积分（卓越前线 {@code aircraftEngine} 的同构实现）。
      *
-     * <p>与直升机同样的骨架：油门 → 推力 → 二次阻力 + 重力；差别是推力沿<b>机头方向</b>、
-     * 升力只由空速决定（低于失速速度直接归零），所以必须先滑跑加速才能离地。
+     * 与直升机同样的骨架：油门 → 推力 → 二次阻力 + 重力；差别是推力沿机头方向、升力只由空速决定（低于失速速度直接归零），所以必须先滑跑加速才能离地。
      *
-     * <h2>操纵语言（2026-11-01 起对齐 J-20）</h2>
-     * 客户端只上报两根摇杆轴（{@code throttle} = W/S、{@code collective} = Space/Ctrl），
-     * 语义映射全部发生在这里 —— 改映射不用动网络报文与键位：
-     * <pre>
+     * 操纵语言
+     * 客户端只上报两根摇杆轴（{@code throttle} = W/S、{@code collective} = Space/Ctrl），语义映射全部发生在这里，改映射不用动网络报文与键位：
+     *
      *   Space      加速（油门推满）
      *   左 Ctrl    减速（收油门到慢车）
      *   S          抬头
      *   W          低头
      *   A / D      方向舵（带自动压坡度）
-     * </pre>
-     * 为什么把俯仰从 Space 挪到 W/S：旧方案 Space = 固定 +14° 目标仰角、松手回 0，
-     * 是「按住给一个角度」的开关式语义；J-20 是「按住给角速度、松手保持姿态」。
-     * 两条链的操作语言不一致时，玩家在两种机型之间切换会持续按错键。现在俯仰轴与
-     * J-20 完全同构（含地面 / 空中两态）。
+     *
+     * 为什么把俯仰从 Space 挪到 W/S：旧方案 Space = 固定 +14° 目标仰角、松手回 0，是「按住给一个角度」的开关式语义；J-20 是「按住给角速度、松手保持姿态」。两条链的操作语言不一
+     * 致时，玩家在两种机型之间切换会持续按错键。现在俯仰轴与 J-20 完全同构（含地面 / 空中两态）。
      */
     @Override
     protected void flightStep(float throttle, float steer, float collective) {
@@ -513,10 +490,10 @@ public class B2BomberEntity extends AbstractAircraftEntity {
 
         // ---- 俯仰：J-20 同语义（按住 = 角速度指令，松杆保持当前俯仰角）----
         // 两态（地面 / 空中）：
-        //   地面：松杆回平；S 抬前轮（受 MAX_GROUND_PITCH_DEG 限制）；W 不许把机头
-        //         压进跑道（低头到 0° 就停住）—— 与 J-20 的地面分支同构。
-        //   空中：纯角速度指令，松杆保持、不自动回正。这是与旧 B-2 最大的差异：
-        //         旧实现松手会把机头拉回 0°，等于强制平飞，俯仰根本没法保持。
+        // 地面：松杆回平；S 抬前轮（受 MAX_GROUND_PITCH_DEG 限制）；W 不许把机头
+        // 压进跑道（低头到 0° 就停住），与 J-20 的地面分支同构。
+        // 空中：纯角速度指令，松杆保持、不自动回正。这是与旧 B-2 最大的差异：
+        // 旧实现松手会把机头拉回 0°，等于强制平飞，俯仰根本没法保持。
         float pitchRate;
         if (ground) {
             if (Math.abs(pitchCmd) < 0.01F) {
@@ -650,9 +627,8 @@ public class B2BomberEntity extends AbstractAircraftEntity {
     /**
      * 投弹后的自动关舱倒计时（3 秒）。
      *
-     * <p>开舱状态下 RCS 乘以 {@link #BAY_RCS_GAIN}，是整机唯一的强暴露窗口；
-     * 让它由投弹动作自动收尾，暴露时长就是「投弹批次 + 3 秒」而不是「玩家想起来关」。
-     * 玩家随时可以按 H 手动开关，手动操作会清掉倒计时。
+     * 开舱状态下 RCS 乘以 {@link #BAY_RCS_GAIN}，是整机唯一的强暴露窗口；让它由投弹动作自动收尾，暴露时长就是「投弹批次 + 3 秒」而不是「玩家想起来关」。玩家随时可以按 H 手动开
+     * 关，手动操作会清掉倒计时。
      */
     private void tickBayAutoClose() {
         if (this.bayAutoClose <= 0) {
@@ -739,11 +715,9 @@ public class B2BomberEntity extends AbstractAircraftEntity {
     // ---------------------------------------------------------------- 人机 PVP 战斗端口
 
     /**
-     * 人机（BotCombat）对地投弹：确保弹舱打开后进入连投队列（与玩家
-     * {@code requestBombs} 同一队列与冷却，只是弹种由 BotCombat 按集群规则显式指定）。
+     * 人机（BotCombat）对地投弹：确保弹舱打开后进入连投队列（与玩家 {@code requestBombs} 同一队列与冷却，只是弹种由 BotCombat 按集群规则显式指定）。
      *
-     * <p>舱门动画期间返回 false，BotCombat 下一 tick 重试。核弹冷却比常规弹长
-     * （{@code NUKE_COOLDOWN}），与玩家侧一致。
+     * 舱门动画期间返回 false，BotCombat 下一 tick 重试。核弹冷却比常规弹长（{@code NUKE_COOLDOWN}），与玩家侧一致。
      */
     @Override
     public boolean botDropBombs(int count, boolean nuke) {
@@ -895,10 +869,7 @@ public class B2BomberEntity extends AbstractAircraftEntity {
         tag.putBoolean("EmSilent", this.emSilent);
     }
 
-    /**
-     * 视锥剔除：翼展 22 格、机长 9.2 格。按碰撞箱（6×2.6）裁会在屏幕边缘
-     * 把整片机翼裁掉，这里用固定包络。
-     */
+    /** 视锥剔除：翼展 22 格、机长 9.2 格。按碰撞箱（6×2.6）裁会在屏幕边缘把整片机翼裁掉，这里用固定包络。 */
     @Override
     public AABB getBoundingBoxForCulling() {
         return new AABB(-11.4D, -0.4D, -5.0D, 11.4D, 2.8D, 5.0D)

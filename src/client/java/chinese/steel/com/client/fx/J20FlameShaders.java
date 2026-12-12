@@ -10,14 +10,12 @@ import org.jetbrains.annotations.Nullable;
 /**
  * J-20 尾焰的自研核心着色器注册（与 {@link NukeCloudShaders} 同一套路）。
  *
- * <p>程序资源：
- * <pre>
+ * 程序资源：
+ *
  *   assets/chinas-heavy-duty-steel-vehicles/shaders/core/j20_flame.json
  *   assets/chinas-heavy-duty-steel-vehicles/shaders/core/j20_flame.vsh/.fsh
- * </pre>
  *
- * <p>资源重载会重新回调并替换实例；渲染侧每帧通过 {@link #flameShader()} 读取。
- * 光影包启用时 {@link J20FlameRenderTypes#active()} 走原版发光实体兼容路径。
+ * 资源重载会重新回调并替换实例；渲染侧每帧通过 {@link #flameShader()} 读取。光影包启用时 {@link J20FlameRenderTypes#active()} 走原版发光实体兼容路径。
  */
 public final class J20FlameShaders {
 

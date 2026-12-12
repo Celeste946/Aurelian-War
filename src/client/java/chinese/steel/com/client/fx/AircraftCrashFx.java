@@ -11,31 +11,22 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * <b>载具坠毁演出（客户端分层，2026-12-11 新增）</b> —— 补上旧实现完全缺失的
- * 「撞击瞬间」与「收尾爆炸」两个端点。
+ * 载具坠毁演出（客户端分层，2026-12-11 新增），补上旧实现完全缺失的「撞击瞬间」与「收尾爆炸」两个端点。
  *
- * <h2>旧实现为什么不像坠机</h2>
- * 致命撞击只发 1 个 {@code EXPLOSION_EMITTER}（服务端广播半径 32 格），
- * 且没有任何爆炸声；15 秒后的收尾也只撒一把原版 FLAME。离 40 格就只剩
- * 「飞机停住然后变成黑色」。
+ * 旧实现为什么不像坠机
+ * 致命撞击只发 1 个 {@code EXPLOSION_EMITTER}（服务端广播半径 32 格），且没有任何爆炸声；15 秒后的收尾也只撒一把原版 FLAME。离 40 格就只剩「飞机停住然后变成黑色」。
  *
- * <h2>三个入口</h2>
- * <table border="1">
- *   <tr><th>kind</th><th>时机</th><th>内容</th></tr>
- *   <tr><td>burst</td><td>击毁瞬间</td><td>白热闪光 → 火球 → 烧红金属碎块 → 贴地冲击尘环 →
- *       烟团 + 地面焦痕 + 镜头震动</td></tr>
- *   <tr><td>pop</td><td>燃烧中 3 次</td><td>燃油/弹舱二次爆燃：小闪光 + 火星 + 一小团烟</td></tr>
- *   <tr><td>finale</td><td>燃烧结束</td><td>更大的火球 + 两道冲击环 + 浓烟柱 + 焦痕</td></tr>
- * </table>
+ * 三个入口
  *
- * <h2>尺寸从哪来</h2>
- * {@code scale} = 机体半翼展（格，由服务端 {@code WreckFx.burnRadius} 给）。
- * B-2 的火球半径按 11 格算、F-22 按 7 格 —— 与机体等比例，不会出现
- * 「20 格翼展的飞机炸出导弹大小的火球」。
+ * - burst，击毁瞬间，白热闪光 → 火球 → 烧红金属碎块 → 贴地冲击尘环 → 烟团 + 地面焦痕 + 镜头震动
+ * - pop，燃烧中 3 次，燃油/弹舱二次爆燃：小闪光 + 火星 + 一小团烟
+ * - finale，燃烧结束，更大的火球 + 两道冲击环 + 浓烟柱 + 焦痕
  *
- * <h2>性能</h2>
- * 单场 burst ≈ 120 个自绘粒子、finale ≈ 200 个；&gt;192 格降到 1/3 密度，
- * &gt;420 格整场跳过。同屏最多 6 场。
+ * 尺寸从哪来
+ * {@code scale} = 机体半翼展（格，由服务端 {@code WreckFx.burnRadius} 给）。B-2 的火球半径按 11 格算、F-22 按 7 格，与机体等比例，不会出现「20 格翼展的飞机炸出导弹大小的火球」。
+ *
+ * 性能
+ * 单场 burst ≈ 120 个自绘粒子、finale ≈ 200 个；&gt;192 格降到 1/3 密度，&gt;420 格整场跳过。同屏最多 6 场。
  */
 public final class AircraftCrashFx {
 
@@ -58,11 +49,10 @@ public final class AircraftCrashFx {
 
     /**
      * 播一场坠毁演出。
-     *
-     * @param x/y/z   爆心
+     * @param x/y/z 爆心
      * @param nx/ny/nz 撞击来向（单位向量，供碎块前冲用）
-     * @param scale   机体半翼展（格）
-     * @param kind    {@link #BURST} / {@link #POP} / {@link #FINALE}
+     * @param scale 机体半翼展（格）
+     * @param kind {@link #BURST} / {@link #POP} / {@link #FINALE}
      */
     public static void spawn(double x, double y, double z,
                              float nx, float ny, float nz, float scale, int kind) {

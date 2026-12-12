@@ -20,8 +20,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * 助推器残骸渲染器：只画 {@code booster} 部件（弹体尾段），绕自身枢轴翻滚。
  *
- * <p>枢轴由烘焙脚本写入（尾段包围盒中心）；残骸实体原点 = 枢轴，
- * 因此渲染前要平移 {@code -pivot} 把几何对到实体原点。
+ * 枢轴由烘焙脚本写入（尾段包围盒中心）；残骸实体原点 = 枢轴，因此渲染前要平移 {@code -pivot} 把几何对到实体原点。
  */
 public class IcbmBoosterRenderer extends EntityRenderer<IcbmBoosterEntity> {
 

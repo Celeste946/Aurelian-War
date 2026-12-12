@@ -16,8 +16,8 @@ import net.minecraft.util.Mth;
 /**
  * Type 1130 近防炮渲染器（分层动画）。
  *
- * <p>层级（全部在「车体 yaw」这一层之内）：
- * <pre>
+ * 层级（全部在「车体 yaw」这一层之内）：
+ *
  *   yaw(180° − 实体 yaw)
  *     ├─ stand      底座（不动）
  *     ├─ turret     炮塔（随 yaw）
@@ -25,10 +25,8 @@ import net.minecraft.util.Mth;
  *     ├─ radar      绕自身 Y 轴连续扫掠
  *     └─ gun                             ← 绕炮耳 X 轴俯仰
  *          └─ barrels                    ← 再绕炮管轴 Z 自转（加特林）
- * </pre>
  *
- * <p>俯仰角取实体 {@code xRot}（本实体约定<b>正值=炮口抬起</b>，与生物视线的
- * 「正值=俯视」相反，只在本包内部使用）。开火时叠加一个小幅后坐位移。
+ * 俯仰角取实体 {@code xRot}（本实体约定正值=炮口抬起，与生物视线的「正值=俯视」相反，只在本包内部使用）。开火时叠加一个小幅后坐位移。
  */
 public class Type1130Renderer extends EntityRenderer<Type1130Entity> {
 
@@ -65,7 +63,7 @@ public class Type1130Renderer extends EntityRenderer<Type1130Entity> {
         float pitch = Mth.lerp(partialTicks, entity.xRotO, entity.getXRot());
         VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(mesh.texture()));
 
-        // 旋转轴一律从**网格几何**取（IcbmMesh.Part.centerX/Y/Z），不依赖烘焙文件里的 pivot：
+        // 旋转轴一律从网格几何取（IcbmMesh.Part.centerX/Y/Z），不依赖烘焙文件里的 pivot：
         // 只要几何没变，旋转就一定是「原地转」，不会出现部件绕错点公转。
         float turretX = turret != null ? turret.centerX : 0.0F;
         float turretZ = turret != null ? turret.centerZ : 0.0F;
@@ -104,7 +102,7 @@ public class Type1130Renderer extends EntityRenderer<Type1130Entity> {
             // 俯仰轴 = 过炮耳 (y=gy, z=gz) 的 X 轴。
             // 必须「平移到轴 → 旋转 → 平移回去」：几何本身已经在正确位置，
             // 只 translate 不 translate 回来会把整个炮组平移 (gy,gz)，再绕
-            // 世界原点旋转 —— 游戏内表现就是炮管飘在炮塔上方/前方。
+            // 世界原点旋转，游戏内表现就是炮管飘在炮塔上方/前方。
             pose.translate(0.0F, gy, gz);
             pose.mulPose(Axis.XP.rotationDegrees(pitch));
             if (entity.firing()) {

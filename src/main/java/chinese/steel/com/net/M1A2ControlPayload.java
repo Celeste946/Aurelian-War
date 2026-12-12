@@ -8,20 +8,17 @@ import net.minecraft.network.FriendlyByteBuf;
 /**
  * 客户端 → 服务端：M1A2 坦克操控报文（逐 tick 发送）。
  *
- * <p>与 {@link TelControlPayload} 同一设计：客户端只上报意图（油门 / 转向 / 瞄准方向 /
- * 动作），行驶物理、炮塔转速、装填与弹丸全部由服务端权威推进。
+ * 与 {@link TelControlPayload} 同一设计：客户端只上报意图（油门 / 转向 / 瞄准方向 / 动作），行驶物理、炮塔转速、装填与弹丸全部由服务端权威推进。
  *
- * <p>动作语义：
- * <pre>
+ * 动作语义：
+ *
  *   0 NONE    仅驾驶与瞄准输入
  *   1 FIRE    主炮开火（服务端判装填与备弹）
  *   2 HATCH   舱盖开 / 合
- * </pre>
  *
- * <p>武器模式 / 弹种 / 机枪扳机是<b>持有型</b>字段（服务端每 tick 读当前值），
- * 与油门同一语义：停发不会复位，所以只在变化时发送即可。
+ * 武器模式 / 弹种 / 机枪扳机是持有型字段（服务端每 tick 读当前值），与油门同一语义：停发不会复位，所以只在变化时发送即可。
  *
- * <p>⚠️ 字段顺序即协议（无版本协商），只在末尾追加。
+ * 字段顺序即协议（无版本协商），只在末尾追加。
  */
 public record M1A2ControlPayload(int entityId, float throttle, float steer,
                                  float aimYaw, float aimPitch, byte action,

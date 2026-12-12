@@ -45,47 +45,34 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * <b>洲际导弹发射车（TEL，运输-起竖-发射一体车）</b>。
+ * 洲际导弹发射车（TEL，运输-起竖-发射一体车）。
  *
- * <h2>状态机（6 态，tick 驱动，带动画硬锁）</h2>
- * <pre>
+ * 状态机（6 态，tick 驱动，带动画硬锁）
+ *
  *   IDLE ──起竖──▶ PREPARE ──筒体到位──▶ READY ──点火──▶ LAUNCH ──▶ RETRACT ──▶ IDLE
  *     ▲                │                    │                                      │
  *     └──────────── FAULT ◀──取消/中断──────┘                                      │
  *     └───────────────────────────────────────────────────────────────────────────┘
- * </pre>
- * <ul>
- *   <li><b>IDLE</b>：可驾驶；筒体水平；无弹时不能起竖。</li>
- *   <li><b>PREPARE</b>：底盘锁死（移动/转向全部禁用），筒体 4 秒内 0°→90°。</li>
- *   <li><b>READY</b>：筒体竖直；自检倒计时 2 秒；允许锁定与发射。</li>
- *   <li><b>LAUNCH</b>：8 tick 筒口燃气弹射，导弹出筒后进入 RETRACT。</li>
- *   <li><b>RETRACT</b>：筒体回落，落地后解锁底盘。</li>
- *   <li><b>FAULT</b>：起竖中取消 → 半速回位，回位后转 IDLE。</li>
- * </ul>
+ * - IDLE：可驾驶；筒体水平；无弹时不能起竖。
+ * - PREPARE：底盘锁死（移动/转向全部禁用），筒体 4 秒内 0°→90°。
+ * - READY：筒体竖直；自检倒计时 2 秒；允许锁定与发射。
+ * - LAUNCH：8 tick 筒口燃气弹射，导弹出筒后进入 RETRACT。
+ * - RETRACT：筒体回落，落地后解锁底盘。
+ * - FAULT：起竖中取消 → 半速回位，回位后转 IDLE。
  *
- * <h2>驾驶</h2>
- * 客户端逐 tick 上报油门/转向（{@link TelControlPayload}），本地玩家由客户端预测，
- * 服务端只在校验状态机；车身位移统一走 {@code move(MoverType.SELF)} 做碰撞。
- * 底盘模型对齐 ywzj_vehicle 的 WheeledVehicle：方向盘输入先按 {@link #STEER_RATE}
- * 爬升成连续前轮转角，偏航用自行车模型（v·tanδ/L，速度越低舵效越小、倒车自动反舵），
- * 速度方向再按抓地率向车头回正（高速轻微推头）；腾空时无驱动/转向，只保留惯性。
- * 地形表现由客户端 10 轮探地驱动：车身随坡俯仰/侧倾、驾驶位与第一人称视角
- * 同步姿态、翻台阶与落地带悬挂缓冲，坡度还会沿车头方向加减速。
- * 最高 1.15 格/tick（23 格/s ≈ 83 km/h），0→满速约 8.4 秒（40 t 力/质量模型，
- * 参照永无止境 HTF5980 的牵引/滚阻口径）。
+ * 驾驶
+ * 客户端逐 tick 上报油门/转向（{@link TelControlPayload}），本地玩家由客户端预测，服务端只在校验状态机；车身位移统一走 {@code move(MoverType.SELF)} 做碰撞。底盘模型对齐
+ * ywzj_vehicle 的 WheeledVehicle：方向盘输入先按 {@link #STEER_RATE} 爬升成连续前轮转角，偏航用自行车模型（v·tanδ/L，速度越低舵效越小、倒车自动反舵），速度方向再按抓地率向车头
+ * 回正（高速轻微推头）；腾空时无驱动/转向，只保留惯性。地形表现由客户端 10 轮探地驱动：车身随坡俯仰/侧倾、驾驶位与第一人称视角同步姿态、翻台阶与落地带悬挂缓冲，坡度还会沿车头方向加减
+ * 速。最高 1.15 格/tick（23 格/s ≈ 83 km/h），0→满速约 8.4 秒（40 t 力/质量模型，参照永无止境 HTF5980 的牵引/滚阻口径）。
  *
- * <h2>地形翻越</h2>
- * 车头 5 点采样 + 实测碰撞面高度：≤ {@link #MAX_STEP_HEIGHT}（1.05 格）的台阶、
- * 半砖、楼梯、雪层自动抬升（不超过 {@link #MAX_STEP_HEIGHT} 1.20 格），
- * 抬升前后都用「只查方块」的整箱校验；
- * 下台阶做同高度的落地吸附，避免每级台阶自由落体。翻不过去的障碍按撞击速度
- * 损失动量并给出闷响/扬尘反馈。
+ * 地形翻越
+ * 车头 5 点采样 + 实测碰撞面高度：≤ {@link #MAX_STEP_HEIGHT}（1.05 格）的台阶、半砖、楼梯、雪层自动抬升（不超过 {@link #MAX_STEP_HEIGHT} 1.20 格），抬升前后都用「只查方块」的整
+ * 箱校验；下台阶做同高度的落地吸附，避免每级台阶自由落体。翻不过去的障碍按撞击速度损失动量并给出闷响/扬尘反馈。
  *
- * <h2>发射</h2>
- * <b>双发齐射</b>：首发出筒后间隔 {@link #SALVO_GAP_TICKS}（2 秒）再打第二发，
- * 两发不会同时离筒（否则会在筒口互相穿过、尾焰叠在一起）。之后
- * {@link #RELOAD_TICKS}（20 秒）装填冷却。导弹是<b>独立实体</b>
- * （{@link IcbmMissileEntity}）：升空后即使本车被摧毁，导弹仍按既定弹道飞行。
+ * 发射
+ * 双发齐射：首发出筒后间隔 {@link #SALVO_GAP_TICKS}（2 秒）再打第二发，两发不会同时离筒（否则会在筒口互相穿过、尾焰叠在一起）。之后 {@link #RELOAD_TICKS}（20 秒）装填冷却。导弹是
+ * 独立实体 （{@link IcbmMissileEntity}）：升空后即使本车被摧毁，导弹仍按既定弹道飞行。
  */
 public class TelLauncherEntity extends Entity implements ParkableVehicle, AircraftService {
 
@@ -120,9 +107,8 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 最高车速（格/tick）：1.15 ≈ 23 格/s ≈ 83 km/h。
      *
-     * <p>旧值 0.32（6.4 格/s）：TEL 是 10 格长的重型车，6.4 格/s 在平原上都要开 20 秒
-     * 才能挪一个区块，撤离/转场极其拖沓。1.15 仍远低于原版载具包 10 格/tick 的
-     * 「moved too quickly」阈值，也不会让 2.8 宽的碰撞箱穿透方块。
+     * 旧值 0.32（6.4 格/s）：TEL 是 10 格长的重型车，6.4 格/s 在平原上都要开 20 秒才能挪一个区块，撤离/转场极其拖沓。1.15 仍远低于原版载具包 10 格/tick 的「moved too quickly
+     * 」阈值，也不会让 2.8 宽的碰撞箱穿透方块。
      */
     private static final double MAX_SPEED = 1.15D;
     /** 倒车限速（格/tick）：约为前进的 40%。 */
@@ -132,15 +118,10 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 整备质量（kg）：取永无止境 HTF5980 的 40 t 口径。
      *
-     * <p>加速度换算 {@code a = F / (m · 20²)}（20 tick/s）；每 tick 先施加牵引/
-     * 制动力，再扣一道与速度反向的线性滚动阻力。按 HTF5980 的比例
-     * （牵引:滚阻 = 2:1）缩放后：
-     * <ul>
-     *   <li>前进净加速度 {@link #FORWARD_ACCEL} − {@link #ROLLING_DECEL} ≈ 0.006875，
-     *       0→1.15 格/tick 约 8.4 秒（旧固定 0.03 只要 1.9 秒，对 40 t 太轻）；</li>
-     *   <li>松油门只剩滚阻，满速滑停同约 8.4 秒（旧 0.93 乘性摩擦约 3.9 秒）；</li>
-     *   <li>反向踩油门 = 制动力 + 滚阻 ≈ 0.020625，满速刹停约 2.8 秒。</li>
-     * </ul>
+     * 加速度换算 {@code a = F / (m · 20²)}（20 tick/s）；每 tick 先施加牵引/ 制动力，再扣一道与速度反向的线性滚动阻力。按 HTF5980 的比例（牵引:滚阻 = 2:1）缩放后：
+     * - 前进净加速度 {@link #FORWARD_ACCEL} − {@link #ROLLING_DECEL} ≈ 0.006875，0→1.15 格/tick 约 8.4 秒（旧固定 0.03 只要 1.9 秒，对 40 t 太轻）；
+     * - 松油门只剩滚阻，满速滑停同约 8.4 秒（旧 0.93 乘性摩擦约 3.9 秒）；
+     * - 反向踩油门 = 制动力 + 滚阻 ≈ 0.020625，满速刹停约 2.8 秒。
      */
     private static final double MASS_KG = 40_000D;
     /** 前进牵引力（N）。 */
@@ -164,9 +145,8 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 方向盘输入爬升率（归一化/tick）：0.10 ≈ 10 tick（0.5 秒）打满。
      *
-     * <p>借鉴 ywzj_vehicle 的 WheeledVehicle（turnAngle 以 turnStep 累加到 maxTurn，
-     * 其 HTF5980 的 turn_step/max_turn = 0.3/3 = 0.1/ tick）：键盘只有 0/1，
-     * 先积分成连续前轮转角再产生偏航，避免一按键车头就以满速率甩过去。
+     * 借鉴 ywzj_vehicle 的 WheeledVehicle（turnAngle 以 turnStep 累加到 maxTurn，其 HTF5980 的 turn_step/max_turn = 0.3/3 = 0.1/ tick）：键盘只有 0/1，先积分成连续前轮转
+     * 角再产生偏航，避免一按键车头就以满速率甩过去。
      */
     private static final float STEER_RATE = 0.10F;
     /** 松杆回正率（略快于打舵）：约 7 tick 回到中位。 */
@@ -174,32 +154,28 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 自行车模型的等效轴距（格）：偏航角速度 = v·tanδ / L。
      *
-     * <p>TEL 模型全长 10.4 格，前后轴大致落在两端内侧，取 9.0。它与
-     * {@link #TURN_SPEED_FALLOFF} 一起决定转弯半径：低速最小半径 ≈ 9.4 格、
-     * 满速约 18 格；车停着打舵不会让车身原地打转（ywzj 同款）。
+     * TEL 模型全长 10.4 格，前后轴大致落在两端内侧，取 9.0。它与 {@link #TURN_SPEED_FALLOFF} 一起决定转弯半径：低速最小半径 ≈ 9.4 格、满速约 18 格；车停着打舵不会让车身原地
+     * 打转（ywzj 同款）。
      */
     private static final double WHEEL_BASE = 9.0D;
     /**
      * 满速时转向权限衰减比例（ywzj WheeledVehicle 的 1 − v/vmax·0.5）。
      *
-     * <p>旧值 0.22 只是给「固定角速度」打折；现在偏航本身随车速增长，
-     * 用 0.50 把高速转弯半径再拉开，避免满速像卡丁车一样贴地急转。
+     * 旧值 0.22 只是给「固定角速度」打折；现在偏航本身随车速增长，用 0.50 把高速转弯半径再拉开，避免满速像卡丁车一样贴地急转。
      */
     private static final double TURN_SPEED_FALLOFF = 0.50D;
     /**
      * 抓地回正率：水平速度方向（{@link #travelYaw}）每 tick 向车头收敛的比例。
      *
-     * <p>低速 0.78、满速 0.46（随速度线性下降）。车头先转、速度方向略滞后，
-     * 形成轻微推头/侧滑，松舵后几 tick 内自动归位。比例远高于 ywzj 的
-     * k1 = 1 − √(v/vmax)：TEL 是 10 米级重车，不做手刹漂移。
+     * 低速 0.78、满速 0.46（随速度线性下降）。车头先转、速度方向略滞后，形成轻微推头/侧滑，松舵后几 tick 内自动归位。比例远高于 ywzj 的 k1 = 1 − √(v/vmax)：TEL 是 10 米级重
+     * 车，不做手刹漂移。
      */
     private static final float GRIP_BASE = 0.78F;
     private static final float GRIP_SPEED_LOSS = 0.32F;
 
     // ---- 悬挂 / 地形姿态（纯客户端表现，不参与碰撞与位置权威）----
     /**
-     * 车轮悬挂探地点（模型坐标，与 {@code sapsan_mesh.json} 的 wheel0..9 枢轴一致）。
-     * 模型车头为 −Z、+X 为车体右侧；探地时换算为「车头偏移 = −z、侧向 = x」。
+     * 车轮悬挂探地点（模型坐标，与 {@code sapsan_mesh.json} 的 wheel0..9 枢轴一致）。模型车头为 −Z、+X 为车体右侧；探地时换算为「车头偏移 = −z、侧向 = x」。
      */
     private static final float[] WHEEL_LOCAL_X = {
             -1.19F, 1.19F, -1.19F, 1.19F, -1.19F, 1.19F, -1.19F, 1.19F, -1.19F, 1.19F};
@@ -217,9 +193,8 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 坡度重力系数：沿车头方向的重力分量强度。
      *
-     * <p>从 0.85 降到 0.15：力/质量模型下净牵引加速度只有 0.006875 格/tick²，
-     * 旧系数会让 6° 左右的坡就爬不上去（永无止境本身不在驱动速度里叠加坡度重力）。
-     * 0.15 保留「上坡掉速、下坡溜车」的反馈，同时 35° 以内的坡面仍能正常爬升。
+     * 从 0.85 降到 0.15：力/质量模型下净牵引加速度只有 0.006875 格/tick²，旧系数会让 6° 左右的坡就爬不上去（永无止境本身不在驱动速度里叠加坡度重力）。0.15 保留「上坡掉速、下
+     * 坡溜车」的反馈，同时 35° 以内的坡面仍能正常爬升。
      */
     private static final double SLOPE_GRAVITY_GAIN = 0.15D;
     /** 加速/刹车造成的车身抬头/点头（度 per (格/tick²)）与上限。 */
@@ -232,9 +207,8 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 单次可翻越的最大高差（格）。
      *
-     * <p>必须留出「整格 + 零头」的余量：土径/耕地顶面 0.9375 再上一格 = 1.0625，
-     * 台阶上有雪层 = 1.125，铺地毯 = 1.0625。旧值 1.05 会把这些**全部判成墙**，
-     * 表现为「明明只有一格就是上不去」。栅栏 1.5 仍然拦得住。
+     * 必须留出「整格 + 零头」的余量：土径/耕地顶面 0.9375 再上一格 = 1.0625，台阶上有雪层 = 1.125，铺地毯 = 1.0625。旧值 1.05 会把这些全部判成墙，表现为「明明只有一格就是上不
+     * 去」。栅栏 1.5 仍然拦得住。
      */
     private static final double MAX_STEP_HEIGHT = 1.20D;
     /** 车前探针距车心的最小值 = 碰撞箱半宽 + 该余量（贴合时正好落在障碍列内）。 */
@@ -250,10 +224,8 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 翻上台阶后必须带出的距离（格）。
      *
-     * <p>抬升瞬间碰撞箱前脸正好与台阶侧面共面，箱体其实还悬在下方地面上空；
-     * 不带出一点，松开油门就会看到「车悬在台阶边上」。带出 0.10 格既让前轮
-     * 确实压在台阶顶面，也顺带校验「台阶顶上有落脚的余地」——带不出去说明
-     * 台阶顶上就是过不去的低洞，此时应当判定为不可翻越。
+     * 抬升瞬间碰撞箱前脸正好与台阶侧面共面，箱体其实还悬在下方地面上空；不带出一点，松开油门就会看到「车悬在台阶边上」。带出 0.10 格既让前轮确实压在台阶顶面，也顺带校验「台阶顶上
+     * 有落脚的余地」，带不出去说明台阶顶上就是过不去的低洞，此时应当判定为不可翻越。
      */
     private static final double STEP_NUDGE = 0.10D;
     /** 撞上翻不过去的障碍后的速度保留比例。 */
@@ -263,10 +235,8 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 车身碰撞探针沿车头方向的偏移（格）。
      *
-     * <p>实体只有一个轴对齐碰撞箱；越障/碰撞箱前移到车头后，**车身后半段
-     * 没有碰撞体**，倒车/侧擦时 10.4 格长的车体会直接穿进山体。这里用 3 个
-     * 2.8×3.2 的探针覆盖驾驶室后方到车尾（前脸 2.35..5.15 仍由主箱负责），
-     * 每次位移后整段检查一遍，撞进地形就撤销这一 tick 的位移/转向。
+     * 实体只有一个轴对齐碰撞箱；越障/碰撞箱前移到车头后，车身后半段没有碰撞体，倒车/侧擦时 10.4 格长的车体会直接穿进山体。这里用 3 个 2.8×3.2 的探针覆盖驾驶室后方到车尾（前脸
+     * 2.35..5.15 仍由主箱负责），每次位移后整段检查一遍，撞进地形就撤销这一 tick 的位移/转向。
      */
     private static final double[] BODY_PROBE_FORWARD = {1.2D, -1.6D, -3.9D};
     /** 车身探针半宽：略小于车体 1.4，斜向时避免轴对齐方箱外扩过多造成误判。 */
@@ -274,10 +244,8 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 车身探针底部的离地容差（格）。
      *
-     * <p>探针原本从车底 y 一直盖到 3.2 高，连续一格台阶/雪层/半砖落在车身中后段时，
-     * 会被误判成「车身插进山体」，于是每 tick 回退、速度清零 —— 表现为移动卡顿/原地不动。
-     * 台阶本来就能由前部越障抬升，因此把探针底部抬高 {@link #MAX_STEP_HEIGHT}：
-     * 只拦 1.2 格以上的墙，1 格以内的连续地形不再触发回退。
+     * 探针原本从车底 y 一直盖到 3.2 高，连续一格台阶/雪层/半砖落在车身中后段时，会被误判成「车身插进山体」，于是每 tick 回退、速度清零，表现为移动卡顿/原地不动。台阶本来就能由前
+     * 部越障抬升，因此把探针底部抬高 {@link #MAX_STEP_HEIGHT}：只拦 1.2 格以上的墙，1 格以内的连续地形不再触发回退。
      */
     private static final double BODY_PROBE_STEP_TOLERANCE = MAX_STEP_HEIGHT;
     /** 最小可锁定距离（方块）：防止把弹着点设在自己脚下。 */
@@ -285,9 +253,8 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 最大打击射程（方块，水平距离）。
      *
-     * <p>所有玩家可用的锁定路径（地图点选 / 坐标输入）都受此上限约束；
-     * 服务端在 {@link #lockTarget} 再校验一次，客户端伪造也绕不过去。
-     * 注：{@code /icbm selftest} 的诊断弹道直接构造实体，不受本上限影响。
+     * 所有玩家可用的锁定路径（地图点选 / 坐标输入）都受此上限约束；服务端在 {@link #lockTarget} 再校验一次，客户端伪造也绕不过去。注：{@code /icbm selftest} 的诊断弹道直接构造
+     * 实体，不受本上限影响。
      */
     public static final double MAX_STRIKE_RANGE = 4500.0D;
 
@@ -300,34 +267,29 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 碰撞箱沿车头方向的偏心（格）。
      *
-     * <p>模型全长 10.4 格，车头在模型 −Z 端 5.2 格处，而实体原点在几何中心。
-     * 碰撞箱居中（±1.4）时，要等**车头插进山体 3.8 格**才会判定碰撞，
-     * 越障逻辑自然就晚 3.8 格才触发——看起来就是「车头都陷进去了却爬不上去」。
-     * 这里把箱体整体前移，使前脸 = 车头（{@code 3.75 + 1.4 = 5.15} 格）。
+     * 模型全长 10.4 格，车头在模型 −Z 端 5.2 格处，而实体原点在几何中心。碰撞箱居中（±1.4）时，要等车头插进山体 3.8 格才会判定碰撞，越障逻辑自然就晚 3.8 格才触发，看起来就是「
+     * 车头都陷进去了却爬不上去」。这里把箱体整体前移，使前脸 = 车头（{@code 3.75 + 1.4 = 5.15} 格）。
      *
-     * <p>代价：车尾约 5 格（发射筒后段）没有碰撞体，倒车贴着山体时可能穿模。
+     * 代价：车尾约 5 格（发射筒后段）没有碰撞体，倒车贴着山体时可能穿模。
      */
     private static final double BOX_FORWARD = 3.75D;
     /**
      * 驾驶员落座点沿车头方向的偏移（格，模型 −Z 前端）。
      *
-     * <p>从 4.60 再往后退 0.20 格（4.60 → 4.40）：相机距前风挡约 0.44 格，
-     * 视野更靠后，风挡框占画面比例会小一些。
+     * 从 4.60 再往后退 0.20 格（4.60 → 4.40）：相机距前风挡约 0.44 格，视野更靠后，风挡框占画面比例会小一些。
      */
     private static final double SEAT_FORWARD = 4.40D;
     /**
      * 驾驶员脚底高度（模型空间，方块）。
      *
-     * <p>驾驶室地板面实测 1.21，这里取 0.24（脚踩进地板 0.97 格，很低的坐姿）。
-     * 相机落在 1.86，比风挡上沿（Y 2.28）低 0.42 格 —— 视线从风挡玻璃下部看出去，
-     * 画面下方会明显被机盖/风挡框占据；这是按需求继续压低的坐姿。
+     * 驾驶室地板面实测 1.21，这里取 0.24（脚踩进地板 0.97 格，很低的坐姿）。相机落在 1.86，比风挡上沿（Y 2.28）低 0.42 格，视线从风挡玻璃下部看出去，画面下方会明显被机盖/风挡框
+     * 占据；这是按需求继续压低的坐姿。
      */
     private static final double SEAT_Y = 0.24D;
     /**
      * 驾驶员落座点向车身左侧的偏移（格）。
      *
-     * <p>车头朝向为 −Z，左 = 世界侧向 {@code (cos yaw, sin yaw)}；正值向左。
-     * 在 0.15 的基础上再往左 0.30 格（0.15 → 0.45），让驾驶员明显坐在驾驶室左侧座位。
+     * 车头朝向为 −Z，左 = 世界侧向 {@code (cos yaw, sin yaw)}；正值向左。在 0.15 的基础上再往左 0.30 格（0.15 → 0.45），让驾驶员明显坐在驾驶室左侧座位。
      */
     private static final double SEAT_SIDE = 0.45D;
 
@@ -343,16 +305,13 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 弹位里装填的导弹物品（一发一物品）。
      *
-     * <p>用同步字段而不是服务端私有字段：客户端要画弹位与 HUD 型号，且装载/发射
-     * 是低频动作，整栈同步的开销可以忽略。
+     * 用同步字段而不是服务端私有字段：客户端要画弹位与 HUD 型号，且装载/发射是低频动作，整栈同步的开销可以忽略。
      */
     /**
-     * 弹位格数：像背包一样分格存放，每格独立堆叠、独立取放。
-     * 单格上限仍是 {@link #MISSILE_SLOT_CAPACITY}。
+     * 弹位格数：像背包一样分格存放，每格独立堆叠、独立取放。单格上限仍是 {@link #MISSILE_SLOT_CAPACITY}。
      *
-     * <p>为什么从「单一弹位」改成多格：单弹位只能装一种型号、且一次装填就把整摞塞进
-     * 同一个 ItemStack，玩家没法像背包那样「这格放 PL-15、那格放高超」并随时切换。
-     * 多格之后发射取「选中格」，打完自动落到下一格有弹的弹位。
+     * 为什么从「单一弹位」改成多格：单弹位只能装一种型号、且一次装填就把整摞塞进同一个 ItemStack，玩家没法像背包那样「这格放 PL-15、那格放高超」并随时切换。多格之后发射取「选中格
+     * 」，打完自动落到下一格有弹的弹位。
      */
     public static final int MISSILE_SLOTS = 4;
 
@@ -401,8 +360,7 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
 
     // ---- 下机末态交接（驻机，见 ParkableVehicle）----
     /**
-     * 最近一位驾驶员：最终末态帧是在「客户端已经下机」之后才到的，此时
-     * {@code getControllingPassenger()} 已经是 null，必须靠这个凭据校验合法性。
+     * 最近一位驾驶员：最终末态帧是在「客户端已经下机」之后才到的，此时 {@code getControllingPassenger()} 已经是 null，必须靠这个凭据校验合法性。
      */
     private Player lastExPilot;
     private int lastExPilotTick;
@@ -427,17 +385,15 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 客户端离机冻结（tick）。
      *
-     * <p>发出 ACT_DISMOUNT 后立刻停止本地预测：否则在服务端下机包往返的 1~2 tick 里
-     * 客户端还会继续往前开，服务端却按离机瞬间的位置放置玩家 —— 两边各站一个位置，
-     * 随后被位置包拽回，就是「下车瞬移」。冻结后客户端、驻机末态、服务端三者同位置。
+     * 发出 ACT_DISMOUNT 后立刻停止本地预测：否则在服务端下机包往返的 1~2 tick 里客户端还会继续往前开，服务端却按离机瞬间的位置放置玩家，两边各站一个位置，随后被位置包拽回，就是
+     * 「下车瞬移」。冻结后客户端、驻机末态、服务端三者同位置。
      */
     private static final int CLIENT_DISMOUNT_FREEZE_TICKS = 30;
     /**
      * 客户端离机冻结允许的最高车速（格/tick）。
      *
-     * <p>超过该速度不冻结：冻结靠「跳过 physicsTick」实现，行驶中按下车键会让车
-     * 在冻结窗口里一动不动（实机「车瞬间停止」）。0.12 ≈ 2.4 格/s 的蠕行速度，
-     * 在这个区间里冻结既不影响观感，又能把泊车末态钉死在玩家看到的位置。
+     * 超过该速度不冻结：冻结靠「跳过 physicsTick」实现，行驶中按下车键会让车在冻结窗口里一动不动（实机「车瞬间停止」）。0.12 ≈ 2.4 格/s 的蠕行速度，在这个区间里冻结既不影响观感
+     * ，又能把泊车末态钉死在玩家看到的位置。
      */
     private static final double CLIENT_DISMOUNT_FREEZE_MAX_SPEED = 0.12D;
     private int clientDismountFreezeTicks;
@@ -449,8 +405,7 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 实际速度方向（世界 yaw，度）。
      *
-     * <p>车头转动后速度方向向车头收敛而不是瞬间跟随——对应 ywzj WheeledVehicle
-     * 里「速度矢量向车头回正」的抓地模型。位移方向用它，车头姿态用 {@code getYRot()}。
+     * 车头转动后速度方向向车头收敛而不是瞬间跟随，对应 ywzj WheeledVehicle 里「速度矢量向车头回正」的抓地模型。位移方向用它，车头姿态用 {@code getYRot()}。
      */
     private float travelYaw;
 
@@ -481,8 +436,7 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 上一 tick 是否已被判定为「撞上翻不过去的障碍」。
      *
-     * <p>用于区分「撞上去的那一刻」和「顶着墙一直踩油门」：前者给一次闷响 + 扬尘，
-     * 后者不再每 tick 重复扣速度（旧写法会把车迅速压成 0，表现为原地不动）。
+     * 用于区分「撞上去的那一刻」和「顶着墙一直踩油门」：前者给一次闷响 + 扬尘，后者不再每 tick 重复扣速度（旧写法会把车迅速压成 0，表现为原地不动）。
      */
     private boolean blockedLastTick;
 
@@ -497,10 +451,8 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 客户端本地驾驶输入（由 {@code IcbmClient} 在每个客户端 tick 开头写入）。
      *
-     * <p>实例字段：读取点（{@code physicsTick} 调用处）有
-     * {@code getControllingPassenger() instanceof Player p && p.isLocalPlayer()}
-     * 守卫，只有本地驾驶员的车体会消费这些值。静态实现会在「同 tick 换乘另一台
-     * 载具」时把上一台的输入泄漏给新车体（按类型共享所有实例）。
+     * 实例字段：读取点（{@code physicsTick} 调用处）有 {@code getControllingPassenger() instanceof Player p && p.isLocalPlayer()} 守卫，只有本地驾驶员的车体会消费这些值。
+     * 静态实现会在「同 tick 换乘另一台载具」时把上一台的输入泄漏给新车体（按类型共享所有实例）。
      */
     public float clientThrottle;
     public float clientSteer;
@@ -523,10 +475,8 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 非 OP 玩家的发射冷却（tick）。
      *
-     * <p>公开服里任何人捡到/合成一台 TEL 就能往出生点丢 ICBM，没有任何限流。
-     * 这里只做最低限度的“同一玩家 60 秒一发”：OP 与单机房主豁免，
-     * 无人机/命令触发的发射不拦。真正的“op-only 发射”属于服务器策略，
-     * 不写死在实体里。
+     * 公开服里任何人捡到/合成一台 TEL 就能往出生点丢 ICBM，没有任何限流。这里只做最低限度的“同一玩家 60 秒一发”：OP 与单机房主豁免，无人机/命令触发的发射不拦。真正的“op-only
+     * 发射”属于服务器策略，不写死在实体里。
      */
     private static final int LAUNCH_COOLDOWN_TICKS = 20 * 60;
     private static final Map<UUID, Long> LAST_LAUNCH = new ConcurrentHashMap<>();
@@ -689,7 +639,7 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 服务端入口：接收驾驶员的一帧输入。
      *
-     * <p>网络层已校验「发送者 == 当前驾驶员」，这里只做数值钳制与动作派发。
+     * 网络层已校验「发送者 == 当前驾驶员」，这里只做数值钳制与动作派发。
      */
     public void applyControl(float throttle, float steer, byte action,
                              double tx, double ty, double tz, boolean autoHeight) {
@@ -708,8 +658,8 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
             case TelControlPayload.ACT_LAUNCH -> this.pendingAction = TelControlPayload.ACT_LAUNCH;
             case TelControlPayload.ACT_DISMOUNT -> {
                 // 2026-12-06：取消「仅静止（|speed| < 0.12）可下车」的速度门。
-                // 旧门在行驶中<b>静默拒绝</b>：玩家按下 Shift 只看到车被客户端离机冻结
-                // 硬生生停住、人却还在驾驶位，HUD 又写着「Shift 下车」——表现为「下不去车」。
+                // 旧门在行驶中静默拒绝：玩家按下 Shift 只看到车被客户端离机冻结
+                // 硬生生停住、人却还在驾驶位，HUD 又写着「Shift 下车」，表现为「下不去车」。
                 // 现在任何车速都放行；车身动量由 {@link #adoptParkState} 采纳 +
                 // {@code physicsTick} 的零油门滑行分支接管（见无人分支注释）。
                 if (this.getControllingPassenger() != null) {
@@ -750,17 +700,11 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 锁定目标点。
      *
-     * <p><b>射程上限 {@link #MAX_STRIKE_RANGE}（4500 格），不要求目标区块已加载</b> ——
-     * 这是洲际导弹。旧实现的 {@code hasChunkAt} 硬拒绝把可打击半径压到约 256 格；
-     * 现在：
-     * <ul>
-     *   <li>已加载区块 → 读真实 {@code WORLD_SURFACE} 高度；</li>
-     *   <li>未加载区块 → 用世界生成器的<b>基准高度</b>（无需加载区块），
-     *       导弹飞行途中由落点票据把区块生成好，末段再用真实高度修正。</li>
-     * </ul>
+     * 射程上限 {@link #MAX_STRIKE_RANGE}（4500 格），不要求目标区块已加载，这是洲际导弹。旧实现的 {@code hasChunkAt} 硬拒绝把可打击半径压到约 256 格；现在：
+     * - 已加载区块 → 读真实 {@code WORLD_SURFACE} 高度；
+     * - 未加载区块 → 用世界生成器的基准高度（无需加载区块），导弹飞行途中由落点票据把区块生成好，末段再用真实高度修正。
      *
-     * <p>射程、预计飞行时间一并回给驾驶员，让「打了多远」有即时反馈。
-     *
+     * 射程、预计飞行时间一并回给驾驶员，让「打了多远」有即时反馈。
      * @param autoHeight true = 客户端只给了 XZ，高度由服务端解算
      */
     private void lockTarget(double tx, double ty, double tz, boolean autoHeight) {
@@ -797,9 +741,7 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 目标点地表高度：已加载用高度图，未加载用生成基准高度。
      *
-     * <p>{@code ChunkGenerator#getBaseHeight} 只查噪声/生成阶段高度图，
-     * <b>不会同步加载或生成区块</b>，因此对几千格外的目标也能立刻给出
-     * 一个可用（±十几格）的高度。精确值在导弹末段由
+     * {@code ChunkGenerator#getBaseHeight} 只查噪声/生成阶段高度图，不会同步加载或生成区块，因此对几千格外的目标也能立刻给出一个可用（±十几格）的高度。精确值在导弹末段由
      * {@code IcbmMissileEntity#refineImpactHeight()} 修正。
      */
     private static int surfaceHeightAt(ServerLevel sl, int x, int z) {
@@ -827,12 +769,10 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 收集「服务器上各玩家已加载的区块」并打包成可打击范围。
      *
-     * <p>每个在线玩家贡献一个<b>以自己为中心的方形区块块</b>：半径从服务端视距
-     * 逐圈收缩，直到整圈都已加载（{@link #ringLoaded}）。只查外圈而不是逐块全查：
-     * 玩家周围的加载票是方环推进的，外圈全加载时内部必然也加载，代价从 O(r²) 降到 O(r)。
+     * 每个在线玩家贡献一个以自己为中心的方形区块块：半径从服务端视距逐圈收缩，直到整圈都已加载（{@link #ringLoaded}）。只查外圈而不是逐块全查：玩家周围的加载票是方环推进的，外圈
+     * 全加载时内部必然也加载，代价从 O(r²) 降到 O(r)。
      *
-     * <p>只统计同一维度、驾驶员的 TEL 上下文里的玩家；末影龙战场/下界等独立维度的
-     * 玩家不会把主世界地图撑开。
+     * 只统计同一维度、驾驶员的 TEL 上下文里的玩家；末影龙战场/下界等独立维度的玩家不会把主世界地图撑开。
      */
     public TelStrikeAreaPayload buildStrikeArea() {
         if (!(this.level() instanceof ServerLevel sl)) {
@@ -930,8 +870,7 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 选中「从当前格开始顺时针第一个有弹的格」。
      *
-     * <p>打完一发把格子打空时自动切到下一格：玩家不必为了继续开火再打开界面选一次，
-     * 同时保持「装什么打什么」——打的就是界面上高亮的那一格。
+     * 打完一发把格子打空时自动切到下一格：玩家不必为了继续开火再打开界面选一次，同时保持「装什么打什么」，打的就是界面上高亮的那一格。
      */
     public void selectNextLoaded() {
         int from = this.selectedSlot();
@@ -960,8 +899,7 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 弹位容器（{@link TelMissileMenu}）内容变化后的整理。
      *
-     * <p>选中格被玩家清空时自动落到下一格有弹的弹位，避免 HUD/发射一直
-     * 指着一个空格；容器槽位本身的原版同步包已经负责把物品写回实体弹位。
+     * 选中格被玩家清空时自动落到下一格有弹的弹位，避免 HUD/发射一直指着一个空格；容器槽位本身的原版同步包已经负责把物品写回实体弹位。
      */
     public void onAmmoSlotsChanged() {
         if (this.missileSlot(this.selectedSlot()).isEmpty()) {
@@ -981,10 +919,7 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 服务端：把玩家背包第 {@code invSlot} 格的导弹装进弹位（像背包一样自动排布）。
      *
-     * <p>放置顺序：①先把同型号的未满弹位补齐 → ②再占用空弹位；一摞装不完就顺着
-     * 往下装，直到背包那摞空了或四个弹位都满。顺序严格「先扣背包、再进弹位」，
-     * 任何时刻都不会复制物品。
-     *
+     * 放置顺序：①先把同型号的未满弹位补齐 → ②再占用空弹位；一摞装不完就顺着往下装，直到背包那摞空了或四个弹位都满。顺序严格「先扣背包、再进弹位」，任何时刻都不会复制物品。
      * @return true = 至少装进去一发
      */
     public boolean insertMissile(Player player, int invSlot) {
@@ -1055,10 +990,7 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
         return true;
     }
 
-    /**
-     * 服务端：把指定弹位（{@code index < 0} = 当前选中格）的导弹取回背包。
-     * 背包满则掉在脚边。
-     */
+    /** 服务端：把指定弹位（{@code index < 0} = 当前选中格）的导弹取回背包。背包满则掉在脚边。 */
     public boolean ejectMissile(Player player, int index) {
         if (!this.canSwapMissile()) {
             this.playerStatus(player, "发射时序中无法换弹");
@@ -1113,13 +1045,11 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     // ---------------------------------------------------------------- 轮组转动
 
     /**
-     * 客户端：把<b>实际位移</b>换算成轮子转角（纯滚动，不靠 speed 同步）。
+     * 客户端：把实际位移换算成轮子转角（纯滚动，不靠 speed 同步）。
      *
-     * <p>为什么用位移而不是 {@code speed}：{@code speed} 是本地预测量，别的玩家客户端
-     * 上没有可信值；而位置每 tick 都会被载具包/插值更新，位移在两种视角下都成立。
+     * 为什么用位移而不是 {@code speed}：{@code speed} 是本地预测量，别的玩家客户端上没有可信值；而位置每 tick 都会被载具包/插值更新，位移在两种视角下都成立。
      *
-     * <p>方向：模型车头为 −Z，渲染时 {@code Y(180° − yaw)}，即 yaw=0 时车头朝世界 +Z，
-     * 所以车头单位向量 = (−sin yaw, cos yaw)。前进时轮顶要朝前，绕 +X 轴的角度递减。
+     * 方向：模型车头为 −Z，渲染时 {@code Y(180° − yaw)}，即 yaw=0 时车头朝世界 +Z，所以车头单位向量 = (−sin yaw, cos yaw)。前进时轮顶要朝前，绕 +X 轴的角度递减。
      */
     private void clientWheelTick() {
         this.wheelSpinPrev = this.wheelSpin;
@@ -1177,15 +1107,11 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 客户端：10 轮独立探地，驱动悬挂行程与车身地形姿态（纯表现）。
      *
-     * <p>观感对齐 ywzj 的 SuspensionUnit：10 个车轮各自给出地面高度，再用最前轴/
-     * 最后轴、左轮/右轮的平均高差得到地形俯仰/侧倾，叠加加速点头、刹车抬头与
-     * 转向外倾（ywzj 的 drivePitchTorque / driveRollTorque），经二阶弹簧平滑后
-     * 交给渲染端。
+     * 观感对齐 ywzj 的 SuspensionUnit：10 个车轮各自给出地面高度，再用最前轴/ 最后轴、左轮/右轮的平均高差得到地形俯仰/侧倾，叠加加速点头、刹车抬头与转向外倾（ywzj 的
+     * drivePitchTorque / driveRollTorque），经二阶弹簧平滑后交给渲染端。
      *
-     * <p>⚠️ 车轮本身<b>不做</b>独立的升降/转向动画：sapsan 网格的 wheel 部件把
-     * 轮胎和半轴切在了一起（wheel0/1 的顶点 x 跨到 ±0.844），单独平移或绕外端转向
-     * 会把半轴从车体上甩出去。悬挂观感由「整车随地形倾斜 + 车身缓冲」承担。
-     * 车身 Y 仍由原版碰撞决定，姿态不参与碰撞与同步，因此不会影响位置权威链路。
+     * 车轮本身不做独立的升降/转向动画：sapsan 网格的 wheel 部件把轮胎和半轴切在了一起（wheel0/1 的顶点 x 跨到 ±0.844），单独平移或绕外端转向会把半轴从车体上甩出去。悬挂观感由
+     * 「整车随地形倾斜 + 车身缓冲」承担。车身 Y 仍由原版碰撞决定，姿态不参与碰撞与同步，因此不会影响位置权威链路。
      */
     private void clientTerrainTick() {
         // 上一 tick 快照（渲染在两 tick 间插值）
@@ -1360,7 +1286,7 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
             this.tubePrev = this.tubeSmooth;
             this.tubeSmooth = this.tubeProgress();
 
-            // **本地玩家驾驶时客户端预测**：单人不经过服务端往返，移动/转向无延迟。
+            // 本地玩家驾驶时客户端预测：单人不经过服务端往返，移动/转向无延迟。
             // 别人驾驶的同一型号载具不做预测，只读服务端位置包。
             if (this.getControllingPassenger() instanceof Player p && p.isLocalPlayer()) {
                 if (this.clientDismountFreezeTicks > 0) {
@@ -1395,7 +1321,7 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
         // 无人时服务端只做重力与摩擦，避免空车悬空。
         // ---- 离机上升沿：记录「刚下机的驾驶员」并布防冻结窗口 ----
         // 客户端权威位置下，服务端副本落后 1~2 tick；不等客户端把末态交过来就开始
-        // 无人物理，会把车从它真实停下的位置往回拽 —— 下机后「车在两处各站一个位置」
+        // 无人物理，会把车从它真实停下的位置往回拽，下机后「车在两处各站一个位置」
         // 就是这么来的（航空器走的是同一套 VehicleParkPayload 交接）。
         Player pilot = this.getControllingPassenger() instanceof Player p ? p : null;
         if (this.prevPilot != null && pilot == null) {
@@ -1417,11 +1343,11 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
                 }
             } else {
                 // 2026-12-06：无人时不再无条件「锁死底盘」（旧实现 speed*=0.5 / delta*=0.35，
-                // 10 tick 内从满速掉到 0.1% —— 行驶中下车看上去就是「车瞬间停止」）。
-                // 只有底盘**被主动锁死**（起竖/发射过程中、筒体未收回）才硬锁；
+                // 10 tick 内从满速掉到 0.1%，行驶中下车看上去就是「车瞬间停止」）。
+                // 只有底盘被主动锁死（起竖/发射过程中、筒体未收回）才硬锁；
                 // 其余情况走 {@link #coastTick()}：保留动量 + 线性滚阻（≈8.4 s 滑停）。
-                // ⛔ 不能直接调 physicsTick(true, 0, 0)：那会跑车身探针与回退
-                //    （轴对齐近似箱在台阶/斜坡上会误判，把正常滑行拽回原地）。
+                // 不能直接调 physicsTick(true, 0, 0)：那会跑车身探针与回退
+                // （轴对齐近似箱在台阶/斜坡上会误判，把正常滑行拽回原地）。
                 if (canDrive) {
                     this.coastTick();
                 } else {
@@ -1447,14 +1373,10 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 客户端：在发出离机意图的同一 tick 冻结本地预测。
      *
-     * <p>由 {@code IcbmClient.startTick} 在离机键按下时调用；只在客户端生效。
-     * 冻结期间位置保持不变，{@code VehicleParkPayload} 送出的就是最终位置。
+     * 由 {@code IcbmClient.startTick} 在离机键按下时调用；只在客户端生效。冻结期间位置保持不变，{@code VehicleParkPayload} 送出的就是最终位置。
      *
-     * <p>⚠️ 2026-12-06：<b>只在低速时冻结</b>。冻结是「跳过 physicsTick」实现的，
-     * 行驶中按下车键会让车在 1 秒内一动不动 —— 实机反馈的「车瞬间停止」有一半
-     * 来自这里（另一半是服务端采纳末态时把车速清零，已在 {@code adoptParkState} 修掉）。
-     * 服务端现在不再限制下车速度，高速时继续按原预测滚动即可，末态由每 tick 采样
-     * 的 park 帧给出，不需要靠冻结来对齐。
+     * 2026-12-06：只在低速时冻结。冻结是「跳过 physicsTick」实现的，行驶中按下车键会让车在 1 秒内一动不动，实机反馈的「车瞬间停止」有一半来自这里（另一半是服务端采纳末态时把车速
+     * 清零，已在 {@code adoptParkState} 修掉）。服务端现在不再限制下车速度，高速时继续按原预测滚动即可，末态由每 tick 采样的 park 帧给出，不需要靠冻结来对齐。
      */
     public void beginClientDismountFreeze() {
         if (this.level().isClientSide
@@ -1488,17 +1410,15 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
         // 竞态兜底：STOP_RIDING 与本 tick 的末态包可能在同一网络批次里到达。
         // 此时 removePassenger 已经执行（lastExPilot 已写），但还没到服务端 tick；
         // prevPilot 仍是上一 tick 的驾驶员，最后一帧必须认，否则会被冻结超时后
-        // 用服务端滞后位置接管 —— 表现就是下机瞬间瞬移。
+        // 用服务端滞后位置接管，表现就是下机瞬间瞬移。
         return player == this.prevPilot;
     }
 
     /**
      * 乘员离开的即时钩子：在 {@code stopRiding()} 当下就记录「刚下机的驾驶员」。
      *
-     * <p>原来只靠服务端 tick 的上升沿检测，若离机末态包与 STOP_RIDING 在同一个
-     * 网络批次里到达（尤其单机/低延迟），末态包会先于 tick 被 {@link #canAdoptParkFrom}
-     * 拒绝；服务端随后冻结 40 tick，再用它自己落后 1~2 tick 的位置接管，
-     * 客户端就会看到一次不正确的瞬移。
+     * 原来只靠服务端 tick 的上升沿检测，若离机末态包与 STOP_RIDING 在同一个网络批次里到达（尤其单机/低延迟），末态包会先于 tick 被 {@link #canAdoptParkFrom} 拒绝；服务端随后
+     * 冻结 40 tick，再用它自己落后 1~2 tick 的位置接管，客户端就会看到一次不正确的瞬移。
      */
     @Override
     protected void removePassenger(Entity passenger) {
@@ -1529,10 +1449,10 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
         // TEL 的驱动力仍按「沿机头的纵向标量速度」记，但速度方向单独用 travelYaw
         // 还原（新的抓地模型允许速度方向与车头有轻微夹角）；末态必须把这个夹角
         // 一并交过去，否则接管第一 tick 会把车拽回机头方向。
-        // ⚠️ 2026-12-06：不再因为「已经没人驾驶」就把车速清零。旧实现把 parked 的
-        //    速度一律写 0，行驶中下车必然「车瞬间停止」；现在服务端带着采纳到的
-        //    车速继续滑行（见 physicsTick 的零油门分支），位置一致性由「客户端此时
-        //    已不是驾驶员 ⇒ 停止本地预测、只读服务端位置包」保证，不会出现两处位置。
+        // 2026-12-06：不再因为「已经没人驾驶」就把车速清零。旧实现把 parked 的
+        // 速度一律写 0，行驶中下车必然「车瞬间停止」；现在服务端带着采纳到的
+        // 车速继续滑行（见 physicsTick 的零油门分支），位置一致性由「客户端此时
+        // 已不是驾驶员 ⇒ 停止本地预测、只读服务端位置包」保证，不会出现两处位置。
         double rad = Math.toRadians(yaw);
         this.speed = vx * -Math.sin(rad) + vz * Math.cos(rad);
         if (Math.abs(vx) + Math.abs(vz) < 1.0E-6D) {
@@ -1585,10 +1505,7 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
         }
     }
 
-    /**
-     * 客户端：驻机保护。回执到达前丢弃服务端位置包 —— 这些包是在服务端采纳末态
-     * <b>之前</b>发出的，直接应用会先把车拽回旧位置，再被随后的正确位置弹回来。
-     */
+    /** 客户端：驻机保护。回执到达前丢弃服务端位置包，这些包是在服务端采纳末态之前发出的，直接应用会先把车拽回旧位置，再被随后的正确位置弹回来。 */
     @Override
     public void lerpTo(double x, double y, double z, float yRot, float xRot,
                        int steps, boolean teleport) {
@@ -1602,19 +1519,14 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     }
 
     /**
-     * 无人滑行（2026-12-06）：驾驶员下车后车身保留动量自然减速，而不是原地锁死。
+     * 无人滑行：驾驶员下车后车身保留动量自然减速，而不是原地锁死。
      *
-     * <p>与 {@link #physicsTick(boolean, float, float)} 的区别只有两点，都是为了
-     * <b>不在服务端跑车身探针</b>：
-     * <ul>
-     *   <li>不做 {@code tryStepUp} / {@code rollbackIfBodyBlocked} / {@code tryStepDown}
-     *       —— 这套轴对齐近似箱在台阶与斜坡上会误判「插进山体」，把正常滑行拽回
-     *       {@code lastGood} 并清零速度（{@code serverTick} 里「有人驾驶不回退」的
-     *       注释就是这条坑的原始记录）；</li>
-     *   <li>油门恒为 0，只吃 {@link #updateSpeed} 的线性滚阻。</li>
-     * </ul>
-     * 服务端的 {@code terrainSlopePitch} 恒为 0（只在本机预测里结算坡度重力），
-     * 因此这里保留了同一项计算也不会引入服务端/客户端分歧。
+     * 与 {@link #physicsTick(boolean, float, float)} 的区别只有两点，都是为了不在服务端跑车身探针：
+     * - 不做 {@code tryStepUp} / {@code rollbackIfBodyBlocked} / {@code tryStepDown}，这套轴对齐近似箱在台阶与斜坡上会误判「插进山体」，把正常滑行拽回 {@code lastGood} 并
+     * 清零速度（{@code serverTick} 里「有人驾驶不回退」的注释就是这条坑的原始记录）；
+     * - 油门恒为 0，只吃 {@link #updateSpeed} 的线性滚阻。
+     *
+     * 服务端的 {@code terrainSlopePitch} 恒为 0（只在本机预测里结算坡度重力），因此这里保留了同一项计算也不会引入服务端/客户端分歧。
      */
     private void coastTick() {
         Vec3 delta = this.getDeltaMovement();
@@ -1656,7 +1568,7 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
         float prevYaw = this.getYRot();
         // 静止早退：无人、零速、落地、上一 tick 也没位移/转向时，车身探针没有信息量。
         // 基地里停 10 台 TEL 否则每 tick 要跑 30 个 2.4×3.2 的方块形状查询。
-        // ⚠️ 只跳过探针；重力、move()、贴地吸附仍然照常执行。
+        // 只跳过探针；重力、move()、贴地吸附仍然照常执行。
         boolean stationary = this.onGround()
                 && Math.abs(this.speed) < 1.0E-4D
                 && this.getDeltaMovement().horizontalDistanceSqr() < 1.0E-6D
@@ -1754,14 +1666,13 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
 
     /**
      * 如果这一 tick 的位移/转向把车身中后段推进了方块，撤销位移与转向并结算撞击。
-     *
      * @return 是否发生了回退
      */
     private boolean rollbackIfBodyBlocked(boolean bodyFreeBefore,
                                           double x, double y, double z, float yaw) {
         // 只在地面上做“车身中后段插进方块”的回退。
         // 下坡/腾空时车体仍是水平的，后段探针很容易扫到上坡侧的方块；
-        // 此时如果回退并把竖直速度清零，车就会停在空中反复回退 —— 必须放行重力。
+        // 此时如果回退并把竖直速度清零，车就会停在空中反复回退，必须放行重力。
         if (!bodyFreeBefore || !this.onGround()
                 || this.getDeltaMovement().y < -0.02D
                 || !this.bodyProbesCollide(
@@ -1783,14 +1694,12 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 纵向速度积分（参照 ywzj_vehicle 的力/质量模型）。
      *
-     * <p>每 tick 先按油门施加牵引力或制动力，再扣一道与运动方向相反的线性滚阻
-     * （{@link #ROLLING_DECEL}，大小与速度无关）。这样：
-     * <ul>
-     *   <li>前进净加速度 = 牵引 − 滚阻 ≈ 0.006875 格/tick²，0→满速约 8.4 秒；</li>
-     *   <li>松油门只剩滚阻，满速滑停同约 8.4 秒；</li>
-     *   <li>反向踩油门 = 制动力 + 滚阻 ≈ 0.020625，满速刹停约 2.8 秒；</li>
-     *   <li>坡道重力由 {@code physicsTick} 在之后叠加。</li>
-     * </ul>
+     * 每 tick 先按油门施加牵引力或制动力，再扣一道与运动方向相反的线性滚阻（{@link #ROLLING_DECEL}，大小与速度无关）。这样：
+     * - 前进净加速度 = 牵引 − 滚阻 ≈ 0.006875 格/tick²，0→满速约 8.4 秒；
+     * - 松油门只剩滚阻，满速滑停同约 8.4 秒；
+     * - 反向踩油门 = 制动力 + 滚阻 ≈ 0.020625，满速刹停约 2.8 秒；
+     * - 坡道重力由 {@code physicsTick} 在之后叠加。
+     *
      * 极速仍由 {@link #MAX_SPEED} / {@link #MAX_REVERSE} 硬钳，手感与极速解耦。
      */
     private void updateSpeed(float throttle) {
@@ -1825,9 +1734,8 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 前轮转角向输入值逼近（归一化 -1..1，正 = 左）。
      *
-     * <p>打舵按 {@link #STEER_RATE} 爬升、松杆按 {@link #STEER_CENTER_RATE} 回正，
-     * 对应 ywzj_vehicle WheeledVehicle 的 turnAngle 累加/回中；差别是键盘扳机键
-     * 只有 0/1，所以把「方向盘缓动」放在这一层，下游的偏航才是连续量。
+     * 打舵按 {@link #STEER_RATE} 爬升、松杆按 {@link #STEER_CENTER_RATE} 回正，对应 ywzj_vehicle WheeledVehicle 的 turnAngle 累加/回中；差别是键盘扳机键只有 0/1，所以把「
+     * 方向盘缓动」放在这一层，下游的偏航才是连续量。
      */
     private void updateSteerAngle(float steer) {
         float target = Mth.clamp(steer, -1.0F, 1.0F);
@@ -1841,18 +1749,14 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     }
 
     /**
-     * 车身中后段是否与方块相交。主碰撞箱只盖车头 2.8×2.8，必须靠这组探针
-     * 才能阻止 10.4 格长的车体穿山。探针为轴对齐 2.8×3.2 方箱，沿车头方向
-     * 放在 {@link #BODY_PROBE_FORWARD} 处。
+     * 车身中后段是否与方块相交。主碰撞箱只盖车头 2.8×2.8，必须靠这组探针才能阻止 10.4 格长的车体穿山。探针为轴对齐 2.8×3.2 方箱，沿车头方向放在 {@link #BODY_PROBE_FORWARD}
+     * 处。
      */
     private boolean bodyProbesCollide(double x, double y, double z, float yaw) {
         return this.bodyProbesCollide(x, y, z, yaw, 0.0D);
     }
 
-    /**
-     * @param inset 探针向内收缩量：服务端校验用 0.03 容忍客户端/服务端的微小位置差，
-     *              只在车身确实深深插进方块时才回退
-     */
+    /** @param inset 探针向内收缩量：服务端校验用 0.03 容忍客户端/服务端的微小位置差， 只在车身确实深深插进方块时才回退 */
     private boolean bodyProbesCollide(double x, double y, double z, float yaw, double inset) {
         double rad = Math.toRadians(yaw);
         double fx = -Math.sin(rad);
@@ -1873,12 +1777,10 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     }
 
     /**
-     * <b>只检查方块</b>的整箱碰撞，忽略乘客/其他实体。
+     * 只检查方块的整箱碰撞，忽略乘客/其他实体。
      *
-     * <p>不能使用 {@code level.noCollision(AABB)}：那个重载会把<b>舱内驾驶员</b>
-     * 也算成碰撞物，而 {@code raised}/{@code entered} 箱体正好包住驾驶员 ——
-     * 结果就是「有人驾驶时永远判抬上去会撞、空车却正常」。
-     * 这正是导弹车顶着一格台阶上不去的根因。
+     * 不能使用 {@code level.noCollision(AABB)}：那个重载会把舱内驾驶员也算成碰撞物，而 {@code raised}/{@code entered} 箱体正好包住驾驶员，结果就是「有人驾驶时永远判抬上去会
+     * 撞、空车却正常」。这正是导弹车顶着一格台阶上不去的根因。
      */
     private boolean blocksCollide(AABB box) {
         return this.level().getBlockCollisions(null, box).iterator().hasNext();
@@ -1887,16 +1789,11 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 尝试翻越车前障碍。
      *
-     * <p>与旧实现（{@code setPos(y + 1.0)}）的差别：
-     * <ol>
-     *   <li>抬升量取<b>实测碰撞面高度</b>而非恒定 1 格：半砖 0.5、楼梯 0.5、雪层 0.125
-     *       都只抬实际高差，不会「先浮空一格再掉下来」；</li>
-     *   <li>车头 5 点横向采样，斜着啃台阶、单侧轮胎压上马路牙子都能上去；</li>
-     *   <li>任一采样点前方是 2 格以上的墙就整体放弃，杜绝「沿墙一格格爬到墙上」；</li>
-     *   <li>抬升后用只查方块的整箱校验，头顶净空不足时不会把车塞进方块；
-     *       并要求抬升后能带出 {@link #STEP_NUDGE} 格，避免「爬上去才发现过不去」地悬着。</li>
-     * </ol>
-     *
+     * 与旧实现（{@code setPos(y + 1.0)}）的差别：
+     * - 抬升量取实测碰撞面高度而非恒定 1 格：半砖 0.5、楼梯 0.5、雪层 0.125 都只抬实际高差，不会「先浮空一格再掉下来」；
+     * - 车头 5 点横向采样，斜着啃台阶、单侧轮胎压上马路牙子都能上去；
+     * - 任一采样点前方是 2 格以上的墙就整体放弃，杜绝「沿墙一格格爬到墙上」；
+     * - 抬升后用只查方块的整箱校验，头顶净空不足时不会把车塞进方块；并要求抬升后能带出 {@link #STEP_NUDGE} 格，避免「爬上去才发现过不去」地悬着。
      * @return 是否成功翻越（false 表示这是墙，调用方应做撞击处理）
      */
     private boolean tryStepUp() {
@@ -1971,9 +1868,7 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 在「距车心 dist、沿车头方向」的位置横向取样，求最大高差。
      *
-     * <p>横向范围为模型车头半宽（2.8/2）；斜向行驶时轴对齐碰撞箱的角点
-     * 会比模型前脸更早碰到台阶，另由 {@link #scanAabbCornerRise} 兜底。
-     *
+     * 横向范围为模型车头半宽（2.8/2）；斜向行驶时轴对齐碰撞箱的角点会比模型前脸更早碰到台阶，另由 {@link #scanAabbCornerRise} 兜底。
      * @return 高差（0 表示该处是平地或空列）；任一点前方是墙时返回 -1
      */
     private double scanStepRise(double fx, double fz, double rx, double rz,
@@ -2000,11 +1895,9 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     }
 
     /**
-     * 下台阶吸附：整车完全离开台面后，若落差不超过 {@link #MAX_STEP_HEIGHT}，
-     * 直接落到下方地面，而不是先自由落体 0.08 格再砸下去。
+     * 下台阶吸附：整车完全离开台面后，若落差不超过 {@link #MAX_STEP_HEIGHT}，直接落到下方地面，而不是先自由落体 0.08 格再砸下去。
      *
-     * <p>只在上一个 tick 还踩着地面时尝试一次：真正开下悬崖时不做吸附，
-     * 保持原有的自由落体手感。
+     * 只在上一个 tick 还踩着地面时尝试一次：真正开下悬崖时不做吸附，保持原有的自由落体手感。
      */
     private void tryStepDown(boolean wasOnGround) {
         if (!wasOnGround || this.onGround() || this.getDeltaMovement().y >= 0.0D) {
@@ -2058,9 +1951,8 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
 
     /**
      * 探测某个水平位置、指定高度区间内最高的碰撞面顶部。
-     *
      * @param fromY 扫描下界（含）
-     * @param toY   扫描上界（含）
+     * @param toY 扫描上界（含）
      * @return 碰撞面顶部的世界 Y；区间内没有任何碰撞体时返回 {@link Double#NEGATIVE_INFINITY}
      */
     private double maxCollisionTop(double x, double z, double fromY, double toY) {
@@ -2091,7 +1983,7 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 撞上翻不过去的障碍：按撞击速度损失动量，真正撞上去的那一刻给一次闷响 + 车头扬尘。
      *
-     * <p>只在本机（客户端预测）路径触发 —— 服务端对有人驾驶的 TEL 不做物理积分。
+     * 只在本机（客户端预测）路径触发，服务端对有人驾驶的 TEL 不做物理积分。
      */
     private void onBlockedImpact() {
         if (this.blockedLastTick) {
@@ -2266,9 +2158,7 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 发射一发。
      *
-     * <p>型号取自弹位上那一发物品（{@link MissileItem.Kind}），不是固定值：
-     * 装法塔赫就打法塔赫。弹位空则中止整个发射时序（齐射第二发不会凭空出现）。
-     *
+     * 型号取自弹位上那一发物品（{@link MissileItem.Kind}），不是固定值：装法塔赫就打法塔赫。弹位空则中止整个发射时序（齐射第二发不会凭空出现）。
      * @return true = 确实打出一发
      */
     private boolean fireMissile(int index) {
@@ -2311,9 +2201,8 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 碰撞箱偏心：让前脸落在车头而不是几何中心。
      *
-     * <p>{@code Entity} 默认按 position ± width/2 生成方箱，而本车模型长 10.4 格、
-     * 原点在中点，居中箱体会让「碰撞发生点」比车头晚 3.8 格——越障判定也跟着晚，
-     * 表现就是车头陷入地形后卡住。
+     * {@code Entity} 默认按 position ± width/2 生成方箱，而本车模型长 10.4 格、原点在中点，居中箱体会让「碰撞发生点」比车头晚 3.8 格，越障判定也跟着晚，表现就是车头陷入地形后
+     * 卡住。
      */
     @Override
     protected AABB makeBoundingBox() {
@@ -2328,9 +2217,8 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 前脸（模型车头方向）距实体原点的距离：碰撞箱前移量 + 半宽。
      *
-     * <p>注意这是**模型前脸中心线**的距离。碰撞箱是轴对齐的，斜向行驶时
-     * 最先接触台阶的是箱体角点（见 {@link #scanAabbCornerRise}），所以越障
-     * 探测同时做「前脸 7 点扫描 + 箱体最前角点扫描」两套，缺一不可。
+     * 注意这是模型前脸中心线的距离。碰撞箱是轴对齐的，斜向行驶时最先接触台阶的是箱体角点（见 {@link #scanAabbCornerRise}），所以越障探测同时做「前脸 7 点扫描 + 箱体最前角点扫描
+     * 」两套，缺一不可。
      */
     private double frontFaceDistance() {
         return BOX_FORWARD + WIDTH * 0.5D;
@@ -2436,17 +2324,12 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     /**
      * 驾驶员落座在驾驶室（模型 −Z 前端，约 4.40 格），并向左偏 0.45 格。
      *
-     * <p>座位偏移必须随车体 yaw 旋转，否则转弯后玩家会飘在车外。
-     * 左向量 = 世界侧向 {@code (cos yaw, sin yaw)}，与车头 forward {@code (−sin, cos)} 正交。
+     * 座位偏移必须随车体 yaw 旋转，否则转弯后玩家会飘在车外。左向量 = 世界侧向 {@code (cos yaw, sin yaw)}，与车头 forward {@code (−sin, cos)} 正交。
      *
-     * <p>地形有俯仰/侧倾时，座位再绕 {@link #TILT_PIVOT_Y} 随机体旋转
-     * （与渲染端同一套姿态）；否则坡道上玩家会悬在已经斜掉的驾驶室外面。
-     * 姿态只在客户端有值，服务端保持原固定座位。
+     * 地形有俯仰/侧倾时，座位再绕 {@link #TILT_PIVOT_Y} 随机体旋转（与渲染端同一套姿态）；否则坡道上玩家会悬在已经斜掉的驾驶室外面。姿态只在客户端有值，服务端保持原固定座位。
      *
-     * <p><b>坐姿高度按模型实测取值</b>（`sapsan_mesh.json` body 部件）：
-     * 驾驶室顶棚板在 y=2.09~2.10，而座椅所在柱体的顶棚在 z −3.4~−2.6 之间是开口、
-     * 地板面在 y=1.21 —— 模型本来就是个「敞顶驾驶室」。脚底 0.24、眼高 1.62 →
-     * 相机 y ≈ 1.86，比风挡上沿 2.28 低 0.42；往后退到 4.40 后距风挡约 0.44 格。
+     * 坐姿高度按模型实测取值（`sapsan_mesh.json` body 部件）：驾驶室顶棚板在 y=2.09~2.10，而座椅所在柱体的顶棚在 z −3.4~−2.6 之间是开口、地板面在 y=1.21，模型本来就是个「敞
+     * 顶驾驶室」。脚底 0.24、眼高 1.62 → 相机 y ≈ 1.86，比风挡上沿 2.28 低 0.42；往后退到 4.40 后距风挡约 0.44 格。
      */
     @Override
     protected void positionRider(Entity passenger, Entity.MoveFunction moveFunction) {
@@ -2540,11 +2423,8 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
     }
 
     /**
-     * 视锥剔除包围盒：必须盖住**整台模型**的静态包络 ——
-     * 车长 10.44 格（z 半长 5.3）、宽 2.4（x 半宽 1.3）、筒体竖起后高 8.1。
-     * 之前用碰撞箱 inflate 的小盒子（z 半长仅 3.2），车头/车尾伸出盒外 2 格；
-     * 视线沿车身方向时，中心盒一出视锥整辆车就被整体裁掉，
-     * 看起来就是「结构显示不完整 / 一半凭空消失」。
+     * 视锥剔除包围盒：必须盖住整台模型的静态包络，车长 10.44 格（z 半长 5.3）、宽 2.4（x 半宽 1.3）、筒体竖起后高 8.1。之前用碰撞箱 inflate 的小盒子（z 半长仅 3.2），车头/车尾
+     * 伸出盒外 2 格；视线沿车身方向时，中心盒一出视锥整辆车就被整体裁掉，看起来就是「结构显示不完整 / 一半凭空消失」。
      */
     @Override
     public AABB getBoundingBoxForCulling() {

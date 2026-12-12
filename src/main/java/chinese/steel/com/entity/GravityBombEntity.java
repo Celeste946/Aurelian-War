@@ -21,19 +21,16 @@ import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * <b>航空炸弹</b>（B-2 弹舱投放，自由落体 + 落地爆炸）。
+ * 航空炸弹（B-2 弹舱投放，自由落体 + 落地爆炸）。
  *
- * <p>投放时继承载机 65% 的前向速度，之后只受重力与空气阻力：从高空投下会画出
- * 一条前伸的抛物线，正好落在投弹点前方——这是轰炸机需要「提前量」的来源。
- * 落地/撞方块立即引爆（普通航弹按 {@link MunitionRules} 的开关决定
- * {@link Level.ExplosionInteraction#BLOCK} 还是 {@code NONE}）。
+ * 投放时继承载机 65% 的前向速度，之后只受重力与空气阻力：从高空投下会画出一条前伸的抛物线，正好落在投弹点前方，这是轰炸机需要「提前量」的来源。落地/撞方块立即引爆（普通航弹按
+ * {@link MunitionRules} 的开关决定 {@link Level.ExplosionInteraction#BLOCK} 还是 {@code NONE}）。
  *
- * <p>生成后前 8 tick 不与投放者碰撞：否则载机俯冲投弹时会打到自己。
+ * 生成后前 8 tick 不与投放者碰撞：否则载机俯冲投弹时会打到自己。
  *
- * <h2>弹种</h2>
- * {@link #TYPE_CONVENTIONAL} 常规航弹（威力 5）；{@link #TYPE_NUKE} 核航弹
- * （威力 20 + 24 格冲击波伤害 + B-2 核航弹专属的 {@code EV_DETONATE} 地爆蘑菇云演出）。
- * 弹种写在同步字段里，渲染器据此换 {@code bomb_mesh} / {@code nukebomb_mesh}。
+ * 弹种
+ * {@link #TYPE_CONVENTIONAL} 常规航弹（威力 5）；{@link #TYPE_NUKE} 核航弹（威力 20 + 24 格冲击波伤害 + B-2 核航弹专属的 {@code EV_DETONATE} 地爆蘑菇云演出）。弹种写在同步字段
+ * 里，渲染器据此换 {@code bomb_mesh} / {@code nukebomb_mesh}。
  */
 public class GravityBombEntity extends Entity {
 
@@ -100,7 +97,7 @@ public class GravityBombEntity extends Entity {
             return;
         }
 
-        // 压到实体也算命中（直接砸在生物/载具头上；含 owner 乘员排除——
+        // 压到实体也算命中（直接砸在生物/载具头上；含 owner 乘员排除，
         // 低空开舱投弹不会砸中自己驾驶的载具，与 AircraftMissileEntity 约定一致）
         if (this.life > ARM_DELAY) {
             AABB sweep = new AABB(from, to).inflate(0.5D);
@@ -127,12 +124,9 @@ public class GravityBombEntity extends Entity {
     /**
      * 让弹体朝向速度方向（弹头朝前/朝下）。
      *
-     * <p>之前完全没有写 yaw/xRot，渲染器按 {@code Y(180°−0)} 画出来就是<b>横躺</b>在
-     * 空中。约定与载具一致：yaw 0 = 模型 −Z 朝 +Z，pitch 正 = 抬头，所以：
-     * <ul>
-     *   <li>yaw = atan2(−vx, vz)：水平速度几乎为 0 时保留上一帧朝向，避免竖直下落时乱转；</li>
-     *   <li>pitch = atan2(vy, 水平速度)：自由落体时会自然转到 −90°（弹头朝下）。</li>
-     * </ul>
+     * 之前完全没有写 yaw/xRot，渲染器按 {@code Y(180°−0)} 画出来就是横躺在空中。约定与载具一致：yaw 0 = 模型 −Z 朝 +Z，pitch 正 = 抬头，所以：
+     * - yaw = atan2(−vx, vz)：水平速度几乎为 0 时保留上一帧朝向，避免竖直下落时乱转；
+     * - pitch = atan2(vy, 水平速度)：自由落体时会自然转到 −90°（弹头朝下）。
      */
     private void faceMotion(Vec3 motion) {
         double horizontal = Math.hypot(motion.x, motion.z);
@@ -144,7 +138,6 @@ public class GravityBombEntity extends Entity {
 
     /**
      * 引爆。
-     *
      * @param ground true = 撞方块/地面（地爆），false = 砸中实体（空爆）
      */
     private void detonate(Vec3 at, boolean ground) {

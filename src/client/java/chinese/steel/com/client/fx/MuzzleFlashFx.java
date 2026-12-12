@@ -18,34 +18,24 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * <b>炮口焰</b>（纯客户端）。
+ * 炮口焰（纯客户端）。
  *
- * <h2>旧实现错在哪</h2>
- * 近防炮与 F-14 的「炮口焰」是画在<b>弹头</b>上的一枚圆盘（{@code CiwsBulletFx} /
- * {@code F14GunBulletFx} 里 {@code tickCount < 3} 的那一笔）：弹速 4.4 / 24 格每 tick，
- * 3 tick 内飞出 13 / 48 格 —— 炮口本身从来没有闪光，屏幕上是一枚跟着弹头跑的亮斑。
- * AH-64 的在炮口，但只是一张面向相机的圆盘，没有沿炮管轴的锥焰，也没有侧向星芒。
+ * 旧实现错在哪
+ * 近防炮与 F-14 的「炮口焰」是画在弹头上的一枚圆盘（{@code CiwsBulletFx} / {@code F14GunBulletFx} 里 {@code tickCount < 3} 的那一笔）：弹速 4.4 / 24 格每 tick，3 tick 内飞出
+ * 13 / 48 格，炮口本身从来没有闪光，屏幕上是一枚跟着弹头跑的亮斑。AH-64 的在炮口，但只是一张面向相机的圆盘，没有沿炮管轴的锥焰，也没有侧向星芒。
  *
- * <h2>现在的构成</h2>
- * <table border="1">
- *   <tr><th>部件</th><th>几何</th><th>寿命</th></tr>
- *   <tr><td>白热核心</td><td>面向相机的光盘（任何视角都可见）</td><td>2 tick</td></tr>
- *   <tr><td>前向锥焰</td><td>沿炮管轴的固定长度光条（侧视时是喷出的火舌）</td><td>2 tick</td></tr>
- *   <tr><td>侧向星芒</td><td>垂直炮管的 4 条光条，每发随机旋转（正对炮口时是十字星）</td><td>1.6 tick</td></tr>
- *   <tr><td>炮口烟</td><td>沿炮管方向缓慢前冲的淡灰烟团</td><td>12~18 tick</td></tr>
- * </table>
+ * 现在的构成
  *
- * <h2>触发源（零新网络包）</h2>
- * <ul>
- *   <li><b>1130 近防炮</b>：按已同步的 {@code shotSeq()} 增量触发（与 {@code CiwsFireSound}
- *       同一个「真的打出一发」的事实），位置取 {@code muzzle()}，方向取 {@code launchDir}；</li>
- *   <li><b>F-14 机炮</b>：{@code F14GunBulletFx.spawn} 里顺带生成（驾驶员本地预测 + 附近
- *       玩家的开火事件包都走同一个入口）；</li>
- *   <li><b>AH-64 机炮</b>：{@code IcbmTracerFx.spawnGunShot} 里生成。</li>
- * </ul>
+ * - 白热核心，面向相机的光盘（任何视角都可见），2 tick
+ * - 前向锥焰，沿炮管轴的固定长度光条（侧视时是喷出的火舌），2 tick
+ * - 侧向星芒，垂直炮管的 4 条光条，每发随机旋转（正对炮口时是十字星），1.6 tick
+ * - 炮口烟，沿炮管方向缓慢前冲的淡灰烟团，12~18 tick
  *
- * <p>材质：加色（{@code LIGHTNING_TRANSPARENCY}）+ {@code NO_LIGHTMAP}，不写深度。
- * 距离 &gt;96 格不出烟，&gt;192 格只留核心，&gt;288 格整发丢弃。
+ * 触发源（零新网络包）
+ * - 1130 近防炮：按已同步的 {@code shotSeq()} 增量触发（与 {@code CiwsFireSound} 同一个「真的打出一发」的事实），位置取 {@code muzzle()}，方向取 {@code launchDir}；
+ * - F-14 机炮：{@code F14GunBulletFx.spawn} 里顺带生成（驾驶员本地预测 + 附近玩家的开火事件包都走同一个入口）；
+ * - AH-64 机炮：{@code IcbmTracerFx.spawnGunShot} 里生成。
+ * 材质：加色（{@code LIGHTNING_TRANSPARENCY}）+ {@code NO_LIGHTMAP}，不写深度。距离 &gt;96 格不出烟，&gt;192 格只留核心，&gt;288 格整发丢弃。
  */
 public final class MuzzleFlashFx {
 
@@ -67,8 +57,7 @@ public final class MuzzleFlashFx {
 
     /**
      * 一发炮口焰。
-     *
-     * @param x,y,z  炮口世界坐标
+     * @param x,y,z 炮口世界坐标
      * @param dx,dy,dz 炮管指向（单位向量）
      * @param caliber 口径系数（1.0 = 20mm，1.5 = 30mm）
      */
@@ -94,8 +83,8 @@ public final class MuzzleFlashFx {
         float c = Mth.clamp(caliber, 0.6F, 2.0F);
 
         // ---- 白热核心：面向相机，任何视角都读得到「这里开火了」----
-        // ⚠️ 尺寸按 flare_glow 的实际衰减放大：该贴图 alpha 均值只有 33/255，
-        //    约 24% 半径处才到半亮 —— 贴图半径当可见半径用，实际只有 1/4 大。
+        // 尺寸按 flare_glow 的实际衰减放大：该贴图 alpha 均值只有 33/255，
+        // 约 24% 半径处才到半亮，贴图半径当可见半径用，实际只有 1/4 大。
         FxParticles.add(FxParticles.glow(
                 x + dir.x * 0.10D * c, y + dir.y * 0.10D * c, z + dir.z * 0.10D * c,
                 0.0D, 0.0D, 0.0D, 2.0F, 0.80F * c, 1.30F * c,

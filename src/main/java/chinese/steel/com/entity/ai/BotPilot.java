@@ -23,26 +23,18 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * <b>人机驾驶员（服务端）</b> —— 采集传感器，把「我想飞到哪」交给控制律。
+ * 人机驾驶员（服务端），采集传感器，把「我想飞到哪」交给控制律。
  *
- * <h2>分工</h2>
- * <ul>
- *   <li>本类：生命周期（接管/让位/存档）、传感器采集（地形前视、地表高度、姿态）、
- *       按机型把控制律的输出写进载具的输入通道；</li>
- *   <li>{@link FlightStack}：喷气机（F-22 / J-20 / F-14）的飞行控制栈 —— 状态机 +
- *       技能库 + 单控制器（纯逻辑），离线门禁 {@code tools/BotFlightStackHarness} 直接跑它；</li>
- *   <li>AH-64 / B-2 的三轴杆量逻辑留在本类（它们各有自己的 {@code flightStep}，
- *       离线台跑不了真实现，只能在这里按语义写）。</li>
- * </ul>
+ * 分工
+ * - 本类：生命周期（接管/让位/存档）、传感器采集（地形前视、地表高度、姿态）、按机型把控制律的输出写进载具的输入通道；
+ * - {@link FlightStack}：喷气机（F-22 / J-20 / F-14）的飞行控制栈，状态机 + 技能库 + 单控制器（纯逻辑），离线门禁 {@code tools/BotFlightStackHarness} 直接跑它；
+ * - AH-64 / B-2 的三轴杆量逻辑留在本类（它们各有自己的 {@code flightStep}，离线台跑不了真实现，只能在这里按语义写）。
  *
- * <h2>纪律</h2>
- * AI 不算位置、不写速度、不改姿态四元数。所有积分仍由 {@code FlightModel} /
- * 各机型 {@code flightStep} 完成 —— AI 只输出与玩家按键等价的那几根杆。
- * 这条纪律保证「人机」与「人」走的是同一条控制链，手感不会分裂成无人机。
+ * 纪律
+ * AI 不算位置、不写速度、不改姿态四元数。所有积分仍由 {@code FlightModel} / 各机型 {@code flightStep} 完成，AI 只输出与玩家按键等价的那几根杆。这条纪律保证「人机」与「人」走的是同
+ * 一条控制链，手感不会分裂成无人机。
  *
- * <h2>为什么状态表是服务端私有</h2>
- * 客户端不需要知道 AI 的相位（它只看实体位置/姿态/油门同步值），
- * 这张表用弱键，实体卸载/移除后自动回收；持久化只存一个布尔标记（{@link #TAG}）。
+ * 客户端不需要知道 AI 的相位（它只看实体位置/姿态/油门同步值），这张表用弱键，实体卸载/移除后自动回收；持久化只存一个布尔标记（{@link #TAG}）。
  */
 public final class BotPilot {
 
@@ -58,8 +50,7 @@ public final class BotPilot {
     /**
      * 地形前探距离随空速的系数（格 / (格/tick)）。
      *
-     * <p>约 7.5 秒航程：巡航 1.8 格/t 时前探 270 格、离地 70 格巡航时能在 200 格外
-     * 发现高 40 格的坡并留出爬升时间。旧值 26（1.3 秒）只够躲 10 格高的坎。
+     * 约 7.5 秒航程：巡航 1.8 格/t 时前探 270 格、离地 70 格巡航时能在 200 格外发现高 40 格的坡并留出爬升时间。旧值 26（1.3 秒）只够躲 10 格高的坎。
      */
     private static final double TERRAIN_PROBE_PER_SPEED = 150.0D;
     /** 地表高度预瞄的航程（tick）：约 3 秒，用于巡航高度参考的提前量。 */
@@ -105,11 +96,9 @@ public final class BotPilot {
     }
 
     /**
-     * 对<b>全部</b>人机驾驶的喷气机下发一次机动技能（{@code /j20 maneuver} 的 bot 入口）。
+     * 对全部人机驾驶的喷气机下发一次机动技能（{@code /j20 maneuver} 的 bot 入口）。
      *
-     * <p>技能在新控制栈 {@link FlightStack} 内闭环执行（完成 / 中止 / 超时），不走
-     * 玩家侧的 {@code ManeuverController} 开环脚本 —— 两套控制源不共存。
-     *
+     * 技能在新控制栈 {@link FlightStack} 内闭环执行（完成 / 中止 / 超时），不走玩家侧的 {@code ManeuverController} 开环脚本，两套控制源不共存。
      * @return 收到指令的 bot 数量
      */
     public static int requestManeuver(FlightStack.Maneuver m, int paramA, int paramB, boolean right) {
@@ -125,7 +114,6 @@ public final class BotPilot {
 
     /**
      * 中止全部人机喷气机当前的机动（{@code /j20 maneuver abort} 的 bot 入口）。
-     *
      * @return 受影响的 bot 数量
      */
     public static int requestManeuverAbort() {
@@ -157,8 +145,7 @@ public final class BotPilot {
     /**
      * 服务端每 tick 推进（由载具的 {@code tickServer} 在算完 piloted 之后调用）。
      *
-     * <p>注意：<b>必须在 {@code flight.step} 之前</b> —— AI 写的是本 tick 的输入，
-     * 晚一步就会被当成上一帧的旧输入。
+     * 注意：必须在 {@code flight.step} 之前，AI 写的是本 tick 的输入，晚一步就会被当成上一帧的旧输入。
      */
     public static void tick(Entity craft) {
         if (!(craft instanceof BotFlyable host) || !host.botAiPiloted()) {
@@ -285,7 +272,7 @@ public final class BotPilot {
                 return;
             }
             this.tick++;
-            // PVP 战斗层：目标集按机型分 —— 四型空战机打飞行载具玩家，B-2 打地面载具玩家
+            // PVP 战斗层：目标集按机型分，四型空战机打飞行载具玩家，B-2 打地面载具玩家
             this.combat.tick((ServerLevel) this.craft.level(), this.craft, this.profile, this.host,
                     this.profile != BotProfile.B2);
             if (this.jet) {
@@ -327,7 +314,7 @@ public final class BotPilot {
                 return;
             }
             // PVP 交战：目标快照 → 栈内 pursue 技能；威胁 → evade 意图。
-            // ⛔ 只在巡航段追击：爬升段被目标劫持会把起飞高度压到交战下限。
+            // 只在巡航段追击：爬升段被目标劫持会把起飞高度压到交战下限。
             Entity tgt = this.combat.target();
             if (tgt != null && !s.onGround && this.stack.state() == FlightStack.State.CRUISE) {
                 Vec3 tp = tgt.position();
@@ -477,13 +464,10 @@ public final class BotPilot {
         /**
          * AH-64 / B-2：三轴杆量。
          *
-         * <p>这两型的 {@code flightStep} 里三根轴是「姿态目标 / 功率目标」，
-         * 不是速度指令 —— 所以这里做的是<b>姿态误差的比例控制</b>。
+         * 这两型的 {@code flightStep} 里三根轴是「姿态目标 / 功率目标」，不是速度指令，所以这里做的是姿态误差的比例控制。
          *
-         * <p>⚠️ 轴向约定（{@code AbstractAircraftEntity}）：{@code throttle} = W(+1)/S(−1)
-         * = 压机头/抬头；{@code steer} = <b>A(+1) = 左转</b>（客户端
-         * {@code axis(VehicleKey.LEFT, VehicleKey.RIGHT)}）；{@code collective} = Space/Ctrl。
-         * 航向误差为正表示「要右转」（MC 的 yaw 增大 = 右转）⇒ 舵量取负。
+         * 轴向约定（{@code AbstractAircraftEntity}）：{@code throttle} = W(+1)/S(−1) = 压机头/抬头；{@code steer} = A(+1) = 左转（客户端
+         * {@code axis(VehicleKey.LEFT, VehicleKey.RIGHT)}）；{@code collective} = Space/Ctrl。航向误差为正表示「要右转」（MC 的 yaw 增大 = 右转）⇒ 舵量取负。
          */
         private void writeAxes(float targetPitchUp, float currentPitch,
                                float yawErr, float targetSpeed,
@@ -557,7 +541,7 @@ public final class BotPilot {
             return 0.0F;
         }
 
-        /** 坡度（度，右翼下沉为正）——与 {@link FlightModel#bankAngle} 同一口径。 */
+        /** 坡度（度，右翼下沉为正），与 {@link FlightModel#bankAngle} 同一口径。 */
         private float rollDeg() {
             if (this.craft instanceof FlightBody body) {
                 return FlightModel.bankAngle(body.orientation()) * Mth.RAD_TO_DEG;

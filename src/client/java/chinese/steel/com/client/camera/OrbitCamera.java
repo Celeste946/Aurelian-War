@@ -13,38 +13,26 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * <b>环绕观察相机</b>（Orbit Camera）—— 按住自由视角键（默认左 Alt）时，相机从座舱
- * 脱离到机体外部，<b>以飞机中心为轴 360° 环绕</b>，松开平滑回座舱。
+ * 环绕观察相机（Orbit Camera），按住自由视角键（默认左 Alt）时，相机从座舱脱离到机体外部，以飞机中心为轴 360° 环绕，松开平滑回座舱。
  *
- * <h2>与「座舱自由视角」的区别</h2>
- * 旧语义（{@link FreeLookSolver}）是<b>机内转头</b>：相机始终钉在座舱眼位，视线相对
- * 机头偏移 —— 最多回头看机尾，看不到飞机本体。本类把相机本身移出机体：
- * <ul>
- *   <li>目标点 = 机体包围盒中上部（{@code position + height × 0.55}），即飞机「重心」；</li>
- *   <li>相机位置 = 目标点 + 环绕方向 × {@link #DISTANCE}（球面，偏航 ±180° 无限、
- *       俯仰 {@link #PITCH_LIMIT}）；</li>
- *   <li>相机朝向 = 看向目标点（角度恰好等于环绕角本身，无需 look-at 反解）。</li>
- * </ul>
+ * 与「座舱自由视角」的区别
+ * 旧语义（{@link FreeLookSolver}）是机内转头：相机始终钉在座舱眼位，视线相对机头偏移，最多回头看机尾，看不到飞机本体。本类把相机本身移出机体：
+ * - 目标点 = 机体包围盒中上部（{@code position + height × 0.55}），即飞机「重心」；
+ * - 相机位置 = 目标点 + 环绕方向 × {@link #DISTANCE}（球面，偏航 ±180° 无限、俯仰 {@link #PITCH_LIMIT}）；
+ * - 相机朝向 = 看向目标点（角度恰好等于环绕角本身，无需 look-at 反解）。
  *
- * <h2>为什么偏航可以转整圈、俯仰不能</h2>
- * 偏航是绕世界 Y 轴的方位角，{@code wrapDegrees} 保证 ±180° 处无缝衔接 ——
- * 可以连续转任意多圈。俯仰受两件事限制：视线方向在极点处退化（±90° 时 yaw 无定义），
- * 以及「看飞机正顶/正底」时画面会翻面，因此钳在 ±85°。
+ * 偏航是绕世界 Y 轴的方位角，{@code wrapDegrees} 保证 ±180° 处无缝衔接，可以连续转任意多圈。俯仰受两件事限制：视线方向在极点处退化（±90° 时 yaw 无定义），以及「看飞机正顶/正底
+ * 」时画面会翻面，因此钳在 ±85°。
  *
- * <h2>过渡</h2>
- * 进/出都走 {@link #blend} 0→1 的一阶平滑（τ_in 0.12 s / τ_out 0.10 s），
- * 位姿在「座舱眼位 + 机头朝向」与「环绕位置 + 看机朝向」之间插值 ——
- * 按下是「镜头从座舱拉出去」，松开是「拉回来」，没有硬切。
+ * 过渡
+ * 进/出都走 {@link #blend} 0→1 的一阶平滑（τ_in 0.12 s / τ_out 0.10 s），位姿在「座舱眼位 + 机头朝向」与「环绕位置 + 看机朝向」之间插值，按下是「镜头从座舱拉出去」，松开是「拉
+ * 回来」，没有硬切。
  *
- * <p>坐标系与 {@link JetCameraController} 一致：偏移方向
- * {@code (cosP·sinY, sinP, −cosP·cosY)}，yaw 0 = 相机在机尾正后方（与 MC 视线方向互为反向）。
+ * 坐标系与 {@link JetCameraController} 一致：偏移方向 {@code (cosP·sinY, sinP, −cosP·cosY)}，yaw 0 = 相机在机尾正后方（与 MC 视线方向互为反向）。
  */
 public final class OrbitCamera {
 
-    /**
-     * 环绕距离（格）：F-14 机身 13.8 长、翼展 14，18 格在 FOV 70° 下
-     * 刚好把整机框进画面（约占 80% 高度），再近会切翼尖、再远细节糊。
-     */
+    /** 环绕距离（格）：F-14 机身 13.8 长、翼展 14，18 格在 FOV 70° 下刚好把整机框进画面（约占 80% 高度），再近会切翼尖、再远细节糊。 */
     public static final double DISTANCE = 18.0D;
     /** 进入过渡时间常数（秒）。 */
     public static final float BLEND_TAU_IN = 0.12F;
@@ -74,8 +62,7 @@ public final class OrbitCamera {
     }
 
     /**
-     * 每渲染帧调用一次（由 {@link JetCameraFollower#onFrame} 在机体跟随之后、
-     * 自由视角之前调用——保证本帧的角度初始化用的是已对齐的机头方向）。
+     * 每渲染帧调用一次（由 {@link JetCameraFollower#onFrame} 在机体跟随之后、自由视角之前调用，保证本帧的角度初始化用的是已对齐的机头方向）。
      */
     public static void onFrame(LocalPlayer player, Entity aircraft, JetCockpit jet,
                                float partialTick, boolean firstPerson, float dtSeconds) {
@@ -112,9 +99,8 @@ public final class OrbitCamera {
     /**
      * 鼠标位移 → 环绕角。
      *
-     * <p>偏航 {@code wrapDegrees} 保持最短弧（可连续转整圈）；俯仰钳在
-     * {@link #PITCH_LIMIT}。灵敏度由调用方换算好（环绕用原版灵敏度，
-     * 不乘 {@code lookSensitivity} 的 0.4 —— 360° 环视要跟手）。
+     * 偏航 {@code wrapDegrees} 保持最短弧（可连续转整圈）；俯仰钳在 {@link #PITCH_LIMIT}。灵敏度由调用方换算好（环绕用原版灵敏度，不乘 {@code lookSensitivity} 的 0.4，360°
+     * 环视要跟手）。
      */
     public static void addMouse(float dYawDeg, float dPitchDeg) {
         if (!isEngaged()) {
@@ -130,8 +116,7 @@ public final class OrbitCamera {
 
     /**
      * 计算本帧位姿：座舱位姿与环绕位姿按 {@code smoothstep(blend)} 插值。
-     *
-     * @param level  用于地形遮挡（从机体中心向相机方向 clip）
+     * @param level 用于地形遮挡（从机体中心向相机方向 clip）
      * @param player 座舱端朝向的来源（{@code yRot/xRot} 此时已是机头方向）
      */
     public static Pose pose(Entity aircraft, JetCockpit jet, float partialTick,

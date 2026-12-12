@@ -3,14 +3,12 @@ package chinese.steel.com.client.gui;
 import net.minecraft.client.gui.GuiGraphics;
 
 /**
- * GUI 绘制基元：只提供「画矩形 / 面板 / 凹槽 / 分隔线 / 颜色混合」这类最底层的东西，
- * 不含任何具体机器的界面语义。
+ * GUI 绘制基元：只提供「画矩形 / 面板 / 凹槽 / 分隔线 / 颜色混合」这类最底层的东西，不含任何具体机器的界面语义。
  *
- * <p>为什么要这一层：两个机器界面（电力补给 / 提炼机）刻意做成两套独立的视觉语言，
- * 各自组合自己的组件（电池柱 vs 反应釜、能量折线 vs 阀门转轮）；
- * 共用的只有「怎么画一个带倒角的矩形」这种像素级操作，避免两边各写一份重复代码。
+ * 为什么要这一层：两个机器界面（电力补给 / 提炼机）刻意做成两套独立的视觉语言，各自组合自己的组件（电池柱 vs 反应釜、能量折线 vs 阀门转轮）；共用的只有「怎么画一个带倒角的矩形」这种
+ * 像素级操作，避免两边各写一份重复代码。
  *
- * <p>所有方法坐标都是屏幕绝对坐标，调用方自己加 {@code leftPos/topPos}。
+ * 所有方法坐标都是屏幕绝对坐标，调用方自己加 {@code leftPos/topPos}。
  */
 public final class GuiPaint {
 
@@ -34,10 +32,9 @@ public final class GuiPaint {
 
     /**
      * 机器面板：主体 + 左上高光 + 右下阴影，模拟一块内嵌金属板。
-     *
-     * @param body     主体色
+     * @param body 主体色
      * @param highlight 受光边（左上）
-     * @param shadow   背光边（右下）
+     * @param shadow 背光边（右下）
      */
     public static void panel(GuiGraphics gg, int x, int y, int w, int h,
                              int body, int highlight, int shadow) {
@@ -71,9 +68,8 @@ public final class GuiPaint {
     /**
      * 玩家背包区底板 + 36 个物品槽凹槽。
      *
-     * <p>程序化界面没有整张底图，{@code renderBg} 不画这块就会直接把世界透出来；
-     * 槽坑也必须逐个画，否则空槽在暗底上完全看不见，玩家不知道该往哪放东西。
-     * 槽位坐标与 {@code AbstractContainerMenu} 里注册的一致：8+col*18, 84+row*18，快捷栏 142。
+     * 程序化界面没有整张底图，{@code renderBg} 不画这块就会直接把世界透出来；槽坑也必须逐个画，否则空槽在暗底上完全看不见，玩家不知道该往哪放东西。槽位坐标与
+     * {@code AbstractContainerMenu} 里注册的一致：8+col*18, 84+row*18，快捷栏 142。
      */
     public static void inventoryArea(GuiGraphics gg, int x, int y, int width, int body,
                                      int outer, int inner, int glint) {

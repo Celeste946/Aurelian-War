@@ -26,54 +26,35 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * <b>J-20 / F-14 加力尾焰</b> —— 1:1 复刻「永无止境」(ywzj_vehicle) 的
- * {@code afterburner_flame} 贴图模型（纯客户端，逐渲染帧模拟）。
+ * J-20 / F-14 加力尾焰，1:1 复刻「永无止境」(ywzj_vehicle) 的 {@code afterburner_flame} 贴图模型（纯客户端，逐渲染帧模拟）。
  *
- * <h2>复刻来源</h2>
+ * 复刻来源
  * 对照 ywzj 的：
- * <ul>
- *   <li>{@code models/bedrock/effect/afterburner_flame.json} —— 「8 片纵向火焰叶
- *       + 喷口涡轮盘」几何；</li>
- *   <li>{@code animations/bedrock/effect/afterburner_flame.animation.json} ——
- *       {@code afterburner_on / afterburner_loop / afterburner_off} 三段动画；</li>
- *   <li>{@code AfterburnerUnit} —— 切换状态机（点火、循环、熄火及中途反向）。</li>
- * </ul>
+ * - {@code models/bedrock/effect/afterburner_flame.json}，「8 片纵向火焰叶 + 喷口涡轮盘」几何；
+ * - {@code animations/bedrock/effect/afterburner_flame.animation.json}，{@code afterburner_on / afterburner_loop / afterburner_off} 三段动画；
+ * - {@code AfterburnerUnit}，切换状态机（点火、循环、熄火及中途反向）。
  *
- * <h2>几何（模型像素 → 格，1 格 = 16 px）</h2>
- * <ul>
- *   <li><b>涡轮盘</b>：半径 {@value #CAP_RADIUS_PX} px 的正方形 quad，贴在喷口
- *       平面后方，UV 取贴图左上角的圆形涡轮盘；</li>
- *   <li><b>8 片火焰叶</b>：每片是沿排气轴的长方形 quad（宽
- *       {@code 5.52854} px、长 {@code 18.72371} px），绕轴 45° 均布，基/梢半径
- *       {@code 4.676 / 5.493} px（模型自带的 2.5° 外张角）；贴图取下方的橙色
- *       横向条纹，alpha 从基部的亮橙向梢部渐隐。</li>
- * </ul>
- * 整模型按喷口半径缩放：{@code unit = nozzleR / CAP_RADIUS_PX}，保证涡轮盘
- * 恰好填满本模组的喷口（ywzj 的盘半径 0.62 格 ≈ 真实涡扇喷口半径）。
+ * 几何（模型像素 → 格，1 格 = 16 px）
+ * - 涡轮盘：半径 {@value #CAP_RADIUS_PX} px 的正方形 quad，贴在喷口平面后方，UV 取贴图左上角的圆形涡轮盘；
+ * - 8 片火焰叶：每片是沿排气轴的长方形 quad（宽 {@code 5.52854} px、长 {@code 18.72371} px），绕轴 45° 均布，基/梢半径 {@code 4.676 / 5.493} px（模型自带的 2.5° 外张角）；贴
+ * 图取下方的橙色横向条纹，alpha 从基部的亮橙向梢部渐隐。
+ * 整模型按喷口半径缩放：{@code unit = nozzleR / CAP_RADIUS_PX}，保证涡轮盘恰好填满本模组的喷口（ywzj 的盘半径 0.62 格 ≈ 真实涡扇喷口半径）。
  *
- * <h2>动画（与 ywzj 同一组关键帧）</h2>
- * <ul>
- *   <li><b>on</b>（1.7917 s）：火焰叶轴向缩放 0.001→1→6→6.5→6，整体位置
- *       18.75→22.925 px，涡轮盘前后抖动 0→0.6→0.9→0.6→0.9→0.6 px；</li>
- *   <li><b>loop</b>（1.625 s）：缩放 6↔6.5 多次抖动 + 涡轮盘 0.6↔0.9 px，
- *       模拟加力燃烧室压力脉动；</li>
- *   <li><b>off</b>（3 s）：位置 24→18.725 px、缩放 6→0.001，涡轮盘 0.6→0，
- *       火焰收束熄灭。</li>
- * </ul>
- * 切换途中反向（点火未完成就松开、熄火中途又点火）与 ywzj 的
- * {@code STARTING_REVERSING / CLOSING_REVERSING} 状态一致。
+ * 动画（与 ywzj 同一组关键帧）
+ * - on（1.7917 s）：火焰叶轴向缩放 0.001→1→6→6.5→6，整体位置 18.75→22.925 px，涡轮盘前后抖动 0→0.6→0.9→0.6→0.9→0.6 px；
+ * - loop（1.625 s）：缩放 6↔6.5 多次抖动 + 涡轮盘 0.6↔0.9 px，模拟加力燃烧室压力脉动；
+ * - off（3 s）：位置 24→18.725 px、缩放 6→0.001，涡轮盘 0.6→0，火焰收束熄灭。
+ * 切换途中反向（点火未完成就松开、熄火中途又点火）与 ywzj 的 {@code STARTING_REVERSING / CLOSING_REVERSING} 状态一致。
  *
- * <h2>与本模组旧实现的关系</h2>
- * 旧的「双层圆锥壳 + 马赫环 billboard + 火星 + 自研 {@code j20_flame} 着色器」
- * 整体停用：用户要求尾焰形状/效果与 ywzj 一致。喷口坐标
- * （{@link #J20_NOZZLE_X} 等）沿用，{@link #emitShadowProxy} 仍为光影 shadow
- * pass 提供简化投影锥。
+ * 与本模组旧实现的关系
+ * 旧的「双层圆锥壳 + 马赫环 billboard + 火星 + 自研 {@code j20_flame} 着色器」整体停用：用户要求尾焰形状/效果与 ywzj 一致。喷口坐标（{@link #J20_NOZZLE_X} 等）沿用，
+ * {@link #emitShadowProxy} 仍为光影 shadow pass 提供简化投影锥。
  */
 public final class J20FlameFx {
 
     // ---------------------------------------------------------------- 喷口档案
     // 模型空间：机尾 +Z，机头 −Z。
-    // 注：包内可见 —— J20ExhaustFx 的尾烟云团共用同一份喷口坐标。
+    // 注：包内可见，J20ExhaustFx 的尾烟云团共用同一份喷口坐标。
 
     /** J-20：双发喷口（J20Renderer 同一模型空间；Y 上移 0.3、Z 前移 0.2）。 */
     static final float J20_NOZZLE_X = 0.46F;
@@ -84,17 +65,15 @@ public final class J20FlameFx {
     /**
      * F-14：双发喷口落在两侧尾撑内。
      *
-     * <p>坐标由 {@code f14_mesh.json} 尾端截面实测：z=6.0 处两个喷口环的顶点
-     * 范围为 x≈±0.60..±1.42、y≈0.93..1.70，环心约 (±1.0, 1.3)。
+     * 坐标由 {@code f14_mesh.json} 尾端截面实测：z=6.0 处两个喷口环的顶点范围为 x≈±0.60..±1.42、y≈0.93..1.70，环心约 (±1.0, 1.3)。
      */
     static final float F14_NOZZLE_X = 1.00F;
     static final float F14_NOZZLE_Y = 1.33F;
     static final float F14_NOZZLE_Z = 6.30F;
     static final double F14_NOZZLE_R = 0.27D;
     /**
-     * F-22 双发喷口：由 {@code f22_mesh.json} 尾部顶点簇定标
-     * （z 7.0~7.8 区间在 |x| = 0.7~0.9、y 1.6~2.6 处各有一簇环状顶点，中心 y≈2.10）。
-     * 实机若偏位，优先微调这三个常量（与 F-14 同款调法）。
+     * F-22 双发喷口：由 {@code f22_mesh.json} 尾部顶点簇定标（z 7.0~7.8 区间在 |x| = 0.7~0.9、y 1.6~2.6 处各有一簇环状顶点，中心 y≈2.10）。实机若偏位，优先微调这三个常量（
+     * 与 F-14 同款调法）。
      */
     static final float F22_NOZZLE_X = 0.80F;
     static final float F22_NOZZLE_Y = 2.10F;
@@ -448,9 +427,8 @@ public final class J20FlameFx {
     /**
      * 画一台发动机的完整尾焰模型：1 个涡轮盘 + 8 片火焰叶。
      *
-     * <p>坐标换算全部保持 ywzj 的模型像素值，最后乘 {@code unit}（格/像素）。
-     * 火焰叶的基/梢距离由 {@code scaleZ} 与整体位置 {@code posZ} 决定 ——
-     * 与动画里 bone29 的 scale.z / position.z 同式。
+     * 坐标换算全部保持 ywzj 的模型像素值，最后乘 {@code unit}（格/像素）。火焰叶的基/梢距离由 {@code scaleZ} 与整体位置 {@code posZ} 决定，与动画里 bone29 的 scale.z /
+     * position.z 同式。
      */
     private static void emitModel(VertexConsumer vc, Matrix4f mat, Vec3 right, Vec3 up,
                                   Vec3 backward, Vec3 nozzle, float unit,
@@ -462,7 +440,7 @@ public final class J20FlameFx {
         cap(vc, mat, right, up, backward, capCenter, capR);
 
         // 火焰叶：bone29 的 z 缩放围绕 z=226.394 px 的枢轴，镜像后：
-        //   基/梢距喷口 = (rawZ + posZ − 245.644) / 16。
+        // 基/梢距喷口 = (rawZ + posZ − 245.644) / 16。
         float sBase = (0.101F * scaleZ - 19.25F + posZ) * unit;
         float sTip = (FIN_TIP_OFFSET_PX * scaleZ - 19.25F + posZ) * unit;
         float halfW = FIN_HALF_WIDTH_PX * unit;
@@ -525,11 +503,8 @@ public final class J20FlameFx {
     /**
      * 光影 shadow pass 的简化尾焰代理（每发一根锥壳）。
      *
-     * <p>详见 {@link EffectShadowProxy}：世界渲染回调进不了 shadow pass，只有
-     * 实体渲染器里提交的几何会被 Iris 的 {@code ShadowRenderer} 一起烘进深度图。
-     * 轮廓按新尾焰的「盘半径 = 喷口半径、叶长约 7.3×unit」近似，取 0.75 长度
-     * 避免稀薄的焰尖在深度图里拖出一条多余暗带。
-     *
+     * 详见 {@link EffectShadowProxy}：世界渲染回调进不了 shadow pass，只有实体渲染器里提交的几何会被 Iris 的 {@code ShadowRenderer} 一起烘进深度图。轮廓按新尾焰的「盘半径 =
+     * 喷口半径、叶长约 7.3×unit」近似，取 0.75 长度避免稀薄的焰尖在深度图里拖出一条多余暗带。
      * @param pose 必须仍是机体模型空间（已应用姿态四元数，未做局部缩放）
      */
     public static void emitShadowProxy(Entity e, PoseStack pose, MultiBufferSource buffers) {

@@ -18,8 +18,8 @@ import net.minecraft.util.Mth;
 /**
  * M1A2 艾布拉姆斯渲染器（分层骨骼 + 程序化动画）。
  *
- * <h2>绘制层级</h2>
- * <pre>
+ * 绘制层级
+ *
  *   yaw(180° − 实体 yaw)
  *     └─ 车体姿态（服务端物理：俯仰 / 侧倾，绕物理盒中心）
  *          ├─ Hull / Track_L / Track_R / Skirt_L / Skirt_R
@@ -29,10 +29,7 @@ import net.minecraft.util.Mth;
  *               ├─ Hatch_Commander / Hatch_Loader（绕后缘枢轴 +X 开合）
  *               └─ Gun（空骨骼，只提供炮耳枢轴）+ GunBarrel + Barrel_F00..F11
  *                  （绕炮耳 +X 俯仰 + 后座平移）
- * </pre>
- *
- * <p>动画曲线（后座 / 舱盖）直接取自模型自带的 Fire / Hatch_Open / Hatch_Close
- * 关键帧（glTF 单位 ×2 = 方块），不是凭感觉写的近似。
+ * 动画曲线（后座 / 舱盖）直接取自模型自带的 Fire / Hatch_Open / Hatch_Close 关键帧（glTF 单位 ×2 = 方块），不是凭感觉写的近似。
  */
 public class M1A2Renderer extends EntityRenderer<M1A2Entity> {
 
@@ -46,11 +43,9 @@ public class M1A2Renderer extends EntityRenderer<M1A2Entity> {
     /**
      * 火炮几何部件：炮口内膛塞 + 12 片管壁（圆管炮身）。
      *
-     * <p>2026-12-05 重新导出的模型把方盒炮管换成了「12 片管壁拼成的圆管」，骨骼层级变成
-     * {@code Turret → Gun → GunBarrel → Barrel_F00..F11}。其中 {@code Gun} 是<b>空骨骼</b>
-     * （只带枢轴、零三角形），几何体全在这 13 个部件上 —— 只画 {@code Gun} 会让火炮整体消失。
-     * 它们的枢轴都是 GunBarrel 的枢轴，但俯仰 / 后座必须绕 <b>Gun</b> 的枢轴（炮耳），
-     * 因此统一在 {@link #render} 的火炮姿态里绘制，不单独套各自的枢轴。
+     * 2026-12-05 重新导出的模型把方盒炮管换成了「12 片管壁拼成的圆管」，骨骼层级变成 {@code Turret → Gun → GunBarrel → Barrel_F00..F11}。其中 {@code Gun} 是空骨骼 （只带
+     * 枢轴、零三角形），几何体全在这 13 个部件上，只画 {@code Gun} 会让火炮整体消失。它们的枢轴都是 GunBarrel 的枢轴，但俯仰 / 后座必须绕 Gun 的枢轴（炮耳），因此统一在
+     * {@link #render} 的火炮姿态里绘制，不单独套各自的枢轴。
      */
     private static final String[] GUN_PARTS = {
             "GunBarrel",
@@ -121,8 +116,8 @@ public class M1A2Renderer extends EntityRenderer<M1A2Entity> {
         IcbmMesh.setWreckMode(entity);
         VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(mesh.texture()));
 
-        // ⚠️ 车身偏航走实体自己的同步槽：原版旋转包在「载具被玩家驾驶」时可能被
-        // 载具定位包顶掉，而载具定位包又可能被客户端回写覆盖（单人模式）—— 只认同步槽。
+        // 车身偏航走实体自己的同步槽：原版旋转包在「载具被玩家驾驶」时可能被
+        // 载具定位包顶掉，而载具定位包又可能被客户端回写覆盖（单人模式），只认同步槽。
         float yaw = entity.hullYaw(partialTicks);
         float pitch = Mth.lerp(partialTicks, entity.xRotO, entity.getXRot());
         float roll = entity.roll(partialTicks);
@@ -236,9 +231,7 @@ public class M1A2Renderer extends EntityRenderer<M1A2Entity> {
         pose.popPose();
     }
 
-    /**
-     * 分段线性采样关键帧表。
-     */
+    /** 分段线性采样关键帧表。 */
     private static float sample(float[][] table, float time) {
         if (time <= table[0][0]) {
             return table[0][1];

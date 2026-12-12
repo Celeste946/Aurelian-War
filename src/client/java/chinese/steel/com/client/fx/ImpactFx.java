@@ -12,30 +12,24 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * <b>弹着特效</b>（子弹命中方块 / 实体表面）。
+ * 弹着特效（子弹命中方块 / 实体表面）。
  *
- * <h2>为什么以前「打在地上没反应」</h2>
- * 旧实现全部是服务端 {@code sendParticles}：{@code ServerLevel.sendParticles} 内部是
- * {@code closerToCenterThan(pos, 32.0)} —— <b>32 格外的玩家一个粒子都收不到</b>，
- * 而机炮交战 100~960 格、近防炮 180 格。现在服务端只发一条 {@code WeaponFxPayload}
- * 记录（命中点 / 法线 / 表面类 / 口径），演出全部在客户端按距离做 LOD。
+ * 旧实现全部是服务端 {@code sendParticles}：{@code ServerLevel.sendParticles} 内部是 {@code closerToCenterThan(pos, 32.0)}，32 格外的玩家一个粒子都收不到，而机炮交战 100~960
+ * 格、近防炮 180 格。现在服务端只发一条 {@code WeaponFxPayload} 记录（命中点 / 法线 / 表面类 / 口径），演出全部在客户端按距离做 LOD。
  *
- * <h2>按表面分档</h2>
- * <table border="1">
- *   <tr><th>表面</th><th>尘土</th><th>碎块</th><th>火花</th></tr>
- *   <tr><td>泥土 / 沙</td><td>3 团沿法线</td><td>4</td><td>—</td></tr>
- *   <tr><td>石头</td><td>2</td><td>5</td><td>3</td></tr>
- *   <tr><td>金属</td><td>1</td><td>2</td><td>10（沿法线半球反弹）</td></tr>
- *   <tr><td>木头</td><td>2</td><td>4</td><td>—</td></tr>
- *   <tr><td>玻璃 / 雪</td><td>1 / 3</td><td>5 / 2</td><td>—</td></tr>
- *   <tr><td>软质</td><td>—</td><td>2</td><td>—</td></tr>
- *   <tr><td>水</td><td>水雾上冲</td><td>—</td><td>—</td></tr>
- * </table>
+ * 按表面分档
+ *
+ * - 泥土 / 沙，3 团沿法线，4，—
+ * - 石头，2，5，3
+ * - 金属，1，2，10（沿法线半球反弹）
+ * - 木头，2，4，—
+ * - 玻璃 / 雪，1 / 3，5 / 2，—
+ * - 软质，—，2，—
+ * - 水，水雾上冲，—，—
  * 通用：命中点 2 tick 白热闪 + 焦痕贴花（{@link ScorchDecalFx}）。
  *
- * <h2>性能</h2>
- * 机炮 20 发/秒：稳态约 30~150 个自绘粒子 + 原版碎块粒子（客户端本地生成，不受 32 格限制）。
- * 距离 &gt;96 格只留 1 团尘与半数碎块，&gt;192 格只留闪光；粒子池高于 2400 时只出闪光。
+ * 性能
+ * 机炮 20 发/秒：稳态约 30~150 个自绘粒子 + 原版碎块粒子（客户端本地生成，不受 32 格限制）。距离 &gt;96 格只留 1 团尘与半数碎块，&gt;192 格只留闪光；粒子池高于 2400 时只出闪光。
  */
 public final class ImpactFx {
 
@@ -49,8 +43,8 @@ public final class ImpactFx {
     private static final int BUDGET_HIGH = 2400;
 
     // ---- 本地预测弹着去重 ----
-    // 驾驶员（以及收到开火事件的附近玩家）的客户端曳光撞方块时会**本地立刻**出一份弹着，
-    // 服务端随后还会把同一发子弹的弹着事件发过来 —— 两份叠在一起就是双倍特效。
+    // 驾驶员（以及收到开火事件的附近玩家）的客户端曳光撞方块时会本地立刻出一份弹着，
+    // 服务端随后还会把同一发子弹的弹着事件发过来，两份叠在一起就是双倍特效。
     // 这里记最近若干个本地预测点，服务端事件若在 1.2 格 / 8 tick 内命中同一点就丢弃。
     private static final int RECENT = 16;
     private static final double DEDUP_DIST_SQR = 1.2D * 1.2D;
@@ -70,7 +64,6 @@ public final class ImpactFx {
 
     /**
      * 本地预测弹着（客户端曳光撞方块时调用）：零延迟，且记入去重表。
-     *
      * @see #spawn 服务端事件入口
      */
     public static void spawnLocal(double x, double y, double z,
@@ -101,10 +94,9 @@ public final class ImpactFx {
 
     /**
      * 一次弹着（服务端事件入口）。
-     *
      * @param nx,ny,nz 命中面法线（单位向量）；命中实体时传反弹方向
-     * @param surface  {@link ImpactSurface} 的 byte 值
-     * @param caliber  口径系数（1.0 = 20mm，1.5 = 30mm）
+     * @param surface {@link ImpactSurface} 的 byte 值
+     * @param caliber 口径系数（1.0 = 20mm，1.5 = 30mm）
      */
     public static void spawn(double x, double y, double z,
                              double nx, double ny, double nz,
@@ -132,8 +124,8 @@ public final class ImpactFx {
         float c = Mth.clamp(caliber, 0.6F, 2.0F);
 
         // ---- 命中点白热闪：所有档位都画（远处也能读出「打到了」）----
-        // ⚠️ 尺寸按 flare_glow 的实际衰减放大（alpha 均值 33/255，约 24% 半径处才半亮），
-        //    否则「贴图半径 = 可见半径」的实际可见范围只有 1/4。
+        // 尺寸按 flare_glow 的实际衰减放大（alpha 均值 33/255，约 24% 半径处才半亮），
+        // 否则「贴图半径 = 可见半径」的实际可见范围只有 1/4。
         FxParticles.add(FxParticles.glow(x + nx * 0.05D, y + ny * 0.05D, z + nz * 0.05D,
                 0.0D, 0.0D, 0.0D, 2.0F, 0.50F * c, 0.95F * c,
                 0xFFFFFF, 0xFFD9A0, 0.9F));

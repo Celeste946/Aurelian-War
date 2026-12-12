@@ -4,21 +4,16 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * <b>坠毁镜头震动（客户端，2026-12-11 新增）</b>。
+ * 坠毁镜头震动（客户端，2026-12-11 新增）。
  *
- * <h2>为什么不能复用 {@link J20CombatShake}</h2>
- * 那一套只在喷气机驾驶分支里推进（{@code JetCameraFollower}），而且注在
- * {@code Camera.setup} 的机位分支内 —— 站在地面目击坠机的玩家拿不到任何抖动。
- * 本类独立维护自己的幅度/相位，由 {@code CameraMixin} 在 {@code setup} TAIL 统一消费，
- * 因此第一/第三人称、驾驶/步行都生效。
+ * 那一套只在喷气机驾驶分支里推进（{@code JetCameraFollower}），而且注在 {@code Camera.setup} 的机位分支内，站在地面目击坠机的玩家拿不到任何抖动。本类独立维护自己的幅度/相位，由
+ * {@code CameraMixin} 在 {@code setup} TAIL 统一消费，因此第一/第三人称、驾驶/步行都生效。
  *
- * <h2>频率纪律（与开火抖动同一条教训）</h2>
- * 位移扰动压到 7~11 Hz：60 fps 下 5.5~8.6 个采样点/周期，30 fps 下 2.7~4.3 ——
- * 采样定理不破产，读作一次可辨识的「轰」，而不是逐帧随机跳动的高频噪点。
+ * 频率纪律（与开火抖动同一条教训）
+ * 位移扰动压到 7~11 Hz：60 fps 下 5.5~8.6 个采样点/周期，30 fps 下 2.7~4.3，采样定理不破产，读作一次可辨识的「轰」，而不是逐帧随机跳动的高频噪点。
  *
- * <h2>只动位置，不动朝向</h2>
- * 朝向由 {@code setRotation} 承担，改它会影响 {@code getLookVector()} 与瞄准基准。
- * 坠机震动只叠加相机位置（±0.12 格），画面表现为「镜头被冲击推了一下」。
+ * 只动位置，不动朝向
+ * 朝向由 {@code setRotation} 承担，改它会影响 {@code getLookVector()} 与瞄准基准。坠机震动只叠加相机位置（±0.12 格），画面表现为「镜头被冲击推了一下」。
  */
 public final class CrashShake {
 
@@ -63,9 +58,8 @@ public final class CrashShake {
 
     /**
      * 相机位置偏移（世界向量）。
-     *
-     * @param look      相机视线（单位向量）
-     * @param up        相机上方向（单位向量）
+     * @param look 相机视线（单位向量）
+     * @param up 相机上方向（单位向量）
      * @param intensity 1 = 第一人称；第三人称建议 0.6
      */
     public static Vec3 offset(Vec3 look, Vec3 up, float intensity) {

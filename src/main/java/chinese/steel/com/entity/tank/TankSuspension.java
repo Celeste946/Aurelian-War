@@ -11,16 +11,12 @@ import java.util.List;
 /**
  * 单个负重轮悬挂单元（移植自 ywzj_vehicle 的 {@code SuspensionUnit}）。
  *
- * <h2>模型</h2>
- * <ul>
- *   <li>安装点 {@code mountLocal}（模型空间 = 轮心枢轴）沿<b>悬挂方向</b>（车体 −Y）伸出；</li>
- *   <li>从「绑定姿态的轮底」({@code mount + supportLocal}) 沿方向量到地面的距离 = 接触长度；</li>
- *   <li>压缩量 {@code compression = restLength − contactLength}；</li>
- *   <li>轮子的视觉位移 = {@code compression − restLength}（负值 = 下垂，正值 = 压入车体）。</li>
- * </ul>
- *
- * <p>自由长度 {@code restLength} 由 {@link TankPhysics#calibrateRestLengths()} 按空载重力与
- * 力矩平衡标定（ywzj 同款），不是直接用配置值。
+ * 模型
+ * - 安装点 {@code mountLocal}（模型空间 = 轮心枢轴）沿悬挂方向（车体 −Y）伸出；
+ * - 从「绑定姿态的轮底」({@code mount + supportLocal}) 沿方向量到地面的距离 = 接触长度；
+ * - 压缩量 {@code compression = restLength − contactLength}；
+ * - 轮子的视觉位移 = {@code compression − restLength}（负值 = 下垂，正值 = 压入车体）。
+ * 自由长度 {@code restLength} 由 {@link TankPhysics#calibrateRestLengths()} 按空载重力与力矩平衡标定（ywzj 同款），不是直接用配置值。
  */
 public final class TankSuspension {
 
@@ -193,7 +189,7 @@ public final class TankSuspension {
     /**
      * 沿悬挂方向找地面：返回「绑定姿态轮底」到地面的距离（无接触 = +∞）。
      *
-     * <p>允许 {@code recovery} 的轻微穿透恢复，避免触底后误判悬空。
+     * 允许 {@code recovery} 的轻微穿透恢复，避免触底后误判悬空。
      */
     private double findContactLength(Vec3 mount, Vec3 direction, double recovery) {
         double nearest = Double.POSITIVE_INFINITY;

@@ -19,34 +19,24 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 /**
- * <b>M1A2 坦克炮术准星</b>（对齐永无止境 {@code VehicleAimAtOverlay} 的坦克样式）。
+ * M1A2 坦克炮术准星（对齐永无止境 {@code VehicleAimAtOverlay} 的坦克样式）。
  *
- * <h2>为什么准星不在屏幕中心</h2>
- * 炮塔以 1.5°/tick 跟随视线，炮口永远比视角慢一点。把准星钉在屏幕中心会「枪口还没到、
- * 准星已经到了」；这里改为把<b>炮口真实指向</b>沿射线打到世界，再投影回屏幕 ——
- * 准星就是你这一发炮弹真正会去的地方，与模型上的炮管严格一致。
+ * 炮塔以 1.5°/tick 跟随视线，炮口永远比视角慢一点。把准星钉在屏幕中心会「枪口还没到、准星已经到了」；这里改为把炮口真实指向沿射线打到世界，再投影回屏幕，准星就是你这一发炮弹真正会去
+ * 的地方，与模型上的炮管严格一致。
  *
- * <h2>抗锯齿做法（与 ywzj {@code GuiHelper.drawArc} 同款）</h2>
- * 不能用 {@code GuiGraphics.fill} 拼 1px 折线：那只能落在整数 GUI 像素上，圆环会有
- * 明显的阶梯锯齿。这里改用 {@code POSITION_COLOR} 几何直绘：
- * <ul>
- *   <li>每个圆环按 {@code 192 段/圈} 细分（顶点落在亚像素位置，光栅化后边缘更细）；</li>
- *   <li>径向分 4 条 alpha 带（外 0 → 内满 → 内满 → 外 0），边缘半透明羽化，
- *       视觉上就是抗锯齿的软边圆环；</li>
- *   <li>羽化宽度按 GUI 缩放折算（{@code 0.5 / (guiScale × 矩阵缩放)}），
- *       缩放界面下粗细一致。</li>
- * </ul>
+ * 抗锯齿做法（与 ywzj {@code GuiHelper.drawArc} 同款）
+ * 不能用 {@code GuiGraphics.fill} 拼 1px 折线：那只能落在整数 GUI 像素上，圆环会有明显的阶梯锯齿。这里改用 {@code POSITION_COLOR} 几何直绘：
+ * - 每个圆环按 {@code 192 段/圈} 细分（顶点落在亚像素位置，光栅化后边缘更细）；
+ * - 径向分 4 条 alpha 带（外 0 → 内满 → 内满 → 外 0），边缘半透明羽化，视觉上就是抗锯齿的软边圆环；
+ * - 羽化宽度按 GUI 缩放折算（{@code 0.5 / (guiScale × 矩阵缩放)}），缩放界面下粗细一致。
+ *
  * 横竖刻线仍用 {@code fill}（轴对齐线本身没有锯齿，反而最锐利）。
  *
- * <h2>构成</h2>
- * <ul>
- *   <li><b>主圈</b>：r=9.5px / 2px 粗白色羽化圆环 + 软边中心点 + 四向短刻线；</li>
- *   <li><b>装填弧</b>：外圈 r=13.5px / 2.5px 粗，从 12 点顺时针填充；</li>
- *   <li><b>就绪状态</b>：装满后整圈转绿。</li>
- * </ul>
- *
- * <p>与原版准星的关系：驾驶坦克时原版十字准星由 {@code GuiMixin} 隐藏（同 ywzj
- * 在 {@code OverlayHandler} 里屏蔽 {@code VanillaGuiOverlay.CROSSHAIR}）。
+ * 构成
+ * - 主圈：r=9.5px / 2px 粗白色羽化圆环 + 软边中心点 + 四向短刻线；
+ * - 装填弧：外圈 r=13.5px / 2.5px 粗，从 12 点顺时针填充；
+ * - 就绪状态：装满后整圈转绿。
+ * 与原版准星的关系：驾驶坦克时原版十字准星由 {@code GuiMixin} 隐藏（同 ywzj 在 {@code OverlayHandler} 里屏蔽 {@code VanillaGuiOverlay.CROSSHAIR}）。
  */
 public final class TankAimHud {
 
@@ -72,9 +62,9 @@ public final class TankAimHud {
     private static final int READY = 0xFF62FF8A;
     /** 机枪准星：刻线起始间隙（px）。 */
     private static final int MG_GAP = 6;
-    /** 机枪准星：刻线长度（px）——比主炮的短刻线长，读作「十字」而不是「圆环」。 */
+    /** 机枪准星：刻线长度（px），比主炮的短刻线长，读作「十字」而不是「圆环」。 */
     private static final int MG_TICK_LEN = 6;
-    /** 机枪准星：开火时十字最大外扩量（px）——散布的动态反馈。 */
+    /** 机枪准星：开火时十字最大外扩量（px），散布的动态反馈。 */
     private static final int MG_BLOOM_PX = 5;
     /** 开火时外扩收敛时间常数（秒）：快开慢收，松开后能看清余量。 */
     private static final float MG_BLOOM_UP_TAU = 0.08F;
@@ -128,7 +118,7 @@ public final class TankAimHud {
 
         // 炮口 → 沿炮管方向的真实落点（撞方块则取命中点），再投影到屏幕。
         // 主炮仍用主炮炮口；机枪改用机枪炮口（车长指挥塔上的 Cupola_MG 管口，
-        // 模型空间 (0.65, 2.9125, −0.20)）—— 两者弹道平行但不同轴：
+        // 模型空间 (0.65, 2.9125, −0.20)），两者弹道平行但不同轴：
         // 共用主炮落点会让机枪准星偏 0.65 格横向、0.89 格竖向。
         Vec3 origin = mg ? tank.coaxMuzzlePosition(partialTick)
                 : tank.muzzlePosition(partialTick);
@@ -177,20 +167,14 @@ public final class TankAimHud {
     }
 
     /**
-     * <b>机枪模式准星</b>：与主炮准星在四个维度上都不同，滚轮切换后一眼可分。
+     * 机枪模式准星：与主炮准星在四个维度上都不同，滚轮切换后一眼可分。
      *
-     * <table border="1">
-     *   <tr><th></th><th>主炮</th><th>机枪</th></tr>
-     *   <tr><td>形状</td><td>闭合羽化圆环 + 软边圆点 + 短刻线</td>
-     *       <td><b>无圆环</b>：开放式十字 + 1 px 方点</td></tr>
-     *   <tr><td>颜色</td><td>白（装填弧转绿）</td><td><b>琥珀</b>（过热 / 弹尽转红）</td></tr>
-     *   <tr><td>大小</td><td>环 r=9.5 / 弧 r=13.5</td><td>十字间隙 6 px、刻线 6 px，弧 r=11 且更细</td></tr>
-     *   <tr><td>动态</td><td>装填弧填充</td>
-     *       <td><b>开火时十字外扩</b>（散布）、停火收回；过热整组闪烁；热量弧只在有热量时出现</td></tr>
-     * </table>
+     * - 形状，闭合羽化圆环 + 软边圆点 + 短刻线，无圆环：开放式十字 + 1 px 方点
+     * - 颜色，白（装填弧转绿），琥珀（过热 / 弹尽转红）
+     * - 大小，环 r=9.5 / 弧 r=13.5，十字间隙 6 px、刻线 6 px，弧 r=11 且更细
+     * - 动态，装填弧填充，开火时十字外扩（散布）、停火收回；过热整组闪烁；热量弧只在有热量时出现
      *
-     * <p>外扩量只读客户端扳机状态，是纯表现反馈 —— 真正的散布由服务端
-     * {@code MG_SPREAD_DEG} 决定，两者不互相影响。
+     * 外扩量只读客户端扳机状态，是纯表现反馈，真正的散布由服务端 {@code MG_SPREAD_DEG} 决定，两者不互相影响。
      */
     private static void drawMachineGunReticle(GuiGraphics gg, Minecraft mc, M1A2Entity tank,
                                               int cx, int cy) {
@@ -253,9 +237,7 @@ public final class TankAimHud {
     /**
      * 画一段羽化圆环（0..1 从 12 点顺时针）。
      *
-     * <p>α 沿径向分 4 条带：外边缘 0 → 带宽内沿满 → 内沿满 → 内边缘 0，
-     * 因此圆环两侧各有一条半透明过渡带，视觉上等价于 1px 抗锯齿。
-     * 顶点用亚像素坐标，段数固定 192/圈。
+     * α 沿径向分 4 条带：外边缘 0 → 带宽内沿满 → 内沿满 → 内边缘 0，因此圆环两侧各有一条半透明过渡带，视觉上等价于 1px 抗锯齿。顶点用亚像素坐标，段数固定 192/圈。
      */
     private static void ring(GuiGraphics gg, double cx, double cy, double radius,
                              double thickness, double startFrac, double endFrac, int color) {

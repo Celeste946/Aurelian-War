@@ -11,14 +11,11 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * <b>降落伞物品</b>：飞机的机载应急装备。
+ * 降落伞物品：飞机的机载应急装备。
  *
- * <p>本身没有右键功能 —— 它只作为「飞机里有伞」的凭证存在：
- * 装入 J-20 / F-14 的弹药舱（或带在身上），空中离机时由
- * {@code ParachuteEntity#deploy} 检查并自动开伞。
+ * 本身没有右键功能，它只作为「飞机里有伞」的凭证存在：装入 J-20 / F-14 的弹药舱（或带在身上），空中离机时由 {@code ParachuteEntity#deploy} 检查并自动开伞。
  *
- * <p>与弹药不同，<b>开伞不消耗物品</b>：伞是重复使用的装备，
- * 一架飞机装一格伞就能让飞行员反复跳伞，不需要每次跳前重新装填。
+ * 与弹药不同，开伞不消耗物品：伞是重复使用的装备，一架飞机装一格伞就能让飞行员反复跳伞，不需要每次跳前重新装填。
  */
 public class ParachuteItem extends Item {
 

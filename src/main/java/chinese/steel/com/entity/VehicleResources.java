@@ -14,21 +14,17 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * <b>载具燃油 / 电力储量</b>：同步字段 + 补给/消耗/存档的唯一入口。
+ * 载具燃油 / 电力储量：同步字段 + 补给/消耗/存档的唯一入口。
  *
- * <h2>为什么是静态工具而不是实体字段组件</h2>
- * {@code Entity} 的构造函数会在子类字段初始化之前调用 {@code defineSynchedData()}，
- * 此时实例组件还不存在。把访问器与读写方法做成静态工具，
- * 各实体只要在 {@code defineSynchedData} 里调一次 {@link #define} 即可，
- * 不需要共享基类，也不会踩到 super 构造期的空指针。
+ * {@code Entity} 的构造函数会在子类字段初始化之前调用 {@code defineSynchedData()}，此时实例组件还不存在。把访问器与读写方法做成静态工具，各实体只要在 {@code defineSynchedData}
+ * 里调一次 {@link #define} 即可，不需要共享基类，也不会踩到 super 构造期的空指针。
  *
- * <h2>同步</h2>
- * 两个 INT 槽（mB / FE）走原版 DataTracker：服务端 {@code entityData.set} 后，
- * 追踪该实体的客户端每 tick 收到变化。HUD、断供判定、补给方块读的都是同一份值，
- * 不存在「界面有油、物理没油」的分叉。
+ * 同步
+ * 两个 INT 槽（mB / FE）走原版 DataTracker：服务端 {@code entityData.set} 后，追踪该实体的客户端每 tick 收到变化。HUD、断供判定、补给方块读的都是同一份值，不存在「界面有油、物理
+ * 没油」的分叉。
  *
- * <h2>默认值</h2>
- * 新生成/旧存档读档时默认<b>满油满电</b>，避免升级旧世界后所有载具直接趴窝。
+ * 默认值
+ * 新生成/旧存档读档时默认满油满电，避免升级旧世界后所有载具直接趴窝。
  */
 public final class VehicleResources {
 
@@ -146,9 +142,7 @@ public final class VehicleResources {
 
     /**
      * 手持航空燃油罐 / 储能电池右键载具：把物品里的油/电直接灌进载具。
-     *
-     * @return 手持物是否属于可加注物品（返回 true 时调用方应吞掉这次右键，
-     *         避免同一次右键又触发上机/打开弹药舱）
+     * @return 手持物是否属于可加注物品（返回 true 时调用方应吞掉这次右键， 避免同一次右键又触发上机/打开弹药舱）
      */
     public static boolean tryHandRefuel(Entity vehicle, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);

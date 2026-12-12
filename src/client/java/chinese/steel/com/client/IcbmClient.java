@@ -91,20 +91,17 @@ import net.minecraft.world.phys.Vec3;
 /**
  * 客户端初始化：渲染器 / 网格资源重载 / 键位 / HUD / 事件表现。
  *
- * <p>输入链路：每 tick 把「油门 / 转向 / 总距 / 动作」打包成
- * {@link TelControlPayload}（发射车）或 {@link AircraftControlPayload}（航空器）
- * 发给服务端；不依赖原版骑乘输入（原版对非 LivingEntity 载具不做 W/S 处理）。
+ * 输入链路：每 tick 把「油门 / 转向 / 总距 / 动作」打包成 {@link TelControlPayload}（发射车）或 {@link AircraftControlPayload}（航空器）发给服务端；不依赖原版骑乘输入（原版对非
+ * LivingEntity 载具不做 W/S 处理）。
  *
- * <p>左键 / 右键不再走原版 {@code KeyMapping}：载具模态（{@link VehicleInputMode}）
- * 在 GLFW 原始事件处就把鼠标吞掉并写入本地键表，因此原版攻击/使用与
- * 其他模组的鼠标绑定都不会触发。
+ * 左键 / 右键不再走原版 {@code KeyMapping}：载具模态（{@link VehicleInputMode}）在 GLFW 原始事件处就把鼠标吞掉并写入本地键表，因此原版攻击/使用与其他模组的鼠标绑定都不会触发。
  */
 public final class IcbmClient {
 
     /** 本 tick 是否消费到「左键发射」点击（TEL）。 */
     private static boolean pendingLaunch;
     /** 本 tick 是否消费到「右键跟拍」点击（TEL）。 */
-    /** 右键点击（TEL）：只剩「蹲下+右键 打开装填」一个用途。 */
+    /** 右键点击（TEL）：只剩「蹲下+右键打开装填」一个用途。 */
     private static boolean pendingReloadClick;
     /** 航空器主/副武器点击。 */
     private static boolean pendingPrimary;
@@ -156,9 +153,8 @@ public final class IcbmClient {
     /**
      * 燃油泵与供电方块共用 {@link MachineMenu}，但界面是两套独立组件。
      *
-     * <p>必须用一个返回 {@code AbstractContainerScreen<MachineMenu>} 的方法而不是三元表达式：
-     * {@code ScreenRegistry.register} 的 {@code S extends Screen & MenuAccess<H>} 需要确定的具体类型，
-     * 两个不同 Screen 子类的三元表达式推不出 S。
+     * 必须用一个返回 {@code AbstractContainerScreen<MachineMenu>} 的方法而不是三元表达式：{@code ScreenRegistry.register} 的 {@code S extends Screen & MenuAccess<H>} 需
+     * 要确定的具体类型，两个不同 Screen 子类的三元表达式推不出 S。
      */
     private static AbstractContainerScreen<MachineMenu> machineScreen(
             MachineMenu menu, Inventory inventory, Component title) {
@@ -192,7 +188,7 @@ public final class IcbmClient {
                 ctx -> new ServiceRenderer<>(ctx));
         BlockEntityRendererRegistry.register(ModBlockEntities.POWER_SUPPLY,
                 ctx -> new ServiceRenderer<>(ctx));
-        // 服务管道：油柱动画每帧在 BER 里重画（玻璃 / 油柱 / 脉冲 三份独立模型）。
+        // 服务管道：油柱动画每帧在 BER 里重画（玻璃 / 油柱 / 脉冲三份独立模型）。
         BlockEntityRendererRegistry.register(ModBlockEntities.SERVICE_PIPE,
                 ctx -> new ServicePipeRenderer(ctx));
         // RAM Mk 49：GeckoLib 渲染（traverse 扫描 / fire 21 管出管）+ 弹药模式界面
@@ -216,12 +212,12 @@ public final class IcbmClient {
         EntityRendererRegistry.register(IcbmRegistry.BOMB, GravityBombRenderer::new);
         // 空空导弹：按型号选网格（PL 系=rocket / AIM-9=aim9）
         EntityRendererRegistry.register(IcbmRegistry.AAM, AamRenderer::new);
-        // 近防炮实体弹：占位渲染器（视觉在 CiwsBulletFx），⛔ 注册不可省——
+        // 近防炮实体弹：占位渲染器（视觉在 CiwsBulletFx），注册不可省，
         // 1.20.1 对无渲染器的实体类型 shouldRender 直接 NPE 崩渲染线程
         EntityRendererRegistry.register(IcbmRegistry.CIWS_BULLET, CiwsBulletRenderer::new);
         // F-14 机炮弹：同样只注册占位渲染器（视觉在 F14GunBulletFx）
         EntityRendererRegistry.register(IcbmRegistry.F14_GUN_BULLET, F14GunBulletRenderer::new);
-        // 12.7mm 并列机枪弹：占位渲染器（视觉在 TankMgBulletFx）—— ⛔ 注册不可省
+        // 12.7mm 并列机枪弹：占位渲染器（视觉在 TankMgBulletFx），注册不可省
         EntityRendererRegistry.register(IcbmRegistry.TANK_MG_BULLET,
                 chinese.steel.com.client.render.TankMgBulletRenderer::new);
 
@@ -231,7 +227,7 @@ public final class IcbmClient {
         // 载具模态输入：独立键表 + GLFW 原始事件钩子（见 VehicleInputMode）
         VehicleInputMode.init();
         // 机载弹药舱界面（箱子版式；菜单类型在 IcbmRegistry 注册）。
-        // ⚠️ MenuScreens.register 在 1.20.1 官方映射里是 private，必须走 Fabric 的公开包装。
+        // MenuScreens.register 在 1.20.1 官方映射里是 private，必须走 Fabric 的公开包装。
         net.fabricmc.fabric.api.client.screenhandler.v1.ScreenRegistry.register(
                 IcbmRegistry.AIRCRAFT_AMMO_MENU,
                 chinese.steel.com.client.gui.AircraftAmmoScreen::new);
@@ -254,13 +250,13 @@ public final class IcbmClient {
         // J-20 加力尾焰：自研着色器（温度分层 / 湍流 / 马赫环），同样带回退
         J20FlameFx.init();
         // 尾烟直绘层自研程序：光影下在 Iris final 之后直绘主 framebuffer，
-        // 任何光影包都无法对它做 tonemap / 颜色分级 —— 必须先于 J20ExhaustFx.init() 注册
+        // 任何光影包都无法对它做 tonemap / 颜色分级，必须先于 J20ExhaustFx.init() 注册
         chinese.steel.com.client.fx.ExhaustShaders.register();
         // 尾烟带 / 凝结尾迹：有驾驶员即显示，与焰层分开（F-14 怠速浓烟、J-20 低烟）
         chinese.steel.com.client.fx.J20ExhaustFx.init();
         // 载具残骸：GPU 程序化烟柱 + 机身着火（替换原版粒子；光影下 END 直绘）
-        // ⚠️ 烟必须先于火焰注册：同一渲染阶段按注册顺序 flush ——
-        //    烟先画、火后叠上去，火焰才能穿透烟雾发光；反过来烟会把火压成灰雾。
+        // 烟必须先于火焰注册：同一渲染阶段按注册顺序 flush，
+        // 烟先画、火后叠上去，火焰才能穿透烟雾发光；反过来烟会把火压成灰雾。
         chinese.steel.com.client.fx.WreckSmokeShaders.register();
         chinese.steel.com.client.fx.WreckSmokeFx.init();
         chinese.steel.com.client.fx.WreckFireShaders.register();
@@ -272,7 +268,7 @@ public final class IcbmClient {
         // 空空导弹尾烟：按距离连续布点 + 白热→暖灰长寿命烟团 + 发动机光晕
         // （参考 SW mediumTrail，管线与 FlareDecoyFx 同构；RAM-RIM116A 不参与）
         chinese.steel.com.client.fx.AamTrailFx.init();
-        // J-20 操控采集与客户端预测（对齐主包 F16bControlHandler 架构）
+        // J-20 操控采集与客户端预测
         J20ControlHandler.register();
         // F-14 操控采集（后掠翼 / 三类导弹，与 J-20 共用同一份 FlightModel.step）
         F14ControlHandler.register();
@@ -283,7 +279,7 @@ public final class IcbmClient {
         ClientTickEvents.END_CLIENT_TICK.register(IcbmClient::endTick);
         IcbmHud.register();
         // 导弹飞出客户端加载区后的远程战术跟拍视图
-        // J-20 大过载屏幕暗角：**必须早于**飞行 HUD 注册，否则会盖在仪表/告警文字上
+        // J-20 大过载屏幕暗角：必须早于飞行 HUD 注册，否则会盖在仪表/告警文字上
         chinese.steel.com.client.hud.J20GForceFx.register();
         // RWR 威胁状态机：每 tick 推进一次（HUD 只读快照，不在渲染回调里计时）
         chinese.steel.com.client.rwr.RwrModel.register();
@@ -299,12 +295,12 @@ public final class IcbmClient {
         chinese.steel.com.client.sound.tank.TankAudioDirector.register();
         AircraftHud.register();
         // 座舱仪表：左下扇形雷达 PPI + 右上 RWR 表盘（对齐 chinese-steel 扩展包
-        // F16bRadar / F16bRwr）。必须注册在 AircraftHud 之后 —— 两者要压在
+        // F16bRadar / F16bRwr）。必须注册在 AircraftHud 之后，两者要压在
         // 姿态梯/读数之上，且各自独立判定「本机是否为 J-20/F-14」（JetCockpit 端口）。
         chinese.steel.com.client.hud.RadarHud.register();
         chinese.steel.com.client.hud.RwrHud.register();
         // 第三人称导弹锁定准星（J-20 / F-14 导弹模式）：屏幕中心的外环 + 内环，
-        // 按住 [Z] 索敌收满即锁定、内环转红。必须晚于 AircraftHud ——
+        // 按住 [Z] 索敌收满即锁定、内环转红。必须晚于 AircraftHud，
         // 第三人称驾驶位 HUD 整体让位后，它是画面上唯一的锁定反馈。
         chinese.steel.com.client.hud.ThirdPersonLockReticle.register();
         // 主包「本机 HULL 血条」与「实体头顶血条 HUD」的 1:1 复刻
@@ -319,16 +315,16 @@ public final class IcbmClient {
         chinese.steel.com.client.hud.AircraftHealthBarHud.register();
         // 第三人称导弹来袭告警：红框 + 弹名 + 世界坐标（画在飞行 HUD 之上）
         chinese.steel.com.client.hud.MissileWarningHud.register();
-        // ⛔ J20MinimapShaders 于 2026-11-14 停止注册：J-20 的圆形地形小地图已被
-        //    RadarHud 的扇形雷达盘取代（与 chinese-steel 扩展包对齐）。类与着色器
-        //    资源保留在仓库中，需要恢复时把这一行放开 + AircraftHud 里恢复 render 调用。
+        // J20MinimapShaders 于 2026-11-14 停止注册：J-20 的圆形地形小地图已被
+        // RadarHud 的扇形雷达盘取代（与 chinese-steel 扩展包对齐）。类与着色器
+        // 资源保留在仓库中，需要恢复时把这一行放开 + AircraftHud 里恢复 render 调用。
         //
-        // ⛔ MissileReticleShaders 于 2026-11-29 停止注册：lock_reticle 自研核心程序在
-        //    HudRenderCallback 里立即绘制会与 1.20.1 世界渲染管线互扰（地平线出现横贯
-        //    全屏的黑色条带，关闭深度测试/复位 shader 供应商后仍复现）。第三人称锁定准星
-        //    改回 HudGfx 线稿图元（见 ThirdPersonLockReticle）。类与着色器资源保留在
-        //    仓库中，需要恢复时把下一行放开：
-        //    chinese.steel.com.client.hud.MissileReticleShaders.register();
+        // MissileReticleShaders 于 2026-11-29 停止注册：lock_reticle 自研核心程序在
+        // HudRenderCallback 里立即绘制会与 1.20.1 世界渲染管线互扰（地平线出现横贯
+        // 全屏的黑色条带，关闭深度测试/复位 shader 供应商后仍复现）。第三人称锁定准星
+        // 改回 HudGfx 线稿图元（见 ThirdPersonLockReticle）。类与着色器资源保留在
+        // 仓库中，需要恢复时把下一行放开：
+        // chinese.steel.com.client.hud.MissileReticleShaders.register();
 
         // 机翼翼尖气流线自研程序（主包 f16b_trail 的 1:1 复刻，光影下走兼容批次）
         chinese.steel.com.client.fx.J20TrailShaders.register();
@@ -350,7 +346,7 @@ public final class IcbmClient {
         chinese.steel.com.client.command.FxDiagCommand.register();
 
         // F-14 机炮开火事件：服务端每发一次广播（驾驶员本人不收），
-        // 附近玩家用同一份运动学本地复制一颗曳光 —— 24 格/tick 的弹丸
+        // 附近玩家用同一份运动学本地复制一颗曳光，24 格/tick 的弹丸
         // 跟着实体位置同步画会每 2 tick 被传送包拽回，曳光呈锯齿状颠簸。
         ClientPlayNetworking.registerGlobalReceiver(
                 chinese.steel.com.net.F14GunFirePayload.TYPE,
@@ -359,7 +355,7 @@ public final class IcbmClient {
                         new net.minecraft.world.phys.Vec3(payload.dx(), payload.dy(), payload.dz()),
                         F14Entity.gunMuzzleSpeed()));
 
-        // 武器表现事件（批量）：弹着 / 常规弹爆炸 / 炮口焰 —— 服务端粒子有 32 格广播硬限，
+        // 武器表现事件（批量）：弹着 / 常规弹爆炸 / 炮口焰，服务端粒子有 32 格广播硬限，
         // 交战距离上原本完全没有反馈
         ClientPlayNetworking.registerGlobalReceiver(
                 chinese.steel.com.net.WeaponFxPayload.TYPE,
@@ -399,7 +395,7 @@ public final class IcbmClient {
                 (payload, player, sender) -> {
                     MissileTrackStore.onStatus(payload);
                     // 命中确认：原先是屏幕中上方的 7 秒横幅（IcbmImpactHud，已移除），
-                    // 现改为聊天栏一行提示 —— 不遮挡视野，且可翻记录回看。
+                    // 现改为聊天栏一行提示，不遮挡视野，且可翻记录回看。
                     if (payload.phase() == IcbmStatusPayload.PHASE_IMPACT) {
                         IcbmImpactNotifier.announce(player, payload);
                     }
@@ -452,10 +448,7 @@ public final class IcbmClient {
                 "[IcbmClient] renderers / mesh library / keybinds / HUD ready");
     }
 
-    /**
-     * 写入本地驾驶输入（客户端预测用）。屏幕打开/未驾驶时强制归零，
-     * 防止「打开地图后车还在往前滑」。
-     */
+    /** 写入本地驾驶输入（客户端预测用）。屏幕打开/未驾驶时强制归零，防止「打开地图后车还在往前滑」。 */
     private static void startTick(Minecraft mc) {
         Player player = mc.player;
         // 地面载具（TEL）的「离开载具」→ 原版 Shift；飞机统一走 DismountIntent。
@@ -480,11 +473,11 @@ public final class IcbmClient {
             while (VehicleInputMode.consumeClick(VehicleKey.PRIMARY)) {
                 pendingLaunch = true;
             }
-            // ⛔ 2026-12-06：「蹲下 + 右键开装填」的点击必须是**本 tick 的边沿**。
-            //    旧实现不清空：上车后随手一次右键会把 pendingReloadClick 永久置 true，
-            //    之后每一次按 Shift 下车都被 sendTel 当成「开导弹容器」——
-            //    于是既不发 ACT_DISMOUNT（下不去车），又弹出一个弹位容器界面。
-            //    这里每 tick 先清掉上一 tick 的残留，再消费本 tick 的点击。
+            // 2026-12-06：「蹲下 + 右键开装填」的点击必须是本 tick 的边沿。
+            // 旧实现不清空：上车后随手一次右键会把 pendingReloadClick 永久置 true，
+            // 之后每一次按 Shift 下车都被 sendTel 当成「开导弹容器」，
+            // 于是既不发 ACT_DISMOUNT（下不去车），又弹出一个弹位容器界面。
+            // 这里每 tick 先清掉上一 tick 的残留，再消费本 tick 的点击。
             pendingReloadClick = false;
             while (VehicleInputMode.consumeClick(VehicleKey.SECONDARY)) {
                 pendingReloadClick = true;
@@ -564,9 +557,7 @@ public final class IcbmClient {
     /**
      * 由打击地图界面调用：提交锁定坐标（服务端仍做距离/边界校验）。
      *
-     * <p>{@code autoHeight=false} 表示客户端已经算好了 Y（本地已加载区块）；
-     * 打击范围扩展到队友区块后，那些区块客户端没有高度图，必须走
-     * {@link #sendLockAtSurface} 让服务端解算。
+     * {@code autoHeight=false} 表示客户端已经算好了 Y（本地已加载区块）；打击范围扩展到队友区块后，那些区块客户端没有高度图，必须走 {@link #sendLockAtSurface} 让服务端解算。
      */
     public static void sendLock(TelLauncherEntity tel, double x, double y, double z) {
         ClientPlayNetworking.send(new TelControlPayload(
@@ -582,7 +573,7 @@ public final class IcbmClient {
     /**
      * 打开打击地图时请求一次最新范围（服务端校验驾驶员身份后回包）。
      *
-     * <p>不清空旧值：新回包到达前继续用上一次的数据，避免「重开地图 → 范围框闪空」。
+     * 不清空旧值：新回包到达前继续用上一次的数据，避免「重开地图 → 范围框闪空」。
      */
     public static void requestStrikeArea(TelLauncherEntity tel) {
         ClientPlayNetworking.send(
@@ -640,10 +631,10 @@ public final class IcbmClient {
         }
         // 喷气机（J-20 / F-14）共用同一套驾驶视角：下机/换乘时都必须复位，
         // 否则下次上机会把「上一架的基准姿态」当成已有状态。
-        // ⛔ 判据必须走 JetCockpit 端口 + Entity#getControllingPassenger()：
-        //    旧实现写的是 `instanceof LivingEntity`，而 F-14 是纯 Entity ⇒
-        //    条件在 F-14 上**每 tick 成立** ⇒ 跟随解算器与机位平滑器每 tick 被复位一次
-        //    （第三人称距离/耦合系数永远处于「刚初始化」状态，转向时相机与机体脱节）。
+        // 判据必须走 JetCockpit 端口 + Entity#getControllingPassenger()：
+        // 旧实现写的是 `instanceof LivingEntity`，而 F-14 是纯 Entity ⇒
+        // 条件在 F-14 上每 tick 成立 ⇒ 跟随解算器与机位平滑器每 tick 被复位一次
+        // （第三人称距离/耦合系数永远处于「刚初始化」状态，转向时相机与机体脱节）。
         Entity jetVehicle = player.getVehicle();
         if (JetCockpit.pilotedBy(jetVehicle, player) == null) {
             resetJetCameras();
@@ -719,15 +710,12 @@ public final class IcbmClient {
     /**
      * 采样本地权威末态，并在「准备离机 / 刚离机」时回传给服务端。
      *
-     * <p>发送策略：
-     * <ol>
-     *   <li><b>仍骑乘且按下 Shift</b>：从这一 tick 开始连续 {@value #PARK_STREAM_TICKS}
-     *       tick 逐帧回传（即使中途松开 Shift 也继续），携带 {@code finalState = false}。
-     *       服务端在下机后先冻结无人物理，中间帧只更新末态、不会产生倒退。</li>
-     *   <li><b>刚离机</b>：用上一 tick 采样到的最终末态补发一条
-     *       {@code finalState = true}。服务端收到后立即解冻，从这一帧开始正常无人物理。
-     *       此时实体可能已被服务端位置包纠正，<b>不能</b>读当前值，否则回传的是滞后位置。</li>
-     * </ol>
+     * 发送策略：
+     * - 仍骑乘且按下 Shift：从这一 tick 开始连续 {@value #PARK_STREAM_TICKS} tick 逐帧回传（即使中途松开 Shift 也继续），携带 {@code finalState = false}。服务端在下机后先
+     * 冻结无人物理，中间帧只更新末态、不会产生倒退。
+     * - 刚离机：用上一 tick 采样到的最终末态补发一条 {@code finalState = true}。服务端收到后立即解冻，从这一帧开始正常无人物理。此时实体可能已被服务端位置包纠正，不能读当前值，
+     * 否则回传的是滞后位置。
+     *
      * 服务端冻结窗口只有 40 tick 且有超时兜底，所以即使最终帧丢失也不会永久悬停。
      */
     private static void updateParkTracking(Minecraft mc, Player player) {
@@ -920,16 +908,14 @@ public final class IcbmClient {
     /**
      * M1A2 坦克输入：逐 tick 上报油门 / 转向 / 瞄准方向与动作。
      *
-     * <p>物理与炮塔全部服务端权威，客户端只上报意图；左键开火走
-     * {@link VehicleKey#PRIMARY} 的点击（模态已在 GLFW 原始事件处吞掉鼠标）。
-     * 下车不经过报文：Shift 由 {@code VehicleInputMode.syncVanillaShiftDismount}
-     * 镜像给原版，走原版 STOP_RIDING 链路。
+     * 物理与炮塔全部服务端权威，客户端只上报意图；左键开火走 {@link VehicleKey#PRIMARY} 的点击（模态已在 GLFW 原始事件处吞掉鼠标）。下车不经过报文：Shift 由
+     * {@code VehicleInputMode.syncVanillaShiftDismount} 镜像给原版，走原版 STOP_RIDING 链路。
      */
     private static void sendTank(Minecraft mc, Player player,
                                  chinese.steel.com.entity.tank.M1A2Entity tank) {
-        // ⚠️ 三路输入取或：模态键表 / 原版 KeyMapping / GLFW 物理键。
+        // 三路输入取或：模态键表 / 原版 KeyMapping / GLFW 物理键。
         // 模态在 GLFW 原始事件处吞掉按键时原版 KeyMapping 收不到事件；反之若模态
-        // 索引没建好（BOUND 里没有 A/D）模态表读不到 —— 任何一层失效都不会让坦克失去转向。
+        // 索引没建好（BOUND 里没有 A/D）模态表读不到，任何一层失效都不会让坦克失去转向。
         long window = mc.getWindow() != null ? mc.getWindow().getWindow() : 0L;
         boolean forward = VehicleInputMode.isDown(VehicleKey.FORWARD)
                 || (mc.options != null && mc.options.keyUp.isDown())
@@ -1007,8 +993,7 @@ public final class IcbmClient {
     /**
      * 重置 J-20 驾驶视角的两套状态：逐帧跟随解算器与第三人称机位平滑器。
      *
-     * <p>两者都在下机/换乘时复位：跟随解算器复位后下一帧走上机一次性对齐；
-     * 机位平滑器复位后距离直接取当前设置（不从上一架的平滑值缓慢爬升）。
+     * 两者都在下机/换乘时复位：跟随解算器复位后下一帧走上机一次性对齐；机位平滑器复位后距离直接取当前设置（不从上一架的平滑值缓慢爬升）。
      */
     private static void resetJetCameras() {
         JetCameraFollower.reset();

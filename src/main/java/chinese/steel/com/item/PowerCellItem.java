@@ -10,9 +10,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
-/**
- * 储能电池：10 000 FE / 节。damage = 已放出的电量，满电 = damage 0。
- */
+/** 储能电池：10 000 FE / 节。damage = 已放出的电量，满电 = damage 0。 */
 public class PowerCellItem extends Item {
 
     public static final int CAPACITY = 10_000;

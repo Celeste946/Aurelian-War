@@ -6,40 +6,30 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 
 /**
- * <b>坦克音频规格表（唯一真源）</b>：把 {@link TankAudioTuning} 的数值槽位绑定到
- * {@code SoundEvent}，并提供播放参数的换算函数。
+ * 坦克音频规格表（唯一真源）：把 {@link TankAudioTuning} 的数值槽位绑定到 {@code SoundEvent}，并提供播放参数的换算函数。
  *
- * <h2>空间衰减的机制（用字节码核实过，不是假设）</h2>
- * 1.20.1 的 {@code sounds.json} 支持每音效独立字段 {@code attenuation_distance}
- * （{@code SoundEventRegistrationSerializer} 里默认 <b>16</b>，本模组逐条显式写出）。
+ * 空间衰减的机制（用字节码核实过，不是假设）
+ * 1.20.1 的 {@code sounds.json} 支持每音效独立字段 {@code attenuation_distance} （{@code SoundEventRegistrationSerializer} 里默认 16，本模组逐条显式写出）。
  * {@code SoundEngine.play()} 取
- * <pre>
+ *
  *   range = soundInstance.getVolume() × sound.getAttenuationDistance()
- * </pre>
- * 交给 OpenAL 的<b>线性距离模型</b>（{@code Channel.linearAttenuation(range)}，
- * AL_LINEAR_DISTANCE + ROLLOFF 1.0）：音量在 〔1, range〕 格之间线性降到 0，
- * 超过 range 完全静音。
  *
- * <p>所以「空间衰减参数」是二元组，两个数都在 {@link TankAudioTuning} 与
- * {@code sounds.json} 里各写一份，由 {@code tools/tank_audio_probe.py} 交叉校验。
- * 只改 volume 会同时改「近处多响」与「多远能听见」；改 attenuation_distance
- * 只改后者 —— 炮声要"远处也像闷雷"，靠拉 distance，不是把 volume 拉到 20。
+ * 交给 OpenAL 的线性距离模型（{@code Channel.linearAttenuation(range)}，AL_LINEAR_DISTANCE + ROLLOFF 1.0）：音量在 〔1, range〕 格之间线性降到 0，超过 range 完全静音。
  *
- * <h2>音量分层（L0–L3）</h2>
- * <pre>
+ * 所以「空间衰减参数」是二元组，两个数都在 {@link TankAudioTuning} 与 {@code sounds.json} 里各写一份，由 {@code tools/tank_audio_probe.py} 交叉校验。只改 volume 会同时改「近处
+ * 多响」与「多远能听见」；改 attenuation_distance 只改后者，炮声要"远处也像闷雷"，靠拉 distance，不是把 volume 拉到 20。
+ *
+ * 音量分层（L0–L3）
+ *
  *   L0 引擎床   engine_idle ≤ 0.85 / engine_rev ≤ 0.95（权重和恒为 1）
  *   L1 履带     track_roll ≤ 0.85
  *   L2 炮塔     turret_slew ≤ 0.60
  *   L3 事件     cannon 3.00 / impact 2.60 / brake 1.10 / start·stop 0.90
- * </pre>
- * L0–L2 是<b>持续态</b>，必须能叠在一起；L3 是<b>事件</b>，峰值要压过 L0–L2
- * 至少 10 dB 才不会被掩蔽（引擎床 RMS −19，炮声峰值 −0.5 ⇒ 差 18 dB）。
- * 若哪天把引擎抬到 −12，炮声必须跟着抬，否则行进中听不见自己开炮。
+ * L0–L2 是持续态，必须能叠在一起；L3 是事件，峰值要压过 L0–L2 至少 10 dB 才不会被掩蔽（引擎床 RMS −19，炮声峰值 −0.5 ⇒ 差 18 dB）。若哪天把引擎抬到 −12，炮声必须跟着抬，否则
+ * 行进中听不见自己开炮。
  *
- * <h2>为什么引擎要两层而不是一层变调</h2>
- * {@code getPitch()} 是重采样：音高一变，共振峰跟着变，拉到 1.4 就是花栗鼠。
- * 怠速与加速在<b>音色</b>上本来就不同（涡轮啸叫 1.15 kHz vs 1.75 kHz、中频厚度差
- * 一倍），拆两层做交叉淡化，音高只做 ±10~25% 的修饰。
+ * {@code getPitch()} 是重采样：音高一变，共振峰跟着变，拉到 1.4 就是花栗鼠。怠速与加速在音色上本来就不同（涡轮啸叫 1.15 kHz vs 1.75 kHz、中频厚度差一倍），拆两层做交叉淡化，音高只
+ * 做 ±10~25% 的修饰。
  */
 public final class TankAudioSpec {
 

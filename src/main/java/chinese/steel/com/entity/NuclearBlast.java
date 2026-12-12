@@ -17,28 +17,18 @@ import org.jetbrains.annotations.Nullable;
 /**
  * 核爆结算（深模块）：一处实现，洲际导弹空爆与 B-2 核航弹地爆共用。
  *
- * <h2>为什么单独抽出来</h2>
  * 旧实现是两段几乎相同的内联循环，且存在三个实质缺陷：
- * <ol>
- *   <li><b>只打 {@link LivingEntity}</b>：{@code if (!(e instanceof LivingEntity)) continue}
- *       让本模组的航空器 / 发射车 / 近防炮在核爆中心<b>毫发无伤</b>——蘑菇云升起，
- *       停在爆心的 B-2 完好无损；</li>
- *   <li><b>原版爆炸已经把范围内生物打成无敌帧</b>（{@code invulnerableTime = 20}），
- *       紧随其后的「额外冲击波」用 {@code hurt} 会被无敌帧吞掉，30 格杀伤半径
- *       实际只在 12 格外生效；</li>
- *   <li><b>无遮挡、无归属</b>：山体后面的目标与空旷地一样吃满伤害；击杀记不到
- *       发射者头上（{@code explosion(this, null)}）。</li>
- * </ol>
+ * - 只打 {@link LivingEntity}：{@code if (!(e instanceof LivingEntity)) continue} 让本模组的航空器 / 发射车 / 近防炮在核爆中心毫发无伤，蘑菇云升起，停在爆心的 B-2 完好无损；
+ * - 原版爆炸已经把范围内生物打成无敌帧（{@code invulnerableTime = 20}），紧随其后的「额外冲击波」用 {@code hurt} 会被无敌帧吞掉，30 格杀伤半径实际只在 12 格外生效；
+ * - 无遮挡、无归属：山体后面的目标与空旷地一样吃满伤害；击杀记不到发射者头上（{@code explosion(this, null)}）。
  *
- * <h2>结算模型</h2>
- * <pre>
+ * 结算模型
+ *
  *   t      = 1 − d / R
  *   dmg    = DAMAGE × t^1.6            （比线性更陡：近爆心致命、边缘擦伤）
  *   dmg   ×= 0.35                      （爆心与目标之间被方块挡住）
  *   dmg   ×= 载具系数                   （航空器 ×1.25：蒙皮薄、冲击波投影面积大）
- * </pre>
- * 所有实体统一走 {@code hurt}，因此护甲 / 抗性 / 各自的伤害过滤链（含载具的
- * 自家弹药豁免）依然生效——核爆不应该绕过游戏既有的减伤规则。
+ * 所有实体统一走 {@code hurt}，因此护甲 / 抗性 / 各自的伤害过滤链（含载具的自家弹药豁免）依然生效，核爆不应该绕过游戏既有的减伤规则。
  */
 public final class NuclearBlast {
 
@@ -47,13 +37,12 @@ public final class NuclearBlast {
 
     /**
      * 核爆参数。
-     *
-     * @param power       原版爆炸威力（决定挖坑半径：TNT = 4，ICBM 用 12）
-     * @param radius      冲击波杀伤半径（格）
-     * @param damage      爆心伤害（线性衰减前）
-     * @param ignite      是否点燃地表
-     * @param knockback   击退强度（格/tick 量级）
-     * @param fxRadius    客户端演出半径（蘑菇云 / 白闪）
+     * @param power 原版爆炸威力（决定挖坑半径：TNT = 4，ICBM 用 12）
+     * @param radius 冲击波杀伤半径（格）
+     * @param damage 爆心伤害（线性衰减前）
+     * @param ignite 是否点燃地表
+     * @param knockback 击退强度（格/tick 量级）
+     * @param fxRadius 客户端演出半径（蘑菇云 / 白闪）
      */
     public record Profile(float power, double radius, float damage,
                           boolean ignite, double knockback, float fxRadius) {
@@ -66,11 +55,10 @@ public final class NuclearBlast {
 
     /**
      * 执行一次核爆。
-     *
-     * @param level   服务端世界（调用方保证）
-     * @param source  爆炸源实体（弹体本身，用于伤害类型与「自家弹药豁免」判定）
+     * @param level 服务端世界（调用方保证）
+     * @param source 爆炸源实体（弹体本身，用于伤害类型与「自家弹药豁免」判定）
      * @param attacker 归属者（发射者 / 投放载机），可为 null
-     * @param at      爆心
+     * @param at 爆心
      * @param profile 参数
      */
     public static void detonate(ServerLevel level, Entity source, @Nullable Entity attacker,

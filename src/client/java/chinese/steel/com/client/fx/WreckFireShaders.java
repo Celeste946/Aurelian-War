@@ -10,15 +10,13 @@ import org.jetbrains.annotations.Nullable;
 /**
  * 载具残骸机身着火的自研核心着色器注册（与 {@link J20TrailShaders} 同一套路）。
  *
- * <p>程序资源：
- * <pre>
+ * 程序资源：
+ *
  *   assets/chinas-heavy-duty-steel-vehicles/shaders/core/wreck_fire.json
  *   assets/chinas-heavy-duty-steel-vehicles/shaders/core/wreck_fire.vsh / .fsh
- * </pre>
  *
- * <p>顶点格式 {@code NEW_ENTITY}（Position/Color/UV0/UV1/UV2/Normal）；
- * 片元完全程序化（FBM 湍流 + 温度色阶 + 加法混合），不需要贴图。
- * 程序未加载（资源重载失败）时 {@link WreckFireFx} 直接跳过绘制，不会崩渲染线程。
+ * 顶点格式 {@code NEW_ENTITY}（Position/Color/UV0/UV1/UV2/Normal）；片元完全程序化（FBM 湍流 + 温度色阶 + 加法混合），不需要贴图。程序未加载（资源重载失败）时
+ * {@link WreckFireFx} 直接跳过绘制，不会崩渲染线程。
  */
 public final class WreckFireShaders {
 

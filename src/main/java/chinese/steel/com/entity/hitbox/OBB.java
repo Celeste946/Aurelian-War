@@ -8,28 +8,18 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * <b>有向包围盒（OBB）</b> —— 参照卓越前线
- * {@code com.atsuishio.superbwarfare.tools.OBB} 的精简移植。
+ * 有向包围盒（OBB），参照卓越前线 {@code com.atsuishio.superbwarfare.tools.OBB} 的精简移植。
  *
- * <h2>为什么需要它</h2>
- * 原版 {@code Entity#getBoundingBox()} 是<b>轴对齐</b>盒（AABB），而飞机是细长的
- * 十字形：机身 14 格长、翼展 14 格、厚度不到 2 格。AABB 只有两种选择：
- * <ul>
- *   <li>取整机外接盒（14×14×3.6）—— 压坡度/筋斗后依然是轴对齐的大方块，
- *       机翼两侧与机身上下大片空白都会「被打中」；</li>
- *   <li>取小盒（现有 5×2.8×5）—— 机头、机尾、机翼全在判定之外，子弹直接从
- *       机翼/机头穿过去。</li>
- * </ul>
- * OBB 用「中心 + 三个半长 + 姿态四元数」描述，跟着机体一起滚转/俯仰/偏航，
- * 弹道求交在盒的本地空间里做（等价于把射线旋转进盒子坐标系）—— 贴机体形状，
- * 且与姿态严格一致。
+ * 原版 {@code Entity#getBoundingBox()} 是轴对齐盒（AABB），而飞机是细长的十字形：机身 14 格长、翼展 14 格、厚度不到 2 格。AABB 只有两种选择：
+ * - 取整机外接盒（14×14×3.6），压坡度/筋斗后依然是轴对齐的大方块，机翼两侧与机身上下大片空白都会「被打中」；
+ * - 取小盒（现有 5×2.8×5），机头、机尾、机翼全在判定之外，子弹直接从机翼/机头穿过去。
  *
- * <h2>能力范围（只保留命中判定需要的三条）</h2>
- * <ul>
- *   <li>{@link #clip(Vec3, Vec3)}：线段求交（弹道/扫掠），返回最近交点；</li>
- *   <li>{@link #contains(Vec3)}：点包含（近炸/踩踏判定）；</li>
- *   <li>{@link #worldAabb()}：世界 AABB 包络（粗筛/调试可视化）。</li>
- * </ul>
+ * OBB 用「中心 + 三个半长 + 姿态四元数」描述，跟着机体一起滚转/俯仰/偏航，弹道求交在盒的本地空间里做（等价于把射线旋转进盒子坐标系），贴机体形状，且与姿态严格一致。
+ *
+ * 能力范围（只保留命中判定需要的三条）
+ * - {@link #clip(Vec3, Vec3)}：线段求交（弹道/扫掠），返回最近交点；
+ * - {@link #contains(Vec3)}：点包含（近炸/踩踏判定）；
+ * - {@link #worldAabb()}：世界 AABB 包络（粗筛/调试可视化）。
  * 不做 OBB-OBB 的 MTV 分离（那是载具地形碰撞用的，本项目飞机不与方块做刚体碰撞）。
  */
 public final class OBB {
@@ -73,9 +63,7 @@ public final class OBB {
     /**
      * 线段 {@code [from, to]} 与盒的最近交点。
      *
-     * <p>做法：把线段两端旋进盒的本地坐标系，再用标准 slab 法求
-     * {@code tEnter ∈ [0,1]}。起点已经在盒内时返回起点（tEnter 被钳到 0）。
-     *
+     * 做法：把线段两端旋进盒的本地坐标系，再用标准 slab 法求 {@code tEnter ∈ [0,1]}。起点已经在盒内时返回起点（tEnter 被钳到 0）。
      * @return 世界坐标交点；无交返回 {@code null}
      */
     @Nullable
@@ -83,10 +71,7 @@ public final class OBB {
         return clip(from, to, 0.0D);
     }
 
-    /**
-     * 带外扩的线段求交（弹径/引信余量）。不新建实例 —— 命中判定每 tick 会调用
-     * 几十次，避免为了外扩再复制一个 OBB。
-     */
+    /** 带外扩的线段求交（弹径/引信余量）。不新建实例，命中判定每 tick 会调用几十次，避免为了外扩再复制一个 OBB。 */
     @Nullable
     public Vec3 clip(Vec3 from, Vec3 to, double inflate) {
         final double ex = this.ex + inflate;

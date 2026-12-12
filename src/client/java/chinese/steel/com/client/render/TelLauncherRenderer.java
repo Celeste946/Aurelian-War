@@ -15,19 +15,13 @@ import net.minecraft.resources.ResourceLocation;
 /**
  * 洲际导弹车渲染器。
  *
- * <p>三段式绘制：
- * <ol>
- *   <li><b>body</b>：底盘 / 驾驶室，随实体 yaw 旋转；</li>
- *   <li><b>wheel0..9</b>：车轮（由 tools/split_tel_wheels.py 从 body 切出），
- *       各自绕模型 +X 轴按「行驶距离 / 轮半径」滚动；</li>
- *   <li><b>canister</b>：发射筒，在车体坐标系内绕枢轴（筒体前端下沿）绕 X 轴
- *       旋转 {@code -90° × tubeProgress}。0 = 水平行军状态，1 = 竖直待发。</li>
- *   <li><b>地形姿态</b>：整台车按 10 轮探地得到的俯仰/侧倾旋转；翻台阶/落地
- *       另有车身缓冲偏移。车轮只做自转（部件包含半轴，不能单独平移/转向）。</li>
- * </ol>
+ * 三段式绘制：
+ * - body：底盘 / 驾驶室，随实体 yaw 旋转；
+ * - wheel0..9：车轮（由 tools/split_tel_wheels.py 从 body 切出），各自绕模型 +X 轴按「行驶距离 / 轮半径」滚动；
+ * - canister：发射筒，在车体坐标系内绕枢轴（筒体前端下沿）绕 X 轴旋转 {@code -90° × tubeProgress}。0 = 水平行军状态，1 = 竖直待发。
+ * - 地形姿态：整台车按 10 轮探地得到的俯仰/侧倾旋转；翻台阶/落地另有车身缓冲偏移。车轮只做自转（部件包含半轴，不能单独平移/转向）。
  *
- * <p>筒体角用 {@link TelLauncherEntity#tubeProgress(float)} 在两 tick 之间插值，
- * 否则 20Hz 的同步值在 60fps 下会有明显台阶感。
+ * 筒体角用 {@link TelLauncherEntity#tubeProgress(float)} 在两 tick 之间插值，否则 20Hz 的同步值在 60fps 下会有明显台阶感。
  */
 public class TelLauncherRenderer extends EntityRenderer<TelLauncherEntity> {
 

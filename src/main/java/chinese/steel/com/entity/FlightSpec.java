@@ -3,115 +3,50 @@ package chinese.steel.com.entity;
 import net.minecraft.util.Mth;
 
 /**
- * 机型飞行参数表（对齐 {@code chinese-steel} 架构 §10.2 方案 A / §14.7-C）。
+ * 机型飞行参数表。把机型数据与飞控逻辑拆开：本表随机型替换，{@link FlightModel} 共用同一份
+ * {@code step()}。旧实现把气动常数写成 {@link FlightModel} 的公共静态字段，全局唯一，导致所有
+ * 机型的极速、盘旋、爬升、失速边界逐项相同。
  *
- * <h2>为什么要有这一层</h2>
- * 旧实现的全部气动常数是 {@link FlightModel} 的 {@code public static final}，
- * 全局唯一 ⇒ <b>任何机型共用同一套气动</b>。这与架构文档 §10.1 对 F-22 的批评
- * 完全同构：「F-22 与 F-16B 的极速、盘旋、爬升、失速边界逐项相同」。J-20 此前
- * 同样逐项共用 F-16B 基线，换机型只换外观与武器。
+ * 唯一例外是 {@link FlightModel#GRAVITY}：它是世界参数，跟着机型变会让同一天空下的重力不一致。
  *
- * <p>本 record 把「机型数据」与「飞控逻辑」拆开：
- * <ul>
- *   <li><b>本表</b>：机型数据（推力、升阻、角速度上限、地面性能）——换机型换表；</li>
- *   <li><b>{@link FlightModel}</b>：飞控逻辑（FBW 分支、协调转弯、机动动作）——
- *       全机型共用同一份 {@code step()}，<b>禁止</b>复制积分体（§10.2 方案 B 的
- *       两条物理必然漂移）。</li>
- * </ul>
- * 与文档的唯一例外：{@code GRAVITY} 仍是 {@link FlightModel#GRAVITY} 的全局常量 ——
- * 它是世界参数而非机型参数，跟着机型变会让同一天空下的重力不一致。
+ * 单位
+ * 1 方块 = 1 米，1 tick = 0.05 s。速度 方块/tick（×20 = m/s，×72 = km/h），加速度
+ * 方块/tick²（×400 = m/s²），角速度 度/tick（×20 = 度/秒）。
  *
- * <h2>单位制（§2.1，务必先读）</h2>
- * 1 方块 = 1 米，1 tick = 0.05 s。速度 方块/tick（×20 = m/s，×72 = km/h），
- * 加速度 方块/tick²（×400 = m/s²），角速度 度/tick（×20 = 度/秒）。
+ * 调参
+ * 常数之间强耦合，改一处要复核另一处：
+ * - {@code liftK} × {@code liftSlope}：决定平飞迎角与低速升力，也决定低速门限
+ *   （{@code liftOff*}、{@code rotate*}）能否实际达到；
+ * - {@code cd0} / {@code inducedK}：决定军推极速、滑跑加速与航时；极速一改，所有盘旋半径
+ *   （半径 ∝ v²）随之变化；
+ * - {@code maxBankDeg}：需要 1/cosφ 的过载，必须不超过 {@code maxLoadFactor}；
+ * - {@code rateXxxMax}：与 {@code rateResponse}、{@code rateRollApproach} 共同决定到位时间
+ *   （步长 = 系数 × 上限），只改上限会让响应变黏。
  *
- * <h2>J-20 的差异化推导（相对 F-16B 基线，温和档 ±10~15%）</h2>
- * <table border="1">
- *   <caption>机型数据来源与映射</caption>
- *   <tr><th>真实差异</th><th>映射到本模型的常数</th><th>取值理由</th></tr>
- *   <tr>
- *     <td>双发大推，推重比略高于 F-16（空载 ≈1.7 vs ≈1.5）</td>
- *     <td>{@code maxThrust} 0.090 → <b>0.094</b></td>
- *     <td>+4.4%。刻意不给满额：推重比再高会让平飞极速直接撞 {@code maxSpeed}
- *         钳制，速度区间失去层次（§7.1 的军推/加力两档会合并成一档）</td>
- *   </tr>
- *   <tr>
- *     <td>大函道比涡扇，加力比低于 F100 的 1.7</td>
- *     <td>{@code abThrustMult} 1.70 → <b>1.66</b></td>
- *     <td>加力总推力仍高 2%，但「军推→加力」的台阶更小，符合双发大推的加速手感</td>
- *   </tr>
- *   <tr>
- *     <td>翼载低于 F-16（空载 ≈233 vs ≈307 kg/m²）</td>
- *     <td>{@code liftK} 0.150 → <b>0.166</b></td>
- *     <td>+10.7%。同速下所需 Cl 更低 ⇒ 平飞最小速度 0.516 → <b>0.461</b> 格/t。
- *         安装角同步由 1.4° 收到 <b>1.1°</b>：升力整体上调后，滑跑「不拉杆」的
- *         升力余量只剩 7%，会把「必须先加速再拉杆」退化成「推油门就起飞」；
- *         收到 1.1° 后余量回到 ~27%（与重构前 31% 同级），配平速度 2.07 格/t
- *         也基本不变（旧 2.02）</td>
- *   </tr>
- *   <tr>
- *     <td>鸭翼 + 边条涡升，升力线斜率高于纯切尖三角翼</td>
- *     <td>{@code liftSlope} 4.0 → <b>4.4</b></td>
- *     <td>+10%。每弧度升力增量更大，大迎角段升力建立更快（2026-11-22 起
- *         Cl 为纯线性，不再有饱和平台）</td>
- *   </tr>
- *   <tr>
- *     <td>内埋弹舱 + 干净外形，零外挂阻力</td>
- *     <td>{@code cd0} 0.030 → <b>0.026</b></td>
- *     <td>−13%。军推平飞极速 2.43 → <b>2.69</b> 格/t（175 → 194 km/h）</td>
- *   </tr>
- *   <tr>
- *     <td>三角翼展弦比低，诱导阻力系数高</td>
- *     <td>{@code inducedK} 0.050 → <b>0.060</b></td>
- *     <td>+20%。大过载盘旋的能量消耗更快 —— 这是 J-20 与 F-16 手感的核心分野：
- *         瞬时指向好、持续盘旋掉速快</td>
- *   </tr>
- *   <tr>
- *     <td>放宽静稳定 + 全动垂尾</td>
- *     <td>{@code ratePitchMax} 2.2 → <b>2.35</b>；{@code rateYawMax} <b>0.60</b>
- *         （2026-11-22 由 0.70 回调：转向收敛）</td>
- *     <td>俯仰 44 → 47°/s；方向舵 12°/s（仍远低于文档 §2.4 的 56/18，
- *         键盘操纵下再高会失去可预测性）</td>
- *   </tr>
- * </table>
- *
- * <h2>调参纪律（§11.1）</h2>
- * 这些常数强耦合，改一处必须复核另一处：
- * <ul>
- *   <li>{@code liftK} × {@code liftSlope} ⇒ 平飞所需迎角与低速升力，同时决定
- *       所有低速门限（{@code liftOff*}、{@code rotate*}）能否实际达到；</li>
- *   <li>{@code cd0} / {@code inducedK} ⇒ 军推极速、滑跑加速、燃油航时；改极速会
- *       连带改变所有盘旋半径（半径 ∝ v²）；</li>
- *   <li>{@code maxBankDeg} ⇒ 需 1/cosφ 的过载，必须 ≤ {@code maxLoadFactor}；</li>
- *   <li>{@code rateXxxMax} ⇒ 与 {@code rateResponse} / {@code rateRollApproach}
- *       共同决定到位时间（步长 = 系数 × 上限），只改上限会让响应「变黏」。</li>
- * </ul>
- *
- * @param aero     气动：推力、升力、阻力（HUD/机动脚本的既有读数口径）
- * @param handling 操纵：权限门限、三轴角速度、坡度回路（HUD/机动脚本的既有读数口径）
- * @param limits   包线：过载上限与加载补偿参考
- * @param ground   地面：摩擦、抬轮、离地
- * @param wing     永无止境式固定翼参数：推力、迎角阻力、升阻比、杆量步进、三轴角速率
+ * 各机型取值相对 F-16B 基线上下浮动 10~15%。J-20 双发大推、翼载低、有鸭翼涡升、内埋弹舱，
+ * 因而推重比与升力线斜率略高、零阻更低，诱导阻力更高，手感是瞬时指向好、持续盘旋掉速快。
+ * @param aero 气动：推力、升力、阻力
+ * @param handling 操纵：权限门限、三轴角速度、坡度回路
+ * @param limits 包线：过载上限与加载补偿参考
+ * @param ground 地面：摩擦、抬轮、离地
+ * @param wing 固定翼参数：推力、迎角阻力、升阻比、杆量步进、三轴角速率
  */
 public record FlightSpec(Aero aero, Handling handling, Limits limits, Ground ground, Wing wing) {
 
     /**
-     * 气动组：推力 / 升力 / 阻力（§4）。
-     *
-     * @param maxThrust       军推满油门加速度（方块/tick²）。推重比 = maxThrust / GRAVITY
-     * @param abThrustMult    加力推力倍数
-     * @param maxSpeed        三维合速度硬上限（方块/tick）——区块加载与碰撞扫掠的安全边界
-     * @param liftK           升力系数：lift = liftK · v² · Cl
-     * @param liftSlope       升力线斜率（每弧度）
-     * @param dragK           阻力系数：drag = dragK · v² · cd
-     * @param cd0             寄生阻力（含机翼、进气道、挂架）
-     * @param inducedK        诱导阻力系数（∝ Cl²）
-     * @param cdGear          起落架放下时的附加寄生阻力（仅空中生效，§13 #7）
+     * 气动组：推力 / 升力 / 阻力。
+     * @param maxThrust 军推满油门加速度（方块/tick²）。推重比 = maxThrust / GRAVITY
+     * @param abThrustMult 加力推力倍数
+     * @param maxSpeed 三维合速度硬上限（方块/tick），区块加载与碰撞扫掠的安全边界
+     * @param liftK 升力系数：lift = liftK · v² · Cl
+     * @param liftSlope 升力线斜率（每弧度）
+     * @param dragK 阻力系数：drag = dragK · v² · cd
+     * @param cd0 寄生阻力（含机翼、进气道、挂架）
+     * @param inducedK 诱导阻力系数（∝ Cl²）
+     * @param cdGear 起落架放下时的附加寄生阻力
      * @param wingIncidenceDeg 机翼安装角：0° 俯仰即为平飞配平（固定气动配平，不是自动回正）
-     * @param ceiling         实用升限（方块，ywzj §8.3）：64 格以下空气密度满效率，
-     *                        以上按 sqrt((升限−y)/(升限−64)) 衰减，作用于升力
-     * @param aoaDragK        迎角阻力系数（ywzj §8.4）：cd += aoaDragK·|sin α|，
-     *                        大迎角机动额外掉速（巡航 α≈1° 时几乎无感）
+     * @param ceiling 实用升限：64 格以下空气密度满效率， 以上按 sqrt((升限−y)/(升限−64)) 衰减，作用于升力
+     * @param aoaDragK 迎角阻力系数：cd += aoaDragK·|sin α|， 大迎角机动额外掉速（巡航 α≈1° 时几乎无感）
      */
     public record Aero(
             float maxThrust,
@@ -129,27 +64,25 @@ public record FlightSpec(Aero aero, Handling handling, Limits limits, Ground gro
     }
 
     /**
-     * 操纵组：权限与三轴角速度（§5）。
-     *
-     * @param controlRefSpeed  舵面效率满值所需空速（authority 的线性参考点）
-     * @param authorityMin     舵面效率下限（低速仍保留的最小操纵力）
-     * @param liftAuthSpeedRef 俯仰权限满值门限；低于此值按 (v/ref)² 衰减（§5.1）
-     * @param ratePitchMax     俯仰率上限（度/tick），满权限
-     * @param rateRollMax      滚转率上限（度/tick），满权限
-     * @param rateYawMax       方向舵偏航率上限（度/tick）
-     * @param rateResponse     角速度一阶/线性逼近系数（与上限共同决定步长）
-     * @param stabPitch        纵向风标增益：机头追随来流 ⇒ 迎角静稳定
-     * @param stabYaw          航向风标增益：航向静稳定
-     * @param yawDamp          偏航率每 tick 保留比例（补足风标与方向舵的相位滞后）
-     * @param maxBankDeg       A/D 满舵对应的目标坡度（度）
-     * @param bankPerSpeed     低速坡度限制：目标坡度 ≤ 空速 × 此系数
-     * @param minBankLimitDeg  最低坡度上限（度）
-     * @param bankGain         坡度误差 → 滚转率（度/tick per 度）
-     * @param bankDamp         坡度 PD 微分阻尼
+     * 操纵组：权限与三轴角速度。
+     * @param controlRefSpeed 舵面效率满值所需空速（authority 的线性参考点）
+     * @param authorityMin 舵面效率下限（低速仍保留的最小操纵力）
+     * @param liftAuthSpeedRef 俯仰权限满值门限；低于此值按 (v/ref)² 衰减
+     * @param ratePitchMax 俯仰率上限（度/tick），满权限
+     * @param rateRollMax 滚转率上限（度/tick），满权限
+     * @param rateYawMax 方向舵偏航率上限（度/tick）
+     * @param rateResponse 角速度一阶/线性逼近系数（与上限共同决定步长）
+     * @param stabPitch 纵向风标增益：机头追随来流 ⇒ 迎角静稳定
+     * @param stabYaw 航向风标增益：航向静稳定
+     * @param yawDamp 偏航率每 tick 保留比例（补足风标与方向舵的相位滞后）
+     * @param maxBankDeg A/D 满舵对应的目标坡度（度）
+     * @param bankPerSpeed 低速坡度限制：目标坡度 ≤ 空速 × 此系数
+     * @param minBankLimitDeg 最低坡度上限（度）
+     * @param bankGain 坡度误差 → 滚转率（度/tick per 度）
+     * @param bankDamp 坡度 PD 微分阻尼
      * @param rateRollApproach 滚转率逼近步长（度/tick per tick），兼作速度剖面的加速度
-     * @param rateYawTurnMax   （预留，2026-11-28）运动学协调转弯删除后不再使用，
-     *                         record 字段保留避免构造点扩散
-     * @param coordMinSpeed    （预留，2026-11-28）同上
+     * @param rateYawTurnMax （预留，2026-11-28）运动学协调转弯删除后不再使用， record 字段保留避免构造点扩散
+     * @param coordMinSpeed （预留，2026-11-28）同上
      */
     public record Handling(
             float controlRefSpeed,
@@ -173,12 +106,9 @@ public record FlightSpec(Aero aero, Handling handling, Limits limits, Ground gro
     }
 
     /**
-     * 包线组（§6）。
-     *
-     * @param maxLoadFactor  升力上限（倍重力）。同时是最大可用坡度的约束：
-     *                       maxBank ≤ acos(1 / maxLoadFactor)
+     * 包线组。
+     * @param maxLoadFactor 升力上限（倍重力）。同时是最大可用坡度的约束： maxBank ≤ acos(1 / maxLoadFactor)
      * @param compRollRateRef 加载补偿的滚转率参考：|rateRoll| 达到此值时补偿完全淡出
-     *                        （防止 360° 横滚时 1/cos 被放大后突然撤销，§3.3 陷阱①）
      */
     public record Limits(
             float maxLoadFactor,
@@ -186,20 +116,19 @@ public record FlightSpec(Aero aero, Handling handling, Limits limits, Ground gro
     }
 
     /**
-     * 地面组（§8）。
-     *
-     * @param frictionRoll     有油门滑跑时每 tick 保留的水平速度比例
-     * @param frictionIdle     收油门滑行时的强摩擦
-     * @param parkingFriction  无人驾驶驻车摩擦
-     * @param steer            前轮转向速率（度/tick）
-     * @param maxPitchDeg      地面最大抬轮角（度）
-     * @param pitchRate        地面抬轮角速率（度/tick）
-     * @param pitchLevel       地面松杆回平增益（仅地面，飞行中绝不自动回正）
-     * @param rotateSpeed      抬轮速度 VR：低于此速度升降舵无力
-     * @param rotateFullSpeed  允许抬满 maxPitchDeg 的速度
-     * @param liftOffSpeed     机轮承重上限：低于此速度升力被钳制
+     * 地面组。
+     * @param frictionRoll 有油门滑跑时每 tick 保留的水平速度比例
+     * @param frictionIdle 收油门滑行时的强摩擦
+     * @param parkingFriction 无人驾驶驻车摩擦
+     * @param steer 前轮转向速率（度/tick）
+     * @param maxPitchDeg 地面最大抬轮角（度）
+     * @param pitchRate 地面抬轮角速率（度/tick）
+     * @param pitchLevel 地面松杆回平增益（仅地面，飞行中绝不自动回正）
+     * @param rotateSpeed 抬轮速度 VR：低于此速度升降舵无力
+     * @param rotateFullSpeed 允许抬满 maxPitchDeg 的速度
+     * @param liftOffSpeed 机轮承重上限：低于此速度升力被钳制
      * @param liftOffReleaseSpeed 离地门完全释放速度（≈VR）
-     * @param thrustScale      地面有效推力系数（轮阻/地面效应总损耗）
+     * @param thrustScale 地面有效推力系数（轮阻/地面效应总损耗）
      */
     public record Ground(
             float frictionRoll,
@@ -219,36 +148,32 @@ public record FlightSpec(Aero aero, Handling handling, Limits limits, Ground gro
     /**
      * 永无止境式固定翼参数组（{@link FlightModel#step} 的唯一物理入口）。
      *
-     * <p>公式口径与 ywzj {@code FixedWingVehicle.tickMove()} 对齐：
-     * <ul>
-     *   <li>推力 = {@code thrust × 油门}，沿机头（地面取水平投影）；</li>
-     *   <li>阻力系数 {@code k = (kMax−kMin)·|sin α| + kMin}，阻力加速度 = {@code v²·k}；</li>
-     *   <li>升力加速度 = {@code v²·k·(liftToDragK·空气密度 + 2·α/αMax)}，不再有失速段；</li>
-     *   <li>三轴角速率 = 杆量 × min(该轴上限定值, 空气密度·v·turnRateBySpeed×上限定值)；</li>
-     *   <li>杆量 = 按键按住时每 tick 累加 step，松杆按坡度/俯仰自动改平（仅手动模式）。</li>
-     * </ul>
+     * 公式口径与 ywzj {@code FixedWingVehicle.tickMove()} 对齐：
+     * - 推力 = {@code thrust × 油门}，沿机头（地面取水平投影）；
+     * - 阻力系数 {@code k = (kMax−kMin)·|sin α| + kMin}，阻力加速度 = {@code v²·k}；
+     * - 升力加速度 = {@code v²·k·(liftToDragK·空气密度 + 2·α/αMax)}，不再有失速段；
+     * - 三轴角速率 = 杆量 × min(该轴上限定值, 空气密度·v·turnRateBySpeed×上限定值)；
+     * - 杆量 = 按键按住时每 tick 累加 step，松杆按坡度/俯仰自动改平（仅手动模式）。
      *
-     * <p>{@code aero}/{@code handling} 组继续保留给 HUD、机动脚本与相机读数，
-     * 但不再参与 step 的受力与角速度积分。
-     *
-     * @param thrust            满油门推力加速度（方块/tick²）
-     * @param thrustK           加力推力倍数（油门仍按 0..1 计，乘在推力上）
-     * @param ceiling           实用升限（方块）：64 格以下空气密度 1，以上按 sqrt 衰减
-     * @param airDragKMin       零迎角阻力系数（方块/tick² per (方块/tick)²）
-     * @param airDragKMax       90° 迎角阻力系数
-     * @param liftToDragK       零迎角升阻比系数（升力 = 阻力 × 此值）
-     * @param angleOfAttackMin  负迎角参考（度）
-     * @param angleOfAttackMax  正迎角参考（度）
-     * @param xRotInputStep     俯仰杆每 tick 步进
-     * @param yRotInputStep     方向舵杆每 tick 步进
-     * @param zRotInputStep     滚转杆每 tick 步进
-     * @param xRotInputDragK    俯仰满杆附加阻力（× airDragKMin）
-     * @param yRotInputDragK    方向舵满杆附加阻力
-     * @param zRotInputDragK    滚转满杆附加阻力
-     * @param turnRateBySpeed   角速率随空速建立系数（ywzj 默认 1/2.5）
-     * @param xTurnRate         满权限俯仰角速率上限（度/tick）
-     * @param yTurnRate         满权限偏航角速率上限（度/tick）
-     * @param zTurnRate         满权限滚转角速率上限（度/tick）
+     * {@code aero}/{@code handling} 组继续保留给 HUD、机动脚本与相机读数，但不再参与 step 的受力与角速度积分。
+     * @param thrust 满油门推力加速度（方块/tick²）
+     * @param thrustK 加力推力倍数（油门仍按 0..1 计，乘在推力上）
+     * @param ceiling 实用升限（方块）：64 格以下空气密度 1，以上按 sqrt 衰减
+     * @param airDragKMin 零迎角阻力系数（方块/tick² per (方块/tick)²）
+     * @param airDragKMax 90° 迎角阻力系数
+     * @param liftToDragK 零迎角升阻比系数（升力 = 阻力 × 此值）
+     * @param angleOfAttackMin 负迎角参考（度）
+     * @param angleOfAttackMax 正迎角参考（度）
+     * @param xRotInputStep 俯仰杆每 tick 步进
+     * @param yRotInputStep 方向舵杆每 tick 步进
+     * @param zRotInputStep 滚转杆每 tick 步进
+     * @param xRotInputDragK 俯仰满杆附加阻力（× airDragKMin）
+     * @param yRotInputDragK 方向舵满杆附加阻力
+     * @param zRotInputDragK 滚转满杆附加阻力
+     * @param turnRateBySpeed 角速率随空速建立系数（ywzj 默认 1/2.5）
+     * @param xTurnRate 满权限俯仰角速率上限（度/tick）
+     * @param yTurnRate 满权限偏航角速率上限（度/tick）
+     * @param zTurnRate 满权限滚转角速率上限（度/tick）
      */
     public record Wing(
             float thrust,
@@ -274,10 +199,8 @@ public record FlightSpec(Aero aero, Handling handling, Limits limits, Ground gro
     /**
      * J-20 的永无止境式固定翼参数（按 ywzj 默认 J-10C 的 JSON 折算）。
      *
-     * <p>ywzj J-10C：thrust 89000N、mass 9750kg、dragK 19.5/78、L/D 3、
-     * turnRate 2.5/3/8、xRotInputStep 0.4。折算到「格/tick²」：
-     * 推力 = 89000/9750/400 = 0.0228，阻力系数 = 19.5/9750 = 0.002。
-     * 与旧表（推力 0.094 / 阻力 0.013 / L/D 0.64）相比，这是手感差异的根源。
+     * ywzj J-10C：thrust 89000N、mass 9750kg、dragK 19.5/78、L/D 3、turnRate 2.5/3/8、xRotInputStep 0.4。折算到「格/tick²」：推力 = 89000/9750/400 = 0.0228，阻力系数 =
+     * 19.5/9750 = 0.002。与旧表（推力 0.094 / 阻力 0.013 / L/D 0.64）相比，这是手感差异的根源。
      */
     private static final Wing WING_J20 = new Wing(
             0.0228F,  // thrust（89000N / 9750kg / 400）
@@ -398,8 +321,8 @@ public record FlightSpec(Aero aero, Handling handling, Limits limits, Ground gro
                     // 2026-11-22 第二轮：上一轮按「转向过快、幅度过大」收敛到
                     // 11.0 / 64 / 4.3（滚转率 / 坡度 / 协调转弯上限），实测又偏钝，
                     // 本轮上调「一些」，取回约 2/3 的差值：
-                    //   滚转率 11.0→12.0（原 12.5），坡度 64→67（原 68），
-                    //   协调转弯上限 4.3→5.0（原 5.2），方向舵偏航 0.60→0.66（原 0.70）。
+                    // 滚转率 11.0→12.0（原 12.5），坡度 64→67（原 68），
+                    // 协调转弯上限 4.3→5.0（原 5.2），方向舵偏航 0.60→0.66（原 0.70）。
                     // 稳定盘旋 ω = g·tanφ/v：67° 时 tanφ 2.05→2.36（+15%），
                     // 半径 −13%；低速段受 rateYawTurnMax 限制，5.0°/t 比 4.3 快 16%。
                     // 67° 需 2.56g，仍在 maxLoadFactor 3.2g 内、低于载荷补偿淡出区 75°。
@@ -447,13 +370,10 @@ public record FlightSpec(Aero aero, Handling handling, Limits limits, Ground gro
     /**
      * F-22「猛禽」的永无止境式固定翼参数（相对 J-20 小幅上调）。
      *
-     * <p>取向：真实 F-22 的推重比、超音速巡航与过失速机动都优于 J-20，但本项目的
-     * 速度带受区块加载与碰撞扫掠限制（3.0~3.4 格/tick），因此只在包线内取
-     * 「略强于 J-20」：推力 +7%、加力倍数 1.52→1.60、极速 3.40→3.50、
-     * 俯仰/滚转/协调转弯上限各 +6~8%、过载 3.2→3.4g。
+     * 取向：真实 F-22 的推重比、超音速巡航与过失速机动都优于 J-20，但本项目的速度带受区块加载与碰撞扫掠限制（3.0~3.4 格/tick），因此只在包线内取「略强于 J-20」：推力 +7%、加力
+     * 倍数 1.52→1.60、极速 3.40→3.50、俯仰/滚转/协调转弯上限各 +6~8%、过载 3.2→3.4g。
      *
-     * <p>⛔ 极速 3.50 仍低于格斗弹 3.60 / 中距弹 3.80 的极速（出膛初速 = 载机速率，
-     * 弹速上限必须高于载机，否则全速发射时导弹反而减速）。
+     * 极速 3.50 仍低于格斗弹 3.60 / 中距弹 3.80 的极速（出膛初速 = 载机速率，弹速上限必须高于载机，否则全速发射时导弹反而减速）。
      */
     private static final Wing WING_F22 = new Wing(
             0.0245F,  // thrust（J-20 0.0228，+7%）
@@ -507,7 +427,7 @@ public record FlightSpec(Aero aero, Handling handling, Limits limits, Ground gro
                     55.0F,    // bankPerSpeed
                     40.0F,    // minBankLimitDeg
                     0.80F,    // bankGain
-                    // ⛔ 不要超过 0.68（满舵滚转率会掉 10%+）
+                    // 不要超过 0.68（满舵滚转率会掉 10%+）
                     0.66F,    // bankDamp
                     10.0F,    // rateRollApproach
                     6.0F,     // rateYawTurnMax
@@ -541,10 +461,8 @@ public record FlightSpec(Aero aero, Handling handling, Limits limits, Ground gro
     /**
      * 滚转控制逻辑分界点（度）。
      *
-     * <p>低于该角度时扰流板（spoiler）与差动平尾联动，滚转权限为满值；
-     * 高于该角度扰流板失效、仅差动平尾生效，滚转率线性下降到
-     * {@link #F14_ROLL_SWEPT_MAX}。这是 F-14 可变后掠翼最显著的操纵差异，
-     * 也是俯冲/高速截击时必须先收翼的气动理由。
+     * 低于该角度时扰流板（spoiler）与差动平尾联动，滚转权限为满值；高于该角度扰流板失效、仅差动平尾生效，滚转率线性下降到 {@link #F14_ROLL_SWEPT_MAX}。这是 F-14 可变后掠翼最显
+     * 著的操纵差异，也是俯冲/高速截击时必须先收翼的气动理由。
      */
     public static final float F14_ROLL_SPLIT_DEG = 57.0F;
     /** 20° 时的滚转率上限（度/tick）：8.5 ≈ 170°/s，对齐 F-14A 实机约 180°/s 的滚转率。 */
@@ -555,35 +473,25 @@ public record FlightSpec(Aero aero, Handling handling, Limits limits, Ground gro
     /**
      * 机型：F-14A「雄猫」（双发双垂尾 / 可变后掠翼 / 舰载截击机）。
      *
-     * <h2>与用户方案的速度重映射（务必先读）</h2>
-     * 方案给的是<b>真实世界量级</b>（军推 220 方块/秒、加力 300 方块/秒）。本项目的
-     * {@link FlightModel#GRAVITY} 是 0.060
-     * 方块/tick²、1 tick = 0.05 s，速度带被刻意压缩到 {@code maxSpeed 3.0~3.4}
-     * 方块/tick（216~245 km/h ≈ 60~68 方块/秒）—— 这是区块加载与碰撞扫掠的安全边界，
-     * 68 方块/秒已是「12 秒飞过 16 个区块」的量级。
+     * 与用户方案的速度重映射（务必先读）
+     * 方案给的是真实世界量级（军推 220 方块/秒、加力 300 方块/秒）。本项目的 {@link FlightModel#GRAVITY} 是 0.060 方块/tick²、1 tick = 0.05 s，速度带被刻意压缩到
+     * {@code maxSpeed 3.0~3.4} 方块/tick（216~245 km/h ≈ 60~68 方块/秒），这是区块加载与碰撞扫掠的安全边界，68 方块/秒已是「12 秒飞过 16 个区块」的量级。
      *
-     * <p>300 方块/秒 = 15 方块/tick，是项目上限的 5 倍，直接照搬会让实体每 tick
-     * 跨越近一个区块，服务端必须先加载再判断碰撞，必然穿墙/掉区块。因此本表
-     * <b>把绝对速度锚定到项目速度带</b>（缩放锚点：加力极速 300 → 2.95 格/tick）：
-     * <table border="1">
-     *   <caption>方案值 → 项目值</caption>
-     *   <tr><th>项目</th><th>方案值</th><th>本表</th><th>换算</th></tr>
-     *   <tr><td>加力极速</td><td>300 方块/秒</td><td>2.95 格/tick</td>
-     *       <td>锚点。略低于 J-20 的 3.00（TF30 推力不足、机体更重）</td></tr>
-     *   <tr><td>军推极速</td><td>220</td><td>2.27</td>
-     *       <td>由 1.69 加力比反解，与方案的 220/300=0.733 同阶（2.27/2.95=0.77）</td></tr>
-     * </table>
-     * <p>2026-11-22 失速模型移除后，方案里的失速速度不再作为机型参数保留。
+     * 300 方块/秒 = 15 方块/tick，是项目上限的 5 倍，直接照搬会让实体每 tick 跨越近一个区块，服务端必须先加载再判断碰撞，必然穿墙/掉区块。因此本表把绝对速度锚定到项目速度带（缩
+     * 放锚点：加力极速 300 → 2.95 格/tick）：
      *
-     * <h2>过载：物理包线与显示分级分离</h2>
-     * 方案要 6.5G 告警 / 7.5G 黑视。项目 {@code maxLoadFactor} 是<b>升力上限</b>
-     * （J-20 = 3.2），数值直接等于 {@code |升力|/重力}，一旦设成 6.5，F-14 在
-     * 2.9 格/tick 下的稳定盘旋半径会缩到 21 格 —— 比重型截击机应有的 45~55 格
-     * 小一半，机动性反超 J-20，与机型定位矛盾。
+     * 方案值 → 项目值：*
+     * - 加力极速，300 方块/秒，2.95 格/tick，锚点。略低于 J-20 的 3.00（TF30 推力不足、机体更重）
+     * - 军推极速，220，2.27，由 1.69 加力比反解，与方案的 220/300=0.733 同阶（2.27/2.95=0.77）
      *
-     * <p>因此物理层取 3.00（略低于 J-20，体现更大翼载），HUD 的 G 值按
-     * ×2.17 的<b>显示系数</b>映射到 6.5G / 7.5G 告警线（{@code F14_G_DISPLAY_SCALE}）。
-     * 显示层不参与物理，符合「表现层不反噬物理」的既有纪律。
+     * 2026-11-22 失速模型移除后，方案里的失速速度不再作为机型参数保留。
+     *
+     * 过载：物理包线与显示分级分离
+     * 方案要 6.5G 告警 / 7.5G 黑视。项目 {@code maxLoadFactor} 是升力上限 （J-20 = 3.2），数值直接等于 {@code |升力|/重力}，一旦设成 6.5，F-14 在 2.9 格/tick 下的稳定盘旋半
+     * 径会缩到 21 格，比重型截击机应有的 45~55 格小一半，机动性反超 J-20，与机型定位矛盾。
+     *
+     * 因此物理层取 3.00（略低于 J-20，体现更大翼载），HUD 的 G 值按 ×2.17 的显示系数映射到 6.5G / 7.5G 告警线（{@code F14_G_DISPLAY_SCALE}）。显示层不参与物理，符合「表现层
+     * 不反噬物理」的既有纪律。
      */
     public static final FlightSpec F14 = new FlightSpec(
             new Aero(
@@ -605,7 +513,7 @@ public record FlightSpec(Aero aero, Handling handling, Limits limits, Ground gro
                     0.90F,    // controlRefSpeed
                     0.35F,    // authorityMin
                     0.42F,    // liftAuthSpeedRef（更重的机体，低速舵效更差）
-                    // ---- 转向机动（2026-11-14 按真实 F-14A 下调）----
+                    // ---- 转向机动----
                     // F-14A 是重型舰载截击机，TF30 推力不足、翼载大，瞬时盘旋约
                     // 18~20°/s、稳定盘旋约 15°/s，滚转率约 180°/s（20° 后掠）。
                     // 旧值（俯仰 40°/s、方向舵 12°/s、坡度 65°）转得比 J-20 还利索，
@@ -639,11 +547,11 @@ public record FlightSpec(Aero aero, Handling handling, Limits limits, Ground gro
                     0.15F,    // pitchLevel
                     // ---- 起飞门限：2026-11-07 修正「抬不起头」----
                     // 初版 rotateSpeed 1.50 高于军推下的地面平衡速度（1.44）：
-                    //   平衡速度 v 满足 T·thrustScale = dragK·v²·cd0 + (1−friction)·v
-                    //   0.077×0.50 = 0.015v² + 0.005v → v ≈ 1.44 < 1.50
+                    // 平衡速度 v 满足 T·thrustScale = dragK·v²·cd0 + (1−friction)·v
+                    // 0.077×0.50 = 0.015v² + 0.005v → v ≈ 1.44 < 1.50
                     // 于是「不开加力就永远达不到抬轮速度」，玩家体感是飞机滑跑到
                     // 头也不抬头。现在 thrustScale 提到 0.58（地面有效推力 +16%）、
-                    // rotateSpeed 降到 1.38，平衡速度 1.57 —— 军推即可离地。
+                    // rotateSpeed 降到 1.38，平衡速度 1.57，军推即可离地。
                     // 加力时平衡速度 2.09，仍留有大余量。
                     1.38F,    // rotateSpeed（VR）
                     1.50F,    // rotateFullSpeed
@@ -655,10 +563,8 @@ public record FlightSpec(Aero aero, Handling handling, Limits limits, Ground gro
     /**
      * 后掠角 → 气动参数表（F-14 唯一入口）。
      *
-     * <p>线性插值，锚点只有 20°（{@link #F14}）与 68°（{@link #F14_SWEPT}）两条，
-     * 中间构型全部由 {@link net.minecraft.util.Mth#lerp} 生成。滚转率在
-     * {@link #F14_ROLL_SPLIT_DEG} 处有<b>折点</b>（扰流板失效），不是一条直线。
-     *
+     * 线性插值，锚点只有 20°（{@link #F14}）与 68°（{@link #F14_SWEPT}）两条，中间构型全部由 {@link net.minecraft.util.Mth#lerp} 生成。滚转率在
+     * {@link #F14_ROLL_SPLIT_DEG} 处有折点（扰流板失效），不是一条直线。
      * @param sweepDeg 当前后掠角（度）；超出 20~68 一律按端点处理
      */
     public static FlightSpec f14(float sweepDeg) {
@@ -725,18 +631,14 @@ public record FlightSpec(Aero aero, Handling handling, Limits limits, Ground gro
     }
 
     /**
-     * F-14 完全后掠（68°）构型。只由 {@link #f14(float)} 使用 —— 与 {@link #F14}
-     * 成对出现，两者的插值就是整条变后掠包线。
+     * F-14 完全后掠（68°）构型。只由 {@link #f14(float)} 使用，与 {@link #F14} 成对出现，两者的插值就是整条变后掠包线。
      *
-     * <p>关键差异（全部由 cos(Λ) 的升力损失推出，不是手感调参）：
-     * <ul>
-     *   <li>liftK 0.133 → <b>0.0448</b>：升力线斜率随 cos(68°) 掉到 0.375 倍，
-     *       升力能力同步大幅下降（中间构型线性插值）；</li>
-     *   <li>inducedK 0.045 → <b>0.070</b>：有效展弦比随翼展收缩而下降；</li>
-     *   <li>cd0 0.030 → <b>0.028</b>：湿面积略减（高速截击构型的真实收益）；</li>
-     *   <li>maxLoadFactor 3.00 → <b>2.60</b>：高后掠时结构限制收紧；</li>
-     *   <li>maxBankDeg 60 → <b>50</b>：滚转权限下降连带限制可用坡度。</li>
-     * </ul>
+     * 关键差异（全部由 cos(Λ) 的升力损失推出，不是手感调参）：
+     * - liftK 0.133 → 0.0448：升力线斜率随 cos(68°) 掉到 0.375 倍，升力能力同步大幅下降（中间构型线性插值）；
+     * - inducedK 0.045 → 0.070：有效展弦比随翼展收缩而下降；
+     * - cd0 0.030 → 0.028：湿面积略减（高速截击构型的真实收益）；
+     * - maxLoadFactor 3.00 → 2.60：高后掠时结构限制收紧；
+     * - maxBankDeg 60 → 50：滚转权限下降连带限制可用坡度。
      */
     public static final FlightSpec F14_SWEPT = new FlightSpec(
             new Aero(

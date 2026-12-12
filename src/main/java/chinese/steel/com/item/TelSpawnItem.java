@@ -19,8 +19,7 @@ import java.util.List;
 /**
  * 洲际导弹发射车召唤物品：右键方块生成一台 {@link TelLauncherEntity}。
  *
- * <p>车头朝向 = 玩家朝向（模型 −Z 为车头，与实体 yaw 的原版约定一致）。
- * 生成位置抬升 0.05 格，避免与地面方块共面导致首 tick 卡进地里。
+ * 车头朝向 = 玩家朝向（模型 −Z 为车头，与实体 yaw 的原版约定一致）。生成位置抬升 0.05 格，避免与地面方块共面导致首 tick 卡进地里。
  */
 public class TelSpawnItem extends Item {
 

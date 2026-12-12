@@ -23,18 +23,16 @@ import org.joml.Quaternionf;
 /**
  * F-22 渲染器（{@code tools/bake_f22.py} 烘焙的 16 部件网格）。
  *
- * <pre>
  *   机体     body（不透明 cutout）+ interior（座舱内饰，同一张贴图）
  *   舵面     stabL/R 随俯仰、rudderL/R 随滚转、flapL/R 随俯仰（绕各自烘焙枢轴）
- *   起落架   放下原样绘制；收起 = 折叠 + 内收，完全收起后<b>不绘制</b>
+ *   起落架   放下原样绘制；收起 = 折叠 + 内收，完全收起后不绘制
  *            （源模型没有轮舱内腔，画进去必然穿模）
  *   武器舱   bayMainL/R（机腹，铰链在外缘）与 baySideL/R（机身侧，铰链在下缘）
  *            按服务端同步的开合目标位做客户端动画；主舱中距弹始终绘制
  *            （舱门关闭时被门板遮住），侧舱格斗弹仅在侧舱门打开时绘制
  *   座舱盖   canopy（UV 已重映射到专用玻璃 texel）单独半透明 pass，最后画
- * </pre>
  *
- * <p>旋转一律 {@code translate(p) → rotate → translate(−p)}，轴与枢轴来自烘焙文件。
+ * 旋转一律 {@code translate(p) → rotate → translate(−p)}，轴与枢轴来自烘焙文件。
  */
 public class F22Renderer extends EntityRenderer<F22Entity> {
 
@@ -53,8 +51,7 @@ public class F22Renderer extends EntityRenderer<F22Entity> {
     private static final float BAY_MAIN_OPEN_DEG = 95.0F;
     private static final float BAY_SIDE_OPEN_DEG = 100.0F;
     /**
-     * 舱门动画每帧逼近量：服务端开门 8 tick（0.4 s），
-     * 60fps 下 0.4 s ≈ 24 帧 ⇒ 每帧 1/24 ≈ 0.042，取 0.045 让动画略快于逻辑门限。
+     * 舱门动画每帧逼近量：服务端开门 8 tick（0.4 s），60fps 下 0.4 s ≈ 24 帧 ⇒ 每帧 1/24 ≈ 0.042，取 0.045 让动画略快于逻辑门限。
      */
     private static final float BAY_ANIM_STEP = 0.045F;
 
@@ -112,7 +109,7 @@ public class F22Renderer extends EntityRenderer<F22Entity> {
         }
         // 残骸外观：进度化烧焦 / 烧穿 / 自发光热区 + 区域解体（详见 IcbmMesh.setWreckMode）
         IcbmMesh.setWreckMode(entity);
-        // ⚠️ 不透明 / 半透明 VertexConsumer 的获取顺序决定 flush 顺序：半透明必须最后创建。
+        // 不透明 / 半透明 VertexConsumer 的获取顺序决定 flush 顺序：半透明必须最后创建。
         VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(mesh.texture()));
 
         pose.pushPose();
@@ -129,8 +126,8 @@ public class F22Renderer extends EntityRenderer<F22Entity> {
         }
 
         // ---- 解体碎片：被撕开的翼面用同一份几何单独绘制 ----
-        // ⚠️ 必须紧跟 body/interior：后面切贴图（内埋弹）或切半透明（座舱玻璃）都会
-        //    触发 endBatch，届时这个 VertexConsumer 已复位，再写就画不出来。
+        // 必须紧跟 body/interior：后面切贴图（内埋弹）或切半透明（座舱玻璃）都会
+        // 触发 endBatch，届时这个 VertexConsumer 已复位，再写就画不出来。
         chinese.steel.com.client.fx.WreckShell.draw(entity, mesh, pose, vc, packedLight, partialTicks);
 
         // ---- 舵面：平尾随俯仰、方向舵随滚转、襟副翼随俯仰 ----
@@ -201,7 +198,7 @@ public class F22Renderer extends EntityRenderer<F22Entity> {
         }
 
         // ---- 光影阴影代理：只在 Iris shadow pass 执行（主渲染路径直接返回）----
-        // ⚠️ 必须在 popPose 之前调用：代理需要与机体同一份模型空间 pose。
+        // 必须在 popPose 之前调用：代理需要与机体同一份模型空间 pose。
         chinese.steel.com.client.fx.J20FlameFx.emitShadowProxy(entity, pose, buffers);
 
         pose.popPose();
@@ -241,15 +238,10 @@ public class F22Renderer extends EntityRenderer<F22Entity> {
 
     /**
      * 内埋导弹渲染：逐槽按该槽实际装填的弹种选网格、按该槽的挂点绘制。
+     * - 主舱中距弹通道（槽 2..7）：始终绘制，舱门关闭时被门板自然遮住；
+     * - 侧舱格斗弹通道（槽 0..1）：仅在侧舱门打开时绘制（门后没有开口，关闭时画在门板外侧会读成外挂）。
      *
-     * <ul>
-     *   <li><b>主舱中距弹通道（槽 2..7）</b>：始终绘制 —— 舱门关闭时被门板自然遮住；</li>
-     *   <li><b>侧舱格斗弹通道（槽 0..1）</b>：仅在侧舱门打开时绘制（门后没有开口，
-     *       关闭时画在门板外侧会读成外挂）。</li>
-     * </ul>
-     *
-     * <p>弹种来自同步槽 {@code DATA_SLOT_KINDS}，挂点来自
-     * {@link F22Stations#SLOT_STATIONS} 的同一行 —— 发射走的是同一张表。
+     * 弹种来自同步槽 {@code DATA_SLOT_KINDS}，挂点来自 {@link F22Stations#SLOT_STATIONS} 的同一行，发射走的是同一张表。
      */
     private static void drawBayOrdnance(F22Entity entity, PoseStack pose,
                                         MultiBufferSource buffers, int light) {

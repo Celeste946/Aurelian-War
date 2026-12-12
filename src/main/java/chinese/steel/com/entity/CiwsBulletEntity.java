@@ -21,32 +21,19 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * <b>近防炮 30mm 曳光弹</b>（Type-1130 实体弹丸，参考 SuperbWarfare 卓越前线
- * {@code FastThrowableProjectile} 家族的实体弹做法）。
+ * 近防炮 30mm 曳光弹（Type-1130 实体弹丸，参考 SuperbWarfare 卓越前线 {@code FastThrowableProjectile} 家族的实体弹做法）。
  *
- * <h2>为什么改成实体弹</h2>
- * 旧实现是「统计命中」：服务端按 {@code HIT_CHANCE} 掷骰直接扣血，客户端用
- * {@code BallisticSolver} 重建一条<b>假的</b>抛物线当曳光 —— 曳光永远打在弹道上，
- * 看不出脱靶，命中与画面无关。现在换成真实弹丸：
+ * 旧实现是「统计命中」：服务端按 {@code HIT_CHANCE} 掷骰直接扣血，客户端用 {@code BallisticSolver} 重建一条假的抛物线当曳光，曳光永远打在弹道上，看不出脱靶，命中与画面无关。现在换
+ * 成真实弹丸：
+ * - 物理积分与解算器严格同式：半隐式欧拉 {@code dt = 1/8 tick}、二次阻力 {@code a = -k·|v|·v}、重力 {@code g}，全部直接引用 {@link BallisticSolver#SUBSTEPS}/{@code DT} 与
+ * {@link Type1130Entity#BALLISTICS}，炮塔瞄哪，弹就真飞哪；
+ * - 命中率从物理里长出来：出膛带小锥散布（±0.6°），命中概率 = 散布 × 目标尺寸 × 距离的自然函数（近处稳、远处散），不再有写死的 0.88 / 0.18，打导弹看运气、打近处怪很稳，这正是近
+ * 防炮该有的手感；
+ * - 扫掠碰撞：4.4 格/tick 的弹速下逐 tick 点检会穿过 0.6 格宽的弹体，所以用「上一位置 → 本位置」线段对目标包围盒做 {@code AABB.clip} 求交（与解算器同源的外弹道保证提前点一致）；
+ * - 弹着特效服务端播（SW Grapeshot 同款）：方块碎屑沿命中面法向喷出 + 烟团，金属面带火花与金属声；命中实体喷会心火花；入水即熄（溅水花）。音效按概率节流，20 发/s 的射速下逐发播会糊
+ * 成噪音墙（与机炮同一教训）。
  *
- * <ul>
- *   <li><b>物理积分与解算器严格同式</b>：半隐式欧拉 {@code dt = 1/8 tick}、
- *       二次阻力 {@code a = -k·|v|·v}、重力 {@code g}，全部直接引用
- *       {@link BallisticSolver#SUBSTEPS}/{@code DT} 与
- *       {@link Type1130Entity#BALLISTICS} —— 炮塔瞄哪，弹就真飞哪；</li>
- *   <li><b>命中率从物理里长出来</b>：出膛带小锥散布（±0.6°），命中概率 =
- *       散布 × 目标尺寸 × 距离的自然函数（近处稳、远处散），不再有写死的
- *       0.88 / 0.18 —— 打导弹看运气、打近处怪很稳，这正是近防炮该有的手感；</li>
- *   <li><b>扫掠碰撞</b>：4.4 格/tick 的弹速下逐 tick 点检会穿过 0.6 格宽的弹体，
- *       所以用「上一位置 → 本位置」线段对目标包围盒做 {@code AABB.clip} 求交
- *       （与解算器同源的外弹道保证提前点一致）；</li>
- *   <li><b>弹着特效服务端播</b>（SW Grapeshot 同款）：方块碎屑沿命中面法向喷出 +
- *       烟团，金属面带火花与金属声；命中实体喷会心火花；入水即熄（溅水花）。
- *       音效按概率节流 —— 20 发/s 的射速下逐发播会糊成噪音墙（与机炮同一教训）。</li>
- * </ul>
- *
- * <p>物理两端各算一份（与 {@link AircraftRocketEntity} 同约定）：客户端拿原版
- * 生成包里的初速自行复算轨迹画曳光（见 {@code CiwsBulletFx}），命中结算只在服务端。
+ * 物理两端各算一份（与 {@link AircraftRocketEntity} 同约定）：客户端拿原版生成包里的初速自行复算轨迹画曳光（见 {@code CiwsBulletFx}），命中结算只在服务端。
  */
 public class CiwsBulletEntity extends Entity {
 
@@ -79,8 +66,7 @@ public class CiwsBulletEntity extends Entity {
     /**
      * 出膛：位置 = 炮口，速度 = 方向 × 初速（方向已含散布）。
      *
-     * <p>物理参数从 {@code Type1130Entity.BALLISTICS} 注入而不是写死 ——
-     * 弹丸永远和炮塔解算用的是同一份 {@link BallisticParams}。
+     * 物理参数从 {@code Type1130Entity.BALLISTICS} 注入而不是写死，弹丸永远和炮塔解算用的是同一份 {@link BallisticParams}。
      */
     public CiwsBulletEntity(Level level, Entity owner, Vec3 origin, Vec3 dirArg,
                             BallisticParams ballistics, float damage) {
@@ -171,8 +157,7 @@ public class CiwsBulletEntity extends Entity {
     /**
      * 目标的命中接受半径（格）= 包围盒半宽（下限 0.3）+ 弹径/引信余量。
      *
-     * <p>扫掠碰撞与炮塔的「命中可行性门控」共用这一个定义，保证
-     * 「炮塔认为打得到」和「弹真打得中」是同一套几何。
+     * 扫掠碰撞与炮塔的「命中可行性门控」共用这一个定义，保证「炮塔认为打得到」和「弹真打得中」是同一套几何。
      */
     public static double acceptanceRadius(Entity target) {
         return Math.max(MIN_ACCEPT_RADIUS, target.getBbWidth() * 0.5D) + HIT_INFLATE;
@@ -207,10 +192,7 @@ public class CiwsBulletEntity extends Entity {
         return best;
     }
 
-    /**
-     * 弹着实体：命中火花改走事件总线（载具/导弹按金属面出火花雨，生物按未知表面）；
-     * 导弹目标走结构削减（不打爆、不触发核爆）。
-     */
+    /** 弹着实体：命中火花改走事件总线（载具/导弹按金属面出火花雨，生物按未知表面）；导弹目标走结构削减（不打爆、不触发核爆）。 */
     private void impactEntity(ServerLevel sl, Entity target, Vec3 at) {
         byte surface = target instanceof IcbmMissileEntity
                 || target instanceof AbstractAircraftEntity
@@ -234,12 +216,10 @@ public class CiwsBulletEntity extends Entity {
     }
 
     /**
-     * 弹着方块：<b>表现改走事件总线</b>（碎屑 / 尘土 / 火花 / 焦痕全部由客户端按表面分档生成），
-     * 服务端只保留金属弹着音。
+     * 弹着方块：表现改走事件总线（碎屑 / 尘土 / 火花 / 焦痕全部由客户端按表面分档生成），服务端只保留金属弹着音。
      *
-     * <p>旧实现是 4 组 BLOCK 碎屑 + 1 缕 SMOKE + 金属面 3 个 CRIT，全部走
-     * {@code sendParticles} —— 它只发给 32 格内的玩家，而近防炮交战半径 180 格，
-     * 所以弹着点在画面上几乎不存在（只有曳光飞进地里消失）。
+     * 旧实现是 4 组 BLOCK 碎屑 + 1 缕 SMOKE + 金属面 3 个 CRIT，全部走 {@code sendParticles}，它只发给 32 格内的玩家，而近防炮交战半径 180 格，所以弹着点在画面上几乎不存在（
+     * 只有曳光飞进地里消失）。
      */
     private void impactBlock(ServerLevel sl, BlockHitResult hit) {
         BlockPos pos = hit.getBlockPos();
@@ -275,10 +255,8 @@ public class CiwsBulletEntity extends Entity {
     /**
      * 渲染半径放宽到与实体追踪范围一致（16 区块 = 256 格）。
      *
-     * <p>0.12³ 的 AABB 按原版「包围盒 × 64」只有 ~8 格渲染半径；且追踪范围必须
-     * 覆盖交战半径（180 格）之外的一段弹道余量 —— 旧值 8 区块（128 格）会让远距离
-     * 交火的曳光在半空中集体消失（2026-11-14 用户反馈「曳光看不到远距离」）。
-     * 与注册处 {@code clientTrackingRange(16)} 保持一致，改一处记得同步另一处。
+     * 0.12³ 的 AABB 按原版「包围盒 × 64」只有 ~8 格渲染半径；且追踪范围必须覆盖交战半径（180 格）之外的一段弹道余量，旧值 8 区块（128 格）会让远距离交火的曳光在半空中集体消失
+     * 。与注册处 {@code clientTrackingRange(16)} 保持一致，改一处记得同步另一处。
      */
     @Override
     public boolean shouldRenderAtSqrDistance(double distance) {

@@ -33,32 +33,29 @@ import net.minecraft.world.phys.Vec3;
 import java.util.List;
 
 /**
- * <b>航空器公共基类</b>：载员 / 血量 / 同步 / 撞击结算 / 下机末态同步。
+ * 航空器公共基类：载员、血量、同步、撞击结算、下机末态同步。
  *
- * <h2>为什么客户端权威位置</h2>
- * 与原版船、矿车以及本包的 {@link TelLauncherEntity} 同一条链路：本地驾驶员由客户端
- * 逐 tick 预测移动，位置经 {@code ServerboundMoveVehiclePacket} 同步；服务端不重复
- * 积分位移（否则两端互相拉扯，表现为抖动/移不动）。服务端负责的是<b>标量飞行状态</b>
- * （速度、垂直速度、旋翼转速、起落架/弹舱、姿态角）与<b>武器/伤害</b>——这些由同一份
- * 输入确定性积分，两端不会分叉。
+ * 与原版船、矿车以及本包的 {@link TelLauncherEntity} 走同一条链路：本地驾驶员由客户端逐 tick
+ * 预测位移，经 {@code ServerboundMoveVehiclePacket} 上报，服务端不重复积分位移，否则两端互相
+ * 拉扯，表现为抖动或推不动。服务端负责标量飞行状态（速度、垂直速度、旋翼转速、起落架与弹舱、
+ * 姿态角）以及武器与伤害，这些由同一份输入确定性积分，两端不会分叉。
  *
- * <h2>离机为什么还要回传末态</h2>
- * 客户端权威不等于服务端副本实时：载具包天然慢 1~2 tick。离机那一刻如果直接让服务端
- * 从自己的副本继续无人物理，玩家会看到机体先瞬移回「身后」再坠落/滑行。因此客户端在
- * {@code DismountIntentPayload} 之前发送 {@code VehicleParkPayload}，服务端先
- * {@link #adoptParkState} 再执行停骑与落点；客户端随后用 ack 解除驻机保护。
- * 详见 {@code VehicleParkPayload} 的类注释。
+ * 下机末态
+ * 载具包天然慢 1~2 tick。离机时若让服务端直接从自己的副本继续无人物理，玩家会看到机体先弹回
+ * 身后再坠落或滑行。客户端因此在 {@code DismountIntentPayload} 之前发
+ * {@code VehicleParkPayload}，服务端先 {@link #adoptParkState} 再执行停骑与落点，客户端随后用
+ * ack 解除驻机保护，详见该类注释。
  *
- * <h2>姿态为什么同步而不是本地算</h2>
- * 俯仰/滚转只影响渲染，但旁观者也要看到「它在压坡度转弯」。因此姿态进同步字段，
- * 本地驾驶员例外：直接用本地积分值，避免 20Hz 同步 + 插值带来 50~100ms 手感延迟。
- * {@link #sampleRenderState()} 每 tick 采样一次 prev/cur，渲染按 partialTicks 插值。
+ * 姿态同步
+ * 俯仰与滚转只影响渲染，但旁观者也要看到压坡度转弯，所以姿态进同步字段。本地驾驶员例外，直接用
+ * 本地积分值，避免 20Hz 同步加插值带来的 50~100ms 延迟。{@link #sampleRenderState()} 每 tick
+ * 采样 prev/cur，渲染按 partialTicks 插值。
  *
- * <h2>撞击</h2>
- * 水平撞击无法由服务端从载具包反推（位置是客户端权威的，服务端只看到「没动」），
- * 所以客户端在本地 {@code move()} 报告 {@code horizontalCollision} 后上报
- * {@link AircraftControlPayload#ACT_IMPACT}；服务端钳制数值后按速度结算伤害。
- * 垂直撞击（硬着陆）两端都能从自己积分的垂直速度判断，服务端自行结算，不信任客户端。
+ * 撞击
+ * 水平撞击无法由服务端从载具包反推，因为位置是客户端权威的，服务端只看到没动。客户端因此在本地
+ * {@code move()} 报告 {@code horizontalCollision} 后上报 {@link AircraftControlPayload#ACT_IMPACT}，
+ * 服务端钳制数值后按速度结算伤害。垂直撞击（硬着陆）两端都能从自己积分的垂直速度判断，服务端
+ * 自行结算，不采信客户端。
  */
 public abstract class AbstractAircraftEntity extends Entity
         implements AircraftService, RadarSignature, ParkableVehicle,
@@ -67,9 +64,8 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * AI 驾驶标志（服务端）。
      *
-     * <p>与「驾驶位有没有玩家」并列使用：{@code piloted = 玩家乘客 != null || aiPiloted}。
-     * 之所以不能只靠「有没有乘客」，见 {@code BotPilot} 类注释：AI 没有客户端，
-     * 位置上报/镜像那条链路对它是死路，必须走服务端权威积分。
+     * 与「驾驶位有没有玩家」并列使用：{@code piloted = 玩家乘客!= null || aiPiloted}。之所以不能只靠「有没有乘客」，见 {@code BotPilot} 类注释：AI 没有客户端，位置上报/镜像那
+     * 条链路对它是死路，必须走服务端权威积分。
      */
     private boolean aiPiloted;
 
@@ -91,9 +87,8 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * AI 写入本 tick 的三轴杆量（AH-64 / B-2）。
      *
-     * <p>这三根轴就是玩家按键的等价物：{@code throttle} = W/S、{@code steer} = A/D、
-     * {@code collective} = Space/Ctrl。写入后由各自的 {@code flightStep} 解释成姿态目标 ——
-     * AI 不碰姿态、不碰速度。
+     * 这三根轴就是玩家按键的等价物：{@code throttle} = W/S、{@code steer} = A/D、{@code collective} = Space/Ctrl。写入后由各自的 {@code flightStep} 解释成姿态目标，AI 不
+     * 碰姿态、不碰速度。
      */
     @Override
     public void botWriteAxes(float throttle, float steer, float collective) {
@@ -115,10 +110,8 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 驾驶位归属：坐在驾驶位的乘客实体 id（0 = 无人驾驶）。
      *
-     * <p>同步到客户端不是为了显示，而是因为<b>座位定位两端都要算</b>：
-     * {@code positionRider} 在客户端也会跑（乘客的平滑跟随），它必须知道谁是驾驶员、
-     * 谁是副驾驶。用「乘客表首位」推断时，双座机上「飞行员先下、武器官留下」会让
-     * 武器官顶上首位、被两端同时误判成新驾驶员。
+     * 同步到客户端不是为了显示，而是因为座位定位两端都要算：{@code positionRider} 在客户端也会跑（乘客的平滑跟随），它必须知道谁是驾驶员、谁是副驾驶。用「乘客表首位」推断时，双
+     * 座机上「飞行员先下、武器官留下」会让武器官顶上首位、被两端同时误判成新驾驶员。
      */
     protected static final EntityDataAccessor<Integer> DATA_PILOT =
             SynchedEntityData.defineId(AbstractAircraftEntity.class, EntityDataSerializers.INT);
@@ -154,12 +147,10 @@ public abstract class AbstractAircraftEntity extends Entity
             SynchedEntityData.defineId(AbstractAircraftEntity.class, EntityDataSerializers.INT);
 
     /**
-     * 本地驾驶输入（由客户端 {@code IcbmClient} 每 tick 写入<b>当前驾驶的机体</b>）。
+     * 本地驾驶输入（由客户端 {@code IcbmClient} 每 tick 写入当前驾驶的机体）。
      *
-     * <p>实例字段：读取点（{@link #flightStep} 调用处）有 {@code isLocalDriver()}
-     * 守卫，只有本地驾驶员的机体会消费这些值。改成实例字段是为了避免静态实现
-     * 在「同 tick 换乘另一台载具」时把上一台的油门/杆量泄漏给新机体
-     * （静态 Map 按类型共享所有实例）。
+     * 实例字段：读取点（{@link #flightStep} 调用处）有 {@code isLocalDriver()} 守卫，只有本地驾驶员的机体会消费这些值。改成实例字段是为了避免静态实现在「同 tick 换乘另一台载
+     * 具」时把上一台的油门/杆量泄漏给新机体（静态 Map 按类型共享所有实例）。
      */
     public float clientThrottle;
     public float clientSteer;
@@ -209,20 +200,18 @@ public abstract class AbstractAircraftEntity extends Entity
     private static final double NOSE_REACH = 1.6D;
 
     /**
-     * 速度矢量（格/tick）—— 卓越前线那套「动量」飞行模型的唯一状态量。
+     * 速度矢量（格/tick），卓越前线那套「动量」飞行模型的唯一状态量。
      *
-     * <p>不再维护「前向速度 + 垂直速度」两个标量：升力沿机体上方向、推力沿机头方向，
-     * 阻力对各轴分别衰减，姿态一变速度就跟着弯 —— 这才是直升机/固定翼的手感来源。
-     * 前向速度、垂直速度都由它投影得到（{@link #forwardSpeed()} / {@link #verticalSpeed()}）。
+     * 不再维护「前向速度 + 垂直速度」两个标量：升力沿机体上方向、推力沿机头方向，阻力对各轴分别衰减，姿态一变速度就跟着弯，这才是直升机/固定翼的手感来源。前向速度、垂直速度都由它
+     * 投影得到（{@link #forwardSpeed()} / {@link #verticalSpeed()}）。
      */
     protected Vec3 velocity = Vec3.ZERO;
 
     /**
      * 雷达隐身状态（惰性构造）。
      *
-     * <p>AH-64 / B-2 不具备主动隐身（{@code capable = false}），但基础 RCS 差异很大：
-     * 直升机旋翼是强反射体（8.0），飞翼轰炸机只有 0.9。惰性构造让
-     * {@link #baseRcsForRadar()} 能在子类覆盖后再被读到，避免在基类构造期调用虚方法。
+     * AH-64 / B-2 不具备主动隐身（{@code capable = false}），但基础 RCS 差异很大：直升机旋翼是强反射体（8.0），飞翼轰炸机只有 0.9。惰性构造让 {@link #baseRcsForRadar()} 能
+     * 在子类覆盖后再被读到，避免在基类构造期调用虚方法。
      */
     private StealthState stealthState;
 
@@ -246,7 +235,7 @@ public abstract class AbstractAircraftEntity extends Entity
 
     /** 服务端：下机后冻结无人物理，等待客户端最终末态（见 {@link #adoptParkState}）。 */
     private int parkHoldTicks;
-    /** 本次离机是否已经布防过「等待最终末态」——避免 onPilotLeft 被调用两次时重置冷却。 */
+    /** 本次离机是否已经布防过「等待最终末态」，避免 onPilotLeft 被调用两次时重置冷却。 */
     private boolean parkHoldArmed;
 
     // ---- 着陆驻机（与 F-14 / J-20 同构）----
@@ -262,9 +251,8 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 客户端：已发送离机意图，等待「乘客包」到达。
      *
-     * <p>期间冻结本地预测（{@link #clientMove()}），并继续丢弃服务端旧位置包。
-     * 意图里上报的是发意图那一刻的坐标；若客户端继续本地积分，停止预测时
-     * 会比服务端多飞 1~3 tick，切回服务端坐标的瞬间就是向后拉回/瞬移。
+     * 期间冻结本地预测（{@link #clientMove()}），并继续丢弃服务端旧位置包。意图里上报的是发意图那一刻的坐标；若客户端继续本地积分，停止预测时会比服务端多飞 1~3 tick，切回服务端
+     * 坐标的瞬间就是向后拉回/瞬移。
      */
     private boolean dismountPending;
     private int dismountPendingTicks;
@@ -278,12 +266,10 @@ public abstract class AbstractAircraftEntity extends Entity
     }
 
     /**
-     * 服务端调用：离机意图已经携带最终末态，后续驻机报文（客户端在下一 tick
-     * 还会补发一帧 {@code VehicleParkPayload}）<b>不得再采纳</b>。
+     * 服务端调用：离机意图已经携带最终末态，后续驻机报文（客户端在下一 tick 还会补发一帧 {@code VehicleParkPayload}）不得再采纳。
      *
-     * <p>那一帧用的是「离机前」捕获的旧快照；无人物理已经开始推进后再采纳它，
-     * 会把机体拽回离机点 —— 空中高速离机时就是明显的倒退/瞬移。
-     * 校验失败走既有分支：回执带上服务端真实位置，客户端只解除驻机保护、不改坐标。
+     * 那一帧用的是「离机前」捕获的旧快照；无人物理已经开始推进后再采纳它，会把机体拽回离机点，空中高速离机时就是明显的倒退/瞬移。校验失败走既有分支：回执带上服务端真实位置，客户端
+     * 只解除驻机保护、不改坐标。
      */
     public void invalidateParkReports() {
         if (this.level().isClientSide) {
@@ -326,8 +312,7 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 初始起落架状态（0 = 放下，1 = 收起）。默认 1（收起）。
      *
-     * <p>该值只有消费方才有意义：起落架固定、渲染不读取的机型（如 AH-64）
-     * 无需覆写；地面滑跑/起飞需要放下起落架的机型（如 B-2）覆写返回 0。
+     * 该值只有消费方才有意义：起落架固定、渲染不读取的机型（如 AH-64）无需覆写；地面滑跑/起飞需要放下起落架的机型（如 B-2）覆写返回 0。
      */
     protected float initialGear() {
         return 1.0F;
@@ -335,9 +320,8 @@ public abstract class AbstractAircraftEntity extends Entity
 
     /**
      * 一 tick 的飞行积分：只更新标量状态（速度/垂直速度/转速/姿态），不做位移。
-     *
-     * @param throttle   前向油门
-     * @param steer      航向（正 = 左转）
+     * @param throttle 前向油门
+     * @param steer 航向（正 = 左转）
      * @param collective 总距 / 俯仰配平
      */
     protected abstract void flightStep(float throttle, float steer, float collective);
@@ -453,17 +437,17 @@ public abstract class AbstractAircraftEntity extends Entity
         return this.power;
     }
 
-    /** 本地姿态俯仰（度）—— 客户端下机末态回传用。 */
+    /** 本地姿态俯仰（度），客户端下机末态回传用。 */
     public float localPitch() {
         return this.pitchLocal;
     }
 
-    /** 本地姿态滚转（度）—— 客户端下机末态回传用。 */
+    /** 本地姿态滚转（度），客户端下机末态回传用。 */
     public float localRoll() {
         return this.rollLocal;
     }
 
-    /** 本地权威速度（格/tick）—— 客户端下机末态回传用。 */
+    /** 本地权威速度（格/tick），客户端下机末态回传用。 */
     public Vec3 velocity() {
         return this.velocity;
     }
@@ -595,10 +579,7 @@ public abstract class AbstractAircraftEntity extends Entity
         this.sampleRenderState();
     }
 
-    /**
-     * 客户端预测位移。只有本地驾驶员走这里——别人驾驶的同一台机器只读服务端位置包，
-     * 否则会和网络同步打架。
-     */
+    /** 客户端预测位移。只有本地驾驶员走这里，别人驾驶的同一台机器只读服务端位置包，否则会和网络同步打架。 */
     private void clientMove() {
         if (!this.level().isLoaded(this.blockPosition())) {
             return;
@@ -654,10 +635,10 @@ public abstract class AbstractAircraftEntity extends Entity
             this.flightStep(throttle, steer, collective);
 
             // ---- 位置权威分流（三态，不是两态）----
-            //   玩家驾驶：位置由客户端载具包同步，服务端只跑 step 拿速度/碰撞；
-            //   AI 驾驶：没有客户端可同步，服务端必须自己落位移（与无人物理同一条
-            //            move 通道，但不做速度衰减 —— 它还要飞）；
-            //   无人：先按 smoothstep 衰减水平速度，再自然放下。
+            // 玩家驾驶：位置由客户端载具包同步，服务端只跑 step 拿速度/碰撞；
+            // AI 驾驶：没有客户端可同步，服务端必须自己落位移（与无人物理同一条
+            // move 通道，但不做速度衰减，它还要飞）；
+            // 无人：先按 smoothstep 衰减水平速度，再自然放下。
             if (this.aiPiloted && this.level().isLoaded(this.blockPosition())) {
                 Vec3 motion = this.desiredMotion();
                 this.vyBeforeMove = this.velocity.y;
@@ -690,9 +671,7 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 每秒结算一次燃油/电力消耗。
      *
-     * <p>只看转速不看「有没有人坐」：熄火停放的飞机不会掉油，
-     * 而旋翼/发动机还在转（无人滑翔、下机未停稳）仍会继续耗油。
-     * AI 演示机不耗油（否则飞 15 分钟就断油掉下来）。
+     * 只看转速不看「有没有人坐」：熄火停放的飞机不会掉油，而旋翼/发动机还在转（无人滑翔、下机未停稳）仍会继续耗油。AI 演示机不耗油（否则飞 15 分钟就断油掉下来）。
      */
     private void tickResources() {
         if (this.aiPiloted
@@ -707,13 +686,10 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 着陆驻机判定（服务端，每 tick；与 F-14 / J-20 同构）。
      *
-     * <p>无人机体踩在方块上且连续 {@value #GROUND_REST_TICKS} tick 基本静止后锁定：
-     * 速度清零、无人物理停止、离机速度衰减取消，并<b>广播一次最终位置</b>。
+     * 无人机体踩在方块上且连续 {@value #GROUND_REST_TICKS} tick 基本静止后锁定：速度清零、无人物理停止、离机速度衰减取消，并广播一次最终位置。
      *
-     * <p>为什么必须锁定：无人物理每 tick 仍在跑 {@link #flightStep} 与 {@link #move}，
-     * 落地后哪怕只有厘米级残余位移，客户端（只按原版增量包跟随、有位移才发）也可能
-     * 在离机预测结束的窗口里丢掉最后几帧 —— 表现为<b>着陆完成后服务端坐标与客户端
-     * 坐标对不上</b>。锁定后坐标不再变化，再用 teleport 包对齐一次即可保证两端一致。
+     * 为什么必须锁定：无人物理每 tick 仍在跑 {@link #flightStep} 与 {@link #move}，落地后哪怕只有厘米级残余位移，客户端（只按原版增量包跟随、有位移才发）也可能在离机预测结束的
+     * 窗口里丢掉最后几帧，表现为着陆完成后服务端坐标与客户端坐标对不上。锁定后坐标不再变化，再用 teleport 包对齐一次即可保证两端一致。
      */
     private void tickGroundPark(boolean piloted) {
         if (piloted) {
@@ -789,13 +765,10 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 服务端兜底：按速度矢量扫掠方块，判定「撞山 / 撞墙」。
      *
-     * <p>有人驾驶时服务端<b>不跑 {@code move()}</b>，{@code horizontalCollision} 永远是
-     * false，撞击完全依赖客户端的 {@code ACT_IMPACT} 报文。丢一帧报文（或者客户端
-     * 恰好没被方块挡住，比如机体从方块边缘擦过）就等于「撞了没事」。这里用一次
-     * raycast 兜底：成本 1 次/ tick，只在高速且离上次结算 20 tick 以上时才做。
+     * 有人驾驶时服务端不跑 {@code move()}，{@code horizontalCollision} 永远是 false，撞击完全依赖客户端的 {@code ACT_IMPACT} 报文。丢一帧报文（或者客户端恰好没被方块挡住，比
+     * 如机体从方块边缘擦过）就等于「撞了没事」。这里用一次 raycast 兜底：成本 1 次/ tick，只在高速且离上次结算 20 tick 以上时才做。
      *
-     * <p>与 J-20 的 {@code detectAndResolveCollisions} 同一套语义（bbox 中心沿速度
-     * 矢量前伸 {@link #NOSE_REACH}），只是简化到「撞到就按当前速度结算」。
+     * 与 J-20 的 {@code detectAndResolveCollisions} 同一套语义（bbox 中心沿速度矢量前伸 {@link #NOSE_REACH}），只是简化到「撞到就按当前速度结算」。
      */
     private void serverImpactSweep() {
         double speed = this.velocity.length();
@@ -818,11 +791,8 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 本端是否允许改写实体 yaw。
      *
-     * <p><b>有人驾驶时服务端必须返回 false</b>：航向已经由客户端的
-     * {@code ServerboundMoveVehiclePacket} 同步上来，服务端若再积分一次，实体追踪包会把
-     * 这个「多走一步」的角度回传给客户端；下一 tick 客户端在它基础上再走一步 —— 每 tick
-     * 叠加一次，机身会越转越快（表现为原地打转、压着满坡度画圈、无法前进）。
-     * 无人时服务端是唯一的积分者，必须返回 true。
+     * 有人驾驶时服务端必须返回 false：航向已经由客户端的 {@code ServerboundMoveVehiclePacket} 同步上来，服务端若再积分一次，实体追踪包会把这个「多走一步」的角度回传给客户端；
+     * 下一 tick 客户端在它基础上再走一步，每 tick 叠加一次，机身会越转越快（表现为原地打转、压着满坡度画圈、无法前进）。无人时服务端是唯一的积分者，必须返回 true。
      */
     protected boolean maySteerYaw() {
         return this.level().isClientSide || !(this.getControllingPassenger() instanceof Player);
@@ -854,9 +824,8 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 机体前向单位向量（含俯仰）。
      *
-     * <p>与渲染器的 {@code Y(180°−yaw)·X(pitch)·Z(roll)} 同序推导：
-     * 先滚转、再俯仰、最后偏航。姿态顺序写反（例如先俯仰再绕机体纵轴滚转）会让
-     * 大俯仰角下的滚转看起来像偏航，升力方向也会算歪。
+     * 与渲染器的 {@code Y(180°−yaw)·X(pitch)·Z(roll)} 同序推导：先滚转、再俯仰、最后偏航。姿态顺序写反（例如先俯仰再绕机体纵轴滚转）会让大俯仰角下的滚转看起来像偏航，升力方
+     * 向也会算歪。
      */
     // ---------------------------------------------------------------- 雷达签名
 
@@ -871,8 +840,7 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 机体方向性 RCS：基类按「均匀反射体」处理（旋翼、无方向性数据的机型）。
      *
-     * <p>有实测/设定数据的机型覆写本方法给出三向值 —— B-2 的飞翼是 0.05 / 0.45 / 1.0，
-     * 侧向与后向的关系与战斗机完全相反，靠基类的标量无法表达。
+     * 有实测/设定数据的机型覆写本方法给出三向值，B-2 的飞翼是 0.05 / 0.45 / 1.0，侧向与后向的关系与战斗机完全相反，靠基类的标量无法表达。
      */
     @Override
     public RcsProfile rcsProfile() {
@@ -915,10 +883,8 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 按 {@code partialTick} 插值的机体上方向。
      *
-     * <p>第一人称座舱的「地平线横滚」必须和<b>渲染出来的机体姿态</b>一致：
-     * 用当前 tick 的姿态会在 60fps 下比模型快/慢半帧，横滚看起来像在抖。
-     * 这里与渲染器使用同一组插值角（yaw 用 {@link Mth#rotLerp}，pitch/roll 用
-     * {@link #pitch(float)} / {@link #roll(float)}）。
+     * 第一人称座舱的「地平线横滚」必须和渲染出来的机体姿态一致：用当前 tick 的姿态会在 60fps 下比模型快/慢半帧，横滚看起来像在抖。这里与渲染器使用同一组插值角（yaw 用
+     * {@link Mth#rotLerp}，pitch/roll 用 {@link #pitch(float)} / {@link #roll(float)}）。
      */
     public Vec3 bodyUpVector(float partialTick) {
         float yaw = Mth.rotLerp(partialTick, this.yRotO, this.getYRot());
@@ -941,19 +907,16 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 机体是否踩在实体方块上。
      *
-     * <p>不用 {@code onGround()}：服务端在有人驾驶时不做 {@code move()}，碰撞标志不会
-     * 刷新；这里按位置直接探一次，两端结果一致。
+     * 不用 {@code onGround()}：服务端在有人驾驶时不做 {@code move()}，碰撞标志不会刷新；这里按位置直接探一次，两端结果一致。
      *
-     * <p><b>必须只查方块、不能走 {@code level.noCollision(AABB)}</b>：那个重载会把
-     * <b>骑在舱内的驾驶员实体</b>也算作碰撞物 —— 只要有人驾驶，盒体永远和玩家相交，
-     * 本方法恒返回 true。后果是飞行模型把「空中」当「地面」处理：W 的低头角被钳到
-     * 1/4（−6°）、每 tick 还要乘 0.85 地面摩擦，前飞速度根本建立不起来。
+     * 必须只查方块、不能走 {@code level.noCollision(AABB)}：那个重载会把骑在舱内的驾驶员实体也算作碰撞物，只要有人驾驶，盒体永远和玩家相交，本方法恒返回 true。后果是飞行模型把
+     * 「空中」当「地面」处理：W 的低头角被钳到 1/4（−6°）、每 tick 还要乘 0.85 地面摩擦，前飞速度根本建立不起来。
      */
     public boolean onSolidGround() {
         return this.touchesBlocks(this.getBoundingBox().move(0.0D, -0.06D, 0.0D));
     }
 
-    /** 盒体是否与任何<b>方块</b>碰撞形状相交（刻意忽略所有实体）。 */
+    /** 盒体是否与任何方块碰撞形状相交（刻意忽略所有实体）。 */
     protected boolean touchesBlocks(AABB box) {
         for (net.minecraft.world.phys.shapes.VoxelShape ignored :
                 this.level().getBlockCollisions(null, box)) {
@@ -982,9 +945,7 @@ public abstract class AbstractAircraftEntity extends Entity
 
     // ---------------------------------------------------------------- 输入 / 动作
 
-    /**
-     * 服务端入口：接收驾驶员一帧输入。网络层已校验「发送者 == 当前驾驶员」。
-     */
+    /** 服务端入口：接收驾驶员一帧输入。网络层已校验「发送者 == 当前驾驶员」。 */
     public void applyControl(float throttle, float steer, float collective, byte action,
                              float aimYaw, float aimPitch) {
         this.inputThrottle = Mth.clamp(throttle, -1.0F, 1.0F);
@@ -1012,9 +973,7 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 驾驶员的开火动作是否生效。
      *
-     * <p>双座机把武器操作权交给武器官后，驾驶员的 FIRE 动作必须被丢弃：
-     * 两人抢同一门炮时，炮塔跟着武器官的视线、却由驾驶员的按键触发，
-     * 会出现「炮口指着 A、子弹打向 B」的错位。
+     * 双座机把武器操作权交给武器官后，驾驶员的 FIRE 动作必须被丢弃：两人抢同一门炮时，炮塔跟着武器官的视线、却由驾驶员的按键触发，会出现「炮口指着 A、子弹打向 B」的错位。
      */
     protected boolean acceptsPilotFire() {
         return true;
@@ -1035,8 +994,7 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 热诱弹投放（驾驶员入口）。
      *
-     * <p>默认空实现：只有携带干扰弹的机型（AH-64）覆盖它。武器官走
-     * {@code Ah64Entity.applyGunControl} 的同名动作，两条入口最终进同一个波次状态机。
+     * 默认空实现：只有携带干扰弹的机型（AH-64）覆盖它。武器官走 {@code Ah64Entity.applyGunControl} 的同名动作，两条入口最终进同一个波次状态机。
      */
     protected void releaseFlare() {
     }
@@ -1044,10 +1002,8 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 离机统一收尾（所有离机路径共用）。
      *
-     * <p>只做四件事：清输入、记录「刚下机的驾驶员」（驻机报文合法性凭据）、
-     * 地面离机时关车并按 smoothstep 平滑衰减速度/总距、把「还卡在机体里」的乘员摆到外侧。
-     * 离机本身由 {@code AircraftDismount} 在服务端执行；玩家此时已在机体外，
-     * 不会再被摆第二次 —— 这正是之前「模型/玩家连瞬移两下」的来源。
+     * 只做四件事：清输入、记录「刚下机的驾驶员」（驻机报文合法性凭据）、地面离机时关车并按 smoothstep 平滑衰减速度/总距、把「还卡在机体里」的乘员摆到外侧。离机本身由
+     * {@code AircraftDismount} 在服务端执行；玩家此时已在机体外，不会再被摆第二次，这正是之前「模型/玩家连瞬移两下」的来源。
      */
     private void onPilotLeft(Entity former) {
         this.inputThrottle = 0.0F;
@@ -1058,7 +1014,7 @@ public abstract class AbstractAircraftEntity extends Entity
             this.lastExPilot = p;
             this.lastExPilotTick = this.tickCount;
         }
-        // 地面离机 = 驻机：关车（总距/转速归零），但速度不再瞬间清零 ——
+        // 地面离机 = 驻机：关车（总距/转速归零），但速度不再瞬间清零，
         // 交给 AircraftDismount 的 smoothstep 水平衰减 + 地面阻力平滑停下。
         // 空中离机同样保留速度，由无人物理自然坠落。
         if (this.onSolidGround()) {
@@ -1068,7 +1024,7 @@ public abstract class AbstractAircraftEntity extends Entity
         AircraftDismount.beginSpeedFadeIfAbsent(this, this.velocity);
         // 兜底布防：正常路径已在 removePassenger 里布防；这里只防止异常路径漏掉。
         // 已布防时绝不能重新计时（dismount() 与 serverTick 都会调用本方法）；
-        // 异常离机（掉线/被移除）也不布防 —— 对方不会再回传末态，布防只会白等 40 tick。
+        // 异常离机（掉线/被移除）也不布防，对方不会再回传末态，布防只会白等 40 tick。
         if (former instanceof Player && !this.parkHoldArmed && !isAbnormalDismount(former)) {
             this.parkHoldTicks = PARK_HOLD_TICKS;
             this.parkHoldArmed = true;
@@ -1083,9 +1039,8 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 乘客是否属于「不会再回传末态」的异常离机：掉线、实体移除、死亡。
      *
-     * <p>正常下机由客户端发 DismountIntent + 最终末态报文；异常路径没有这些包，
-     * 若仍布防 {@link #parkHoldTicks} 冻结窗，载具会原地悬停到超时（40 tick）
-     * 才开始无人物理 —— 空中掉线表现为「飞机在空中定住 2 秒再掉」。
+     * 正常下机由客户端发 DismountIntent + 最终末态报文；异常路径没有这些包，若仍布防 {@link #parkHoldTicks} 冻结窗，载具会原地悬停到超时（40 tick）才开始无人物理，空中掉线表现
+     * 为「飞机在空中定住 2 秒再掉」。
      */
     private static boolean isAbnormalDismount(Entity passenger) {
         if (passenger.isRemoved() || !passenger.isAlive()) {
@@ -1097,9 +1052,8 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 把乘员摆到机体外。
      *
-     * <p>地面离机优先放右侧（被方块占住退左侧、再退整机上方）；空中离机优先放到
-     * <b>整机可视包络上方</b> —— B-2 翼展 22 格、AH-64 旋翼 11 格，只按碰撞箱摆到侧面
-     * 会把人放进机翼/桨盘内部，第三人称相机会被模型表面反复扫过，观感就是「机体回响/残影」。
+     * 地面离机优先放右侧（被方块占住退左侧、再退整机上方）；空中离机优先放到整机可视包络上方，B-2 翼展 22 格、AH-64 旋翼 11 格，只按碰撞箱摆到侧面会把人放进机翼/桨盘内部，第三人
+     * 称相机会被模型表面反复扫过，观感就是「机体回响/残影」。
      */
     private void placeBeside(LivingEntity mover, boolean airborne) {
         Vec3 right = this.rightVector();
@@ -1134,10 +1088,8 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 上机：清理残留乘客 + 绕过原版 60 tick 上机冷却。
      *
-     * <p>{@code Entity.boardingCooldown} 是 protected，外部改不了；它由
-     * {@code removePassenger} 在每次下车时置 60 —— 表现为「刚下车立刻再上车没反应」。
-     * 用 {@code startRiding(this, true)}（force）跳过该冷却与 canAddPassenger 检查；
-     * 空位判断上面已经做过，不会出现两人同乘。
+     * {@code Entity.boardingCooldown} 是 protected，外部改不了；它由 {@code removePassenger} 在每次下车时置 60，表现为「刚下车立刻再上车没反应」。用
+     * {@code startRiding(this, true)}（force）跳过该冷却与 canAddPassenger 检查；空位判断上面已经做过，不会出现两人同乘。
      */
     protected InteractionResult tryBoard(Player player) {
         if (this.isServiceLocked()) {
@@ -1172,8 +1124,7 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 第 {@code seat} 号座位相对机体原点的偏移（已含俯仰/滚转）。
      *
-     * <p>基类只有一个座位；多座机覆写本方法补上其余座位。{@link #positionRider}
-     * 与「瞄准选座」共用这一份坐标，避免两处各写一套偏移后对不上。
+     * 基类只有一个座位；多座机覆写本方法补上其余座位。{@link #positionRider} 与「瞄准选座」共用这一份坐标，避免两处各写一套偏移后对不上。
      */
     protected Vec3 seatOffset(int seat) {
         return this.bodyOffset(0.0D, this.seatY(), -this.seatForward());
@@ -1188,11 +1139,9 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 视线正对哪个座位：返回座位号，-1 = 没瞄准任何一个。
      *
-     * <p>用「点到视线射线的垂距」判断，而不是「射线打到哪个碰撞箱」：
-     * Minecraft 实体只有<b>一个</b> AABB，没法给座位各挂一个碰撞箱（那是末影龙那种
-     * 多部件实体，要另建实体类型、逐 tick 跟随、存档与同步都得另做）。而本机两个座位
-     * 在机头方向 3.24 / 4.5 格处、<b>都在 3.6³ 碰撞箱之外</b>，按命中点分座并不可靠。
-     * 视线垂距不需要额外实体，且瞄准哪个座位就是哪个，容差可以随距离缩放。
+     * 用「点到视线射线的垂距」判断，而不是「射线打到哪个碰撞箱」：Minecraft 实体只有一个 AABB，没法给座位各挂一个碰撞箱（那是末影龙那种多部件实体，要另建实体类型、逐 tick 跟随、
+     * 存档与同步都得另做）。而本机两个座位在机头方向 3.24 / 4.5 格处、都在 3.6³ 碰撞箱之外，按命中点分座并不可靠。视线垂距不需要额外实体，且瞄准哪个座位就是哪个，容差可以随距离
+     * 缩放。
      */
     protected int seatUnderCrosshair(Player player) {
         int n = this.seatCount();
@@ -1227,16 +1176,13 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 选座：返回要坐的座位号（0 = 驾驶位，1 = 副驾驶/武器官位），-1 = 上不了机。
      *
-     * <p>优先级：
-     * <ol>
-     *   <li><b>瞄准哪个座位就坐哪个</b>——右键时视线的垂距决定，最直观；</li>
-     *   <li>瞄不准（比如站在正侧面）时：驾驶位空着就坐驾驶位，否则坐副驾驶位；</li>
-     *   <li>想坐的座位已被占 → 自动换另一个空位，不会把正在飞的人挤下来；</li>
-     *   <li>两个座位都占满 → -1，右键继续走别的交互（比如开舱门）。</li>
-     * </ol>
+     * 优先级：
+     * - 瞄准哪个座位就坐哪个，右键时视线的垂距决定，最直观；
+     * - 瞄不准（比如站在正侧面）时：驾驶位空着就坐驾驶位，否则坐副驾驶位；
+     * - 想坐的座位已被占 → 自动换另一个空位，不会把正在飞的人挤下来；
+     * - 两个座位都占满 → -1，右键继续走别的交互（比如开舱门）。
      *
-     * <p>上机后想换位不用再上下来：坐在机上滚动鼠标滚轮即可（见
-     * {@code Ah64Entity#requestSeatSwitch}，带 2 秒冷却）。
+     * 上机后想换位不用再上下来：坐在机上滚动鼠标滚轮即可（见 {@code Ah64Entity#requestSeatSwitch}，带 2 秒冷却）。
      */
     private int pickBoardingSeat(Player player) {
         int pilotTaken = this.getControllingPassenger() != null ? 1 : 0;
@@ -1257,9 +1203,8 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 清理「乘客表里有记录、但对方已经不在本机车上」的残留项。
      *
-     * <p>必须用 {@code removePassenger(passenger)} 而不是 {@code ejectPassengers()}：
-     * 后者的实现是遍历并调用 {@code passenger.stopRiding()}，而残留乘客的
-     * {@code vehicle} 已经是 null，{@code stopRiding()} 直接 return —— 列表项根本删不掉。
+     * 必须用 {@code removePassenger(passenger)} 而不是 {@code ejectPassengers()}：后者的实现是遍历并调用 {@code passenger.stopRiding()}，而残留乘客的 {@code vehicle} 已
+     * 经是 null，{@code stopRiding()} 直接 return，列表项根本删不掉。
      */
     private void pruneStalePassengers() {
         if (this.level().isClientSide || this.getPassengers().isEmpty()) {
@@ -1283,15 +1228,11 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 结算一次撞击。
      *
-     * <p><b>致命阈值</b>：旧实现只有「按速度线性扣血」，且客户端上报的速度被
-     * {@code min(1.0)} 截断 → 单次撞击最多 91 点，而 AH-64 机体 260 点、B-2 420 点，
-     * 于是<b>满速撞山只会掉三分之一血、机体弹开继续飞</b>（游戏内表现就是
-     * 「撞地形不爆炸」）。现在高于 {@link #fatalImpactSpeed()} 的撞击直接解体，
-     * 低于阈值的擦撞仍按速度线性结算。
-     *
+     * 致命阈值：旧实现只有「按速度线性扣血」，且客户端上报的速度被 {@code min(1.0)} 截断 → 单次撞击最多 91 点，而 AH-64 机体 260 点、B-2 420 点，于是满速撞山只会掉三分之一血
+     * 、机体弹开继续飞（游戏内表现就是「撞地形不爆炸」）。现在高于 {@link #fatalImpactSpeed()} 的撞击直接解体，低于阈值的擦撞仍按速度线性结算。
      * @param magnitude 撞击速度（格/tick）
-     * @param vertical  true = 垂直硬着陆
-     * @param at        撞击点（null = 用本机位置）
+     * @param vertical true = 垂直硬着陆
+     * @param at 撞击点（null = 用本机位置）
      */
     public void applyImpact(double magnitude, boolean vertical, Vec3 at) {
         if (this.level().isClientSide || this.isRemoved() || this.spawnGraceTicks > 0) {
@@ -1316,7 +1257,7 @@ public abstract class AbstractAircraftEntity extends Entity
             return;
         }
         if (!vertical) {
-            // 水平撞击后两端都要掉速：与客户端 afterMove 的口径<b>完全一致</b>
+            // 水平撞击后两端都要掉速：与客户端 afterMove 的口径完全一致
             // （水平 ×0.12、垂直 ×0.4），否则服务端 HUD/姿态还按别的速度算，
             // 和客户端看到的对不上（旧实现整体 scale(0.15) 与客户端 0.12/0.4
             // 不匹配，两端表现发散）。
@@ -1337,9 +1278,8 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 致命撞击速度（格/tick）。
      *
-     * <p>默认 1.35（约 27 m/s）：低于此值算擦撞，高于此值机体直接解体。B-2 巡航
-     * 上限只有 1.50，覆盖为 1.30 —— 满速撞山必毁；AH-64 巡航 0.5~0.7 达不到阈值，
-     * 撞墙只按线性伤害结算（直升机抗坠毁，符合直觉）。
+     * 默认 1.35（约 27 m/s）：低于此值算擦撞，高于此值机体直接解体。B-2 巡航上限只有 1.50，覆盖为 1.30，满速撞山必毁；AH-64 巡航 0.5~0.7 达不到阈值，撞墙只按线性伤害结算（直升
+     * 机抗坠毁，符合直觉）。
      */
     protected double fatalImpactSpeed() {
         return 1.35D;
@@ -1365,15 +1305,10 @@ public abstract class AbstractAircraftEntity extends Entity
 
     /**
      * 原版伤害入口，过滤链与 {@link J20Entity#hurt} 同源：
-     * <ol>
-     *   <li>客户端 / 已移除 / 非正伤害 / 出生保护（{@link #SPAWN_GRACE_TICKS}）；</li>
-     *   <li><b>自家弹药爆炸豁免</b>：本机发射的火箭 / 航弹 / 导弹低空引爆时波及
-     *       自己——倒射火箭、贴地投弹属于正常战术动作，不该炸掉自己的载具
-     *       （敌方弹药照常结算）；</li>
-     *   <li>己方驾驶员（乘客）的近战 / 抛射物误伤；</li>
-     *   <li><b>同 tick 同源去重</b>：同一爆炸实体的多重接触回调只结算一次
-     *       （不同来源的齐射仍各自结算——多弹同时命中是合法战术）。</li>
-     * </ol>
+     * - 客户端 / 已移除 / 非正伤害 / 出生保护（{@link #SPAWN_GRACE_TICKS}）；
+     * - 自家弹药爆炸豁免：本机发射的火箭 / 航弹 / 导弹低空引爆时波及自己，倒射火箭、贴地投弹属于正常战术动作，不该炸掉自己的载具（敌方弹药照常结算）；
+     * - 己方驾驶员（乘客）的近战 / 抛射物误伤；
+     * - 同 tick 同源去重：同一爆炸实体的多重接触回调只结算一次（不同来源的齐射仍各自结算，多弹同时命中是合法战术）。
      */
     @Override
     public boolean hurt(DamageSource source, float amount) {
@@ -1417,20 +1352,15 @@ public abstract class AbstractAircraftEntity extends Entity
     }
 
     /**
-     * 伤害源是否为<b>创造模式玩家的直接攻击</b>（近战 / 左键）。
+     * 伤害源是否为创造模式玩家的直接攻击（近战 / 左键）。
      *
-     * <h2>为什么需要单独的判据</h2>
-     * 原版创造模式玩家的攻击力仍是 {@code ATTACK_DAMAGE} 属性值（空手 1.0），
-     * 打 250~320 血的飞机要打几百下 —— 与「创造模式可以随便拆」的直觉不符。
-     * 这里把「创造模式玩家的直接攻击」识别为一次性摧毁。
+     * 原版创造模式玩家的攻击力仍是 {@code ATTACK_DAMAGE} 属性值（空手 1.0），打 250~320 血的飞机要打几百下，与「创造模式可以随便拆」的直觉不符。这里把「创造模式玩家的直接攻击」
+     * 识别为一次性摧毁。
      *
-     * <h2>为什么必须排除弹药</h2>
-     * 创造模式玩家发射的导弹 / 火箭 / 航弹，其 {@code source.getEntity()} 同样是
-     * 那名玩家 —— 若不排除，就会出现「创造模式打出的导弹反而不能一次炸毁目标」
-     * 或「弹丸伤害被跳过」的语义混乱。弹药仍走常规爆炸结算。
+     * 创造模式玩家发射的导弹 / 火箭 / 航弹，其 {@code source.getEntity()} 同样是那名玩家，若不排除，就会出现「创造模式打出的导弹反而不能一次炸毁目标」或「弹丸伤害被跳过」的语义
+     * 混乱。弹药仍走常规爆炸结算。
      *
-     * <p>这是 {@code static} 工具而不是抽象方法：J-20（{@code LivingEntity}）与
-     * F-14（纯 {@code Entity}）不共享继承链，三者只能共用静态判据。
+     * 这是 {@code static} 工具而不是抽象方法：J-20（{@code LivingEntity}）与 F-14（纯 {@code Entity}）不共享继承链，三者只能共用静态判据。
      */
     public static boolean isCreativeDirectAttack(DamageSource source) {
         Entity direct = source.getDirectEntity();
@@ -1482,13 +1412,10 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 服务端：最近一位驾驶员是否可以把「末态」交给本机。
      *
-     * <p>两种合法时机：
-     * <ul>
-     *   <li>玩家仍在本机驾驶 —— 客户端把驻机报文排在 {@code ACT_DISMOUNT} 之前，
-     *       服务端先采纳末态，再执行离机与落点，机体和玩家都从正确位置开始；</li>
-     *   <li>玩家刚离机（{@link #removePassenger} 记录，40 tick 内）—— 覆盖报文晚到、
-     *       或离机由其他路径触发的情况。</li>
-     * </ul>
+     * 两种合法时机：
+     * - 玩家仍在本机驾驶，客户端把驻机报文排在 {@code ACT_DISMOUNT} 之前，服务端先采纳末态，再执行离机与落点，机体和玩家都从正确位置开始；
+     * - 玩家刚离机（{@link #removePassenger} 记录，40 tick 内），覆盖报文晚到、或离机由其他路径触发的情况。
+     *
      * 其他人已上机时旧驾驶员不再有资格，防止旧报文把载具拽走。
      */
     public boolean canAdoptParkFrom(Player player) {
@@ -1506,16 +1433,11 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 服务端：采纳客户端下机瞬间的权威末态（位置 + 姿态 + 速度）。
      *
-     * <p>这是「载具停在玩家离开的位置」的唯一正确来源：客户端权威模式下服务端副本
-     * 天然落后 1~2 tick，不能拿它作为无人物理的起点。
+     * 这是「载具停在玩家离开的位置」的唯一正确来源：客户端权威模式下服务端副本天然落后 1~2 tick，不能拿它作为无人物理的起点。
      *
-     * <p>速度不瞬间清零：地面离机关车后按 smoothstep 在
-     * {@link AircraftDismount#SPEED_FADE_TICKS} 内把水平速度平滑衰减到 15%
-     * （{@link AircraftDismount#applySpeedFade}），避免「按一下 Shift 机体瞬间钉住」
-     * 的断手感；空中离机同样走这条衰减，垂直速度留给气动/重力自然坠落。
-     *
-     * @param finalState true = 本轮离机的最后一帧，立即解冻无人物理；
-     *                   false = 中间帧，只更新末态并给冻结窗口续期（见 {@link #parkHoldTicks}）
+     * 速度不瞬间清零：地面离机关车后按 smoothstep 在 {@link AircraftDismount#SPEED_FADE_TICKS} 内把水平速度平滑衰减到 15% （{@link AircraftDismount#applySpeedFade}），避
+     * 免「按一下 Shift 机体瞬间钉住」的断手感；空中离机同样走这条衰减，垂直速度留给气动/重力自然坠落。
+     * @param finalState true = 本轮离机的最后一帧，立即解冻无人物理； false = 中间帧，只更新末态并给冻结窗口续期（见 {@link #parkHoldTicks}）
      */
     public void adoptParkState(double x, double y, double z,
                                float yaw, float pitch, float roll,
@@ -1597,13 +1519,10 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 客户端：驻机保护 + 本地驾驶员的逐 tick 对账。
      *
-     * <p>回执到达前丢弃服务端位置包 —— 这些包是在服务端采纳末态
-     * <b>之前</b>发出的，直接应用会先把机体拽回旧位置，再被随后的正确位置弹回来。
+     * 回执到达前丢弃服务端位置包，这些包是在服务端采纳末态之前发出的，直接应用会先把机体拽回旧位置，再被随后的正确位置弹回来。
      *
-     * <p>本地驾驶员（位置权威）同样丢弃服务端回发的旧位置：服务端在有人驾驶时
-     * 不跑 {@code move()}，它的位置只是客户端上报值晚 1~2 tick 的回声；每 tick
-     * 写回本地就是「拉回→再前进」的橡皮筋/拖尾。真正的 {@code /tp} 由
-     * {@link #absMoveTo} 的大偏差判据放行。
+     * 本地驾驶员（位置权威）同样丢弃服务端回发的旧位置：服务端在有人驾驶时不跑 {@code move()}，它的位置只是客户端上报值晚 1~2 tick 的回声；每 tick 写回本地就是「拉回→再前进」
+     * 的橡皮筋/拖尾。真正的 {@code /tp} 由 {@link #absMoveTo} 的大偏差判据放行。
      */
     @Override
     public void lerpTo(double x, double y, double z, float yRot, float xRot,
@@ -1621,10 +1540,8 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 服务端定位包（{@code ClientboundMoveVehiclePacket} → {@code absMoveTo}）。
      *
-     * <p>本地驾驶员预测期间只接受「偏差超过强制传送阈值」的写入，其余一律丢弃：
-     * 服务端对合法位移的回包与本地轨迹本该一致，差异只来自 tick 相位/网络抖动；
-     * 把它写回本地会让渲染插值基准（{@code xo/yo/zo}）被清零，表现为一帧内瞬移。
-     * 与 J-20 / F-14 的 {@code absMoveTo} 使用同一条 {@link PositionAuthority} 判据。
+     * 本地驾驶员预测期间只接受「偏差超过强制传送阈值」的写入，其余一律丢弃：服务端对合法位移的回包与本地轨迹本该一致，差异只来自 tick 相位/网络抖动；把它写回本地会让渲染插值基准（
+     * {@code xo/yo/zo}）被清零，表现为一帧内瞬移。与 J-20 / F-14 的 {@code absMoveTo} 使用同一条 {@link PositionAuthority} 判据。
      */
     @Override
     public void absMoveTo(double x, double y, double z, float yRot, float xRot) {
@@ -1717,11 +1634,10 @@ public abstract class AbstractAircraftEntity extends Entity
     }
 
     /**
-     * 在移除乘员的<b>那一刻</b>记录「刚下机的驾驶员」。
+     * 在移除乘员的那一刻记录「刚下机的驾驶员」。
      *
-     * <p>必须在 {@code super.removePassenger} 之前判断：此时乘客表里还有本人，
-     * {@link #getControllingPassenger()} 仍返回他。{@link #onPilotLeft} 是在下一 tick
-     * 才检测到的，若只靠它，驻机报文可能先到而被误拒。
+     * 必须在 {@code super.removePassenger} 之前判断：此时乘客表里还有本人，{@link #getControllingPassenger()} 仍返回他。{@link #onPilotLeft} 是在下一 tick 才检测到的，若
+     * 只靠它，驻机报文可能先到而被误拒。
      */
     @Override
     public void removePassenger(Entity passenger) {
@@ -1745,7 +1661,7 @@ public abstract class AbstractAircraftEntity extends Entity
             }
         }
         super.removePassenger(passenger);
-        // 驾驶位乘客离机：清空归属。必须在 super 之后——基类的驻机判定用的是
+        // 驾驶位乘客离机：清空归属。必须在 super 之后，基类的驻机判定用的是
         // 「离机者 == getControllingPassenger()」，提前清空会让判定拿不到人。
         if (!this.level().isClientSide && this.pilotId() == passenger.getId()) {
             this.setPilot(null);
@@ -1760,14 +1676,11 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 上机兜底：驾驶位空着时，第一个上机的人自动接管驾驶位。
      *
-     * <p>覆盖两类非 {@link #tryBoard} 的上机路径：
-     * <ul>
-     *   <li>读档——乘客表随存档恢复，实体 id 会变，驾驶位归属必须重新指派，
-     *       否则双座机读档后会变成「有人坐在机上却无人驾驶」；</li>
-     *   <li>生物自己爬上机体。</li>
-     * </ul>
-     * 「Shift 明确坐副驾」由 {@link #tryBoard} 在 {@code startRiding} 之后把归属清掉，
-     * 不会被这里提成驾驶员。
+     * 覆盖两类非 {@link #tryBoard} 的上机路径：
+     * - 读档，乘客表随存档恢复，实体 id 会变，驾驶位归属必须重新指派，否则双座机读档后会变成「有人坐在机上却无人驾驶」；
+     * - 生物自己爬上机体。
+     *
+     * 「Shift 明确坐副驾」由 {@link #tryBoard} 在 {@code startRiding} 之后把归属清掉，不会被这里提成驾驶员。
      */
     @Override
     protected void addPassenger(Entity passenger) {
@@ -1777,10 +1690,7 @@ public abstract class AbstractAircraftEntity extends Entity
         }
     }
 
-    /**
-     * 驾驶员落座点：按机体 yaw 旋转后放到座舱。座位偏移不随 yaw 旋转的话，
-     * 转个弯玩家就飘到机外了。
-     */
+    /** 驾驶员落座点：按机体 yaw 旋转后放到座舱。座位偏移不随 yaw 旋转的话，转个弯玩家就飘到机外了。 */
     @Override
     protected void positionRider(Entity passenger, Entity.MoveFunction moveFunction) {
         if (!this.hasPassenger(passenger)) {
@@ -1872,9 +1782,8 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 机体空间偏移 → 世界偏移（完整变换：偏航 → 俯仰 → 滚转，与渲染器同序）。
      *
-     * <p>座位、炮口、旋翼桨毂等「长在机体上」的点都必须走这个变换：
-     * 机头压低 25° 时，前座 3.4 格的驾驶员如果只随 yaw 旋转，会比座舱高出
-     * 3.4 × sin25° ≈ 1.4 格，看起来就是「人飘在机身外」。
+     * 座位、炮口、旋翼桨毂等「长在机体上」的点都必须走这个变换：机头压低 25° 时，前座 3.4 格的驾驶员如果只随 yaw 旋转，会比座舱高出 3.4 × sin25° ≈ 1.4 格，看起来就是「人飘
+     * 在机身外」。
      */
     public Vec3 bodyOffset(double mx, double my, double mz) {
         return bodyOffsetAt(mx, my, mz, this.getYRot(), this.pitchLocal, this.rollLocal);
@@ -1883,14 +1792,10 @@ public abstract class AbstractAircraftEntity extends Entity
     /**
      * 座舱眼位相对机体原点的偏移，按 {@code partialTick} 插值。
      *
-     * <p>关键点：眼高不是「座位 + 世界竖直 Y」，而是<b>沿机体竖直轴</b>再加
-     * {@code eyeHeight}。机体俯仰 32° 时两者相差约 0.86 格、滚转 32° 时约 0.86 格；
-     * 第一人称若用世界竖直眼高，压坡度/压机头时相机就会在座舱里横向/纵向滑出去，
-     * 看起来像「座舱在绕着相机转」。
-     *
+     * 关键点：眼高不是「座位 + 世界竖直 Y」，而是沿机体竖直轴再加 {@code eyeHeight}。机体俯仰 32° 时两者相差约 0.86 格、滚转 32° 时约 0.86 格；第一人称若用世界竖直眼高，压坡
+     * 度/压机头时相机就会在座舱里横向/纵向滑出去，看起来像「座舱在绕着相机转」。
      * @param partialTick 帧间插值系数（0~1）
-     * @param eyeHeight   眼睛相对脚底的高度（格），应传站立眼高，避免下机按 Shift
-     *                    蹲下时相机突然下降
+     * @param eyeHeight 眼睛相对脚底的高度（格），应传站立眼高，避免下机按 Shift 蹲下时相机突然下降
      */
     public Vec3 cockpitEyeOffset(float partialTick, double eyeHeight) {
         float yaw = Mth.rotLerp(partialTick, this.yRotO, this.getYRot());
@@ -1899,11 +1804,9 @@ public abstract class AbstractAircraftEntity extends Entity
     }
 
     /**
-     * 座舱眼位的<b>当前 tick 姿态</b>版本（不插值）。
+     * 座舱眼位的当前 tick 姿态版本（不插值）。
      *
-     * <p>只用于上机/读档后的第一帧：此时 {@code yRotO} 可能尚未初始化（还是 0），
-     * 若用插值版，眼位会在一帧里跑到机头另一侧。第一帧直接取当前姿态，
-     * 下一帧起再回到插值版即可。
+     * 只用于上机/读档后的第一帧：此时 {@code yRotO} 可能尚未初始化（还是 0），若用插值版，眼位会在一帧里跑到机头另一侧。第一帧直接取当前姿态，下一帧起再回到插值版即可。
      */
     public Vec3 cockpitEyeOffsetCurrent(double eyeHeight) {
         return bodyOffsetAt(0.0D, this.seatY() + eyeHeight, -this.seatForward(),
@@ -1929,9 +1832,7 @@ public abstract class AbstractAircraftEntity extends Entity
         return new Vec3(x1 * c + z2 * s, y2, -x1 * s + z2 * c);
     }
 
-    /**
-     * 机体空间坐标 → 世界坐标（含姿态，见 {@link #bodyOffset}）。
-     */
+    /** 机体空间坐标 → 世界坐标（含姿态，见 {@link #bodyOffset}）。 */
     public Vec3 modelToWorld(double mx, double my, double mz) {
         Vec3 off = this.bodyOffset(mx, my, mz);
         return new Vec3(this.getX() + off.x, this.getY() + off.y, this.getZ() + off.z);

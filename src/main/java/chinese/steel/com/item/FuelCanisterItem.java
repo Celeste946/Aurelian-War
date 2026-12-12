@@ -13,8 +13,7 @@ import java.util.List;
 /**
  * 航空燃油罐：1000 mB / 罐。用耐久条表现油量（damage = 已用掉的油）。
  *
- * <p>新建物品默认 damage=0，即「满油」。这样合成产物直接是可用的满罐，
- * 不需要在配方 JSON 里写 NBT（1.20.1 的配方结果不支持 NBT）。
+ * 新建物品默认 damage=0，即「满油」。这样合成产物直接是可用的满罐，不需要在配方 JSON 里写 NBT（1.20.1 的配方结果不支持 NBT）。
  */
 public class FuelCanisterItem extends Item {
 

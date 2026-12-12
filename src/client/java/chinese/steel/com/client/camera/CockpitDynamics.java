@@ -7,27 +7,18 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * <b>第一人称座舱动态</b>的 Minecraft 侧胶水层。
+ * 第一人称座舱动态的 Minecraft 侧胶水层。
  *
- * <p>每渲染帧由 {@link JetCameraFollower#onFrame} 调用：从本机飞行模型读取
- * 过载 / 侧滑 / 推力 / 阻力 / 坡度，交给零依赖的 {@link CockpitMotionSolver}，
- * 再把机体局部偏移按渲染插值姿态变换到世界，供 {@code CameraMixin} 叠加到
- * 座舱眼位。
+ * 每渲染帧由 {@link JetCameraFollower#onFrame} 调用：从本机飞行模型读取过载 / 侧滑 / 推力 / 阻力 / 坡度，交给零依赖的 {@link CockpitMotionSolver}，再把机体局部偏移按渲染插值姿
+ * 态变换到世界，供 {@code CameraMixin} 叠加到座舱眼位。
  *
- * <h2>边界</h2>
- * <ul>
- *   <li><b>位置 + 纯渲染朝向</b>：眼位偏移供 {@code CameraMixin} 叠加到座舱眼位；
- *       朝向提示（{@link #cuePitchDeg()} / {@link #cueYawDeg()} / {@link #cueRollDeg()}）
- *       供 {@code JetCockpitView} 叠加到世界渲染矩阵。<b>不写回</b>
- *       {@code Camera#setRotation} / 玩家 yaw/pitch —— 鼠标视角记账、导弹出膛方向、
- *       机炮弹道、锁定基准（{@code getLookVector()}）全部保持原样；</li>
- *   <li><b>只服务本机驾驶员</b>：数据源是本机客户端预测的 {@link FlightModel}；
- *       他人飞机不跑本地物理，不读取、不猜测；</li>
- *   <li><b>无抖振</b>：求解器只做低频、平滑的静态位移；失速/接地/高速抖振已移除，
- *       避免与逐帧姿态跟随叠加成「不平滑」；</li>
- *   <li><b>第三人称不消费</b>：偏移只在 {@code CameraMixin} 的
- *       {@code !detached} 分支叠加。</li>
- * </ul>
+ * 边界
+ * - 位置 + 纯渲染朝向：眼位偏移供 {@code CameraMixin} 叠加到座舱眼位；朝向提示（{@link #cuePitchDeg()} / {@link #cueYawDeg()} / {@link #cueRollDeg()}）供
+ * {@code JetCockpitView} 叠加到世界渲染矩阵。不写回 {@code Camera#setRotation} / 玩家 yaw/pitch，鼠标视角记账、导弹出膛方向、机炮弹道、锁定基准（{@code getLookVector()}）全部
+ * 保持原样；
+ * - 只服务本机驾驶员：数据源是本机客户端预测的 {@link FlightModel}；他人飞机不跑本地物理，不读取、不猜测；
+ * - 无抖振：求解器只做低频、平滑的静态位移；失速/接地/高速抖振已移除，避免与逐帧姿态跟随叠加成「不平滑」；
+ * - 第三人称不消费：偏移只在 {@code CameraMixin} 的 {@code!detached} 分支叠加。
  */
 public final class CockpitDynamics {
 
@@ -50,10 +41,9 @@ public final class CockpitDynamics {
 
     /**
      * 推进一帧座舱动态。由 {@link JetCameraFollower#onFrame} 在 HEAD 每帧调用一次。
-     *
-     * @param jet         视角端口（姿态 + 飞行模型）
+     * @param jet 视角端口（姿态 + 飞行模型）
      * @param partialTick 渲染插值系数
-     * @param dt          距上一帧的秒数（&le;0 时求解器退回 1/60）
+     * @param dt 距上一帧的秒数（&le;0 时求解器退回 1/60）
      */
     public static void update(JetCockpit jet, float partialTick, float dt) {
         FlightModel fm = jet == null ? null : jet.flightModel();

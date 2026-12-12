@@ -15,14 +15,10 @@ import software.bernie.geckolib.renderer.GeoBlockRenderer;
 /**
  * RAM Mk 49 的 GeckoLib 方块实体渲染器。
  *
- * <p><b>实时瞄准</b>：有目标时每帧按目标位置计算平滑后的偏航/俯仰，写到
- * {@code Traverse} / {@code Elevation} 骨骼上（骨骼矩阵在 {@code handleAnimations}
- * 之后才应用，所以这里写入不会被动画覆盖）；<b>目标被摧毁或消失后不再覆盖</b>，
- * 常驻的 {@code traverse} 循环扫描动画自然恢复。
+ * 实时瞄准：有目标时每帧按目标位置计算平滑后的偏航/俯仰，写到 {@code Traverse} / {@code Elevation} 骨骼上（骨骼矩阵在 {@code handleAnimations} 之后才应用，所以这里写入不会被动画
+ * 覆盖）；目标被摧毁或消失后不再覆盖，常驻的 {@code traverse} 循环扫描动画自然恢复。
  *
- * <p>{@link #rotateBlock} 把方块的 {@code FACING} 应用到模型上：
- * GeckoLib 的方块渲染默认不读朝向，重写后放置时的朝向才会生效。
- * 方块实体计算骨骼角度时已扣除了同一套朝向旋转。
+ * {@link #rotateBlock} 把方块的 {@code FACING} 应用到模型上：GeckoLib 的方块渲染默认不读朝向，重写后放置时的朝向才会生效。方块实体计算骨骼角度时已扣除了同一套朝向旋转。
  */
 public class RamMk49Renderer extends GeoBlockRenderer<RamMk49BlockEntity> {
 

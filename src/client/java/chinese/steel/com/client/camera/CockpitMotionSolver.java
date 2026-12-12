@@ -1,43 +1,30 @@
 package chinese.steel.com.client.camera;
 
 /**
- * <b>第一人称座舱动态求解器</b>（零 Minecraft 依赖，dt 由调用方注入）。
+ * 第一人称座舱动态求解器（零 Minecraft 依赖，dt 由调用方注入）。
  *
- * <p>输出两组<b>平滑、无振荡</b>的低频提示，全部由稳定气动量直接解释、走一阶
- * 指数平滑（帧率无关）：
+ * 输出两组平滑、无振荡的低频提示，全部由稳定气动量直接解释、走一阶指数平滑（帧率无关）：
  *
- * <h3>① 眼位静态偏移 {@link Offset}（机体局部坐标：x=右翼、y=上、z=机尾）</h3>
- * <ul>
- *   <li>压坡倾斜：头部向转弯内侧偏 {@code sin(bank)}；</li>
- *   <li>侧滑摆头：侧滑角让头部向气流来向偏；</li>
- *   <li>推力/阻力惯性：加速时被压向座椅（+Z），减速时前倾（−Z）；</li>
- *   <li>过载下沉：正/负过载带来的轻微垂直位移（与 {@code JetFovController}
- *       的镜头下沉叠加）。</li>
- * </ul>
+ * ① 眼位静态偏移 {@link Offset}（机体局部坐标：x=右翼、y=上、z=机尾）
+ * - 压坡倾斜：头部向转弯内侧偏 {@code sin(bank)}；
+ * - 侧滑摆头：侧滑角让头部向气流来向偏；
+ * - 推力/阻力惯性：加速时被压向座椅（+Z），减速时前倾（−Z）；
+ * - 过载下沉：正/负过载带来的轻微垂直位移（与 {@code JetFovController} 的镜头下沉叠加）。
  *
- * <h3>② 相机朝向提示 {@link Cue}（相机系头部运动，度；由 JetCockpitView 纯渲染叠加）</h3>
- * <ul>
- *   <li>压坡/滚转摆头（roll）：滚转率 + 坡度让头向转弯内侧微倾，<b>绕视线轴</b>，
- *       与地平线横滚同向叠加 —— 完全 aim-safe（不改视线指向）；</li>
- *   <li>俯仰点头（pitch）：加速头后仰（视线上抬）、大过载头被压下（视线下沉）、
- *       拉杆瞬间头滞后（视线微沉）；</li>
- *   <li>侧滑偏航（yaw）：侧滑角让视线向气流来向微转。</li>
- * </ul>
- * <p>⚠️ pitch/yaw 提示会让<b>画面</b>相对准星产生 ≤{@value #PITCH_MAX}° /
- * ≤{@value #YAW_MAX}° 的有界视差（武器仍严格沿 {@code Camera.getLookVector()}
- * 出膛，不改弹道）；roll 提示绕视线轴、零视差。需要绝对「弹道沿准星」时把
- * {@code AircraftCameraConfig.cockpitMotionCueScale()} 设为 0 即恢复纯瞄准。
+ * ② 相机朝向提示 {@link Cue}（相机系头部运动，度；由 JetCockpitView 纯渲染叠加）
+ * - 压坡/滚转摆头（roll）：滚转率 + 坡度让头向转弯内侧微倾，绕视线轴，与地平线横滚同向叠加，完全 aim-safe（不改视线指向）；
+ * - 俯仰点头（pitch）：加速头后仰（视线上抬）、大过载头被压下（视线下沉）、拉杆瞬间头滞后（视线微沉）；
+ * - 侧滑偏航（yaw）：侧滑角让视线向气流来向微转。
  *
- * <h2>⛔ 这里不再有任何抖振 / 噪声</h2>
- * 失速抖振、接地抖动、高速气流抖动、过载高频抖动已整体移除。第一人称视角
- * 的首要目标是<b>与姿态跟随严格同步</b>：相机朝向已经由
- * {@code JetCameraFollower} 逐帧跟随姿态，再叠一层时间相关噪声只会让
- * 「姿态反馈」和「抖动」互相遮挡，观感是更不平滑。座舱反馈只保留能由
- * 稳定气动量直接解释的低频位移，并且全部走一阶指数平滑。
+ * pitch/yaw 提示会让画面相对准星产生 ≤{@value #PITCH_MAX}° / ≤{@value #YAW_MAX}° 的有界视差（武器仍严格沿 {@code Camera.getLookVector()} 出膛，不改弹道）；roll 提示绕视线
+ * 轴、零视差。需要绝对「弹道沿准星」时把 {@code AircraftCameraConfig.cockpitMotionCueScale()} 设为 0 即恢复纯瞄准。
  *
- * <p>偏移只动相机<b>位置</b>；朝向提示只由 {@code JetCockpitView} 叠加到世界渲染
- * 矩阵（纯渲染），<b>不写回 {@code Camera#setRotation} / 玩家 yaw/pitch</b>：
- * 导弹出膛方向、机炮弹道、锁定基准（{@code getLookVector()}）与自由视角记账全部不变。
+ * 抖振已移除
+ * 失速抖振、接地抖动、高速气流抖动、过载高频抖动已整体移除。第一人称视角的首要目标是与姿态跟随严格同步：相机朝向已经由 {@code JetCameraFollower} 逐帧跟随姿态，再叠一层时间相关噪声只
+ * 会让「姿态反馈」和「抖动」互相遮挡，观感是更不平滑。座舱反馈只保留能由稳定气动量直接解释的低频位移，并且全部走一阶指数平滑。
+ *
+ * 偏移只动相机位置；朝向提示只由 {@code JetCockpitView} 叠加到世界渲染矩阵（纯渲染），不写回 {@code Camera#setRotation} / 玩家 yaw/pitch：导弹出膛方向、机炮弹道、锁定基准（
+ * {@code getLookVector()}）与自由视角记账全部不变。
  */
 public final class CockpitMotionSolver {
 
@@ -125,11 +112,9 @@ public final class CockpitMotionSolver {
 
     /**
      * 相机系头部运动朝向提示（度；仅渲染叠加，不写回相机/玩家朝向）。
-     * <ul>
-     *   <li>{@code pitchDeg}：视线上抬为正（点头）；</li>
-     *   <li>{@code yawDeg}：视线右转为正（摆头）；</li>
-     *   <li>{@code rollDeg}：与地平线横滚同向为正（绕视线轴，aim-safe）。</li>
-     * </ul>
+     * - {@code pitchDeg}：视线上抬为正（点头）；
+     * - {@code yawDeg}：视线右转为正（摆头）；
+     * - {@code rollDeg}：与地平线横滚同向为正（绕视线轴，aim-safe）。
      */
     public static final class Cue {
         public float pitchDeg;
@@ -151,9 +136,8 @@ public final class CockpitMotionSolver {
 
     /**
      * 推进一帧并写出机体局部偏移（兼容旧调用方；朝向提示写入内部复用缓冲）。
-     *
-     * @param in   本帧输入（只读）
-     * @param dt   距上一帧的秒数；&le;0 或非有限时退回 1/60
+     * @param in 本帧输入（只读）
+     * @param dt 距上一帧的秒数；&le;0 或非有限时退回 1/60
      * @param dest 输出（复用实例，仅本帧有效）
      */
     public Offset step(Input in, float dt, Offset dest) {
@@ -162,10 +146,9 @@ public final class CockpitMotionSolver {
 
     /**
      * 推进一帧，写出机体局部眼位偏移与相机系朝向提示。
-     *
-     * @param in      本帧输入（只读）
-     * @param dt      距上一帧的秒数；&le;0 或非有限时退回 1/60
-     * @param dest    眼位偏移输出（复用实例，仅本帧有效）
+     * @param in 本帧输入（只读）
+     * @param dt 距上一帧的秒数；&le;0 或非有限时退回 1/60
+     * @param dest 眼位偏移输出（复用实例，仅本帧有效）
      * @param cueDest 朝向提示输出（复用实例，仅本帧有效）
      */
     public Offset step(Input in, float dt, Offset dest, Cue cueDest) {

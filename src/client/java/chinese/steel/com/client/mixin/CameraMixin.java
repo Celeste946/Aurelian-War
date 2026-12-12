@@ -33,45 +33,27 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * 接管相机位姿：导弹跟拍 + 飞行器驾驶视角 + 载具第三人称距离。
- * （J-20 分支 1:1 复刻自主包 chinese-steel 的 {@code CameraMixin}。）
+ * 接管相机位姿：导弹跟拍 + 飞行器驾驶视角 + 载具第三人称距离。（J-20 分支 1:1 复刻自主包 chinese-steel 的 {@code CameraMixin}。）
  *
- * <h2>J-20：两处注入，职责分离</h2>
- * <ul>
- *   <li><b>HEAD —— 朝向</b>：{@link JetCameraFollower} 逐帧把机体姿态<b>增量</b>叠加到
- *       玩家朝向。必须在原版读取 {@code getViewYRot} 之前完成，否则本帧跟随会被
- *       插值吞掉（慢半拍）。逐帧而非逐 tick 是为了消除 20Hz 角度台阶。</li>
- *   <li><b>TAIL —— 位置</b>：第一人称固定座舱机位（{@link J20Entity#cockpitEyePos}）、
- *       第三人称机后跟随机位（{@link JetCameraController#chasePos}）。
- *       放在 TAIL 是因为原版 {@code setup} 内部还会按 {@code getMaxZoom} 移动相机。</li>
- * </ul>
+ * J-20：两处注入，职责分离
+ * - HEAD，朝向：{@link JetCameraFollower} 逐帧把机体姿态增量叠加到玩家朝向。必须在原版读取 {@code getViewYRot} 之前完成，否则本帧跟随会被插值吞掉（慢半拍）。逐帧而非逐 tick 是为
+ * 了消除 20Hz 角度台阶。
+ * - TAIL，位置：第一人称固定座舱机位（{@link J20Entity#cockpitEyePos}）、第三人称机后跟随机位（{@link JetCameraController#chasePos}）。放在 TAIL 是因为原版 {@code setup} 内部
+ * 还会按 {@code getMaxZoom} 移动相机。
+ * 朝向仍走原版「玩家朝向」，而 {@link JetCameraFollower} 只做增量叠加、从不绝对赋值机头角（除上机/换机的一次性对齐），因此鼠标环视完全保留；这同时保证了筋斗过顶时机头 yaw 翻转的连
+ * 续性（绝对制对齐在过顶会瞬间跳 180°）。
  *
- * <h2>为什么接管位置而不是绝对旋转</h2>
- * 朝向仍走原版「玩家朝向」，而 {@link JetCameraFollower} 只做<b>增量叠加</b>、
- * 从不绝对赋值机头角（除上机/换机的一次性对齐），因此鼠标环视完全保留；
- * 这同时保证了筋斗过顶时机头 yaw 翻转的连续性（绝对制对齐在过顶会瞬间跳 180°）。
- *
- * <h2>为什么判定要用 {@code getRootVehicle()}</h2>
- * 原版 {@code Camera.setup} 收到的实体是 {@code Minecraft.getCameraEntity()}，
- * 而 {@code cameraEntity} 字段<b>从未被赋值为载具</b>，第三人称实际是「绕玩家眼睛」
- * 后移 —— 玩家坐在座舱里，因此画面效果等同于绕载具。
- * 若这里写成 {@code entity instanceof J20Entity}，注入将<b>永远不生效</b>。
- * {@code getRootVehicle()} 对「玩家正驾驶载具」与「实体本身就是载具」都成立。
+ * 原版 {@code Camera.setup} 收到的实体是 {@code Minecraft.getCameraEntity()}，而 {@code cameraEntity} 字段从未被赋值为载具，第三人称实际是「绕玩家眼睛」后移，玩家坐在座舱里，因
+ * 此画面效果等同于绕载具。若这里写成 {@code entity instanceof J20Entity}，注入将永远不生效。{@code getRootVehicle()} 对「玩家正驾驶载具」与「实体本身就是载具」都成立。
  */
 @Mixin(Camera.class)
 public abstract class CameraMixin {
 
-    /**
-     * AH-64 第三人称距离（格）：随整机缩放（机身 14.9 长，12 格刚好框住机头与旋翼）。
-     * 写死 10 会在放大后变成「贴着机身看」。
-     */
+    /** AH-64 第三人称距离（格）：随整机缩放（机身 14.9 长，12 格刚好框住机头与旋翼）。写死 10 会在放大后变成「贴着机身看」。 */
     private static final double AH64_CAMERA = 10.0D * Ah64Entity.MODEL_SCALE;
     /** B-2 第三人称距离（格）：翼展 22，16 格才能框住整片机翼。 */
     private static final double B2_CAMERA = 16.0D;
-    /**
-     * M1A2 第三人称距离（格）：车长 7.45 + 炮管伸出 5.8，10.5 才能框住整车且不插进炮塔。
-     * 正面视角同样拉远，否则相机会落在炮管内部。
-     */
+    /** M1A2 第三人称距离（格）：车长 7.45 + 炮管伸出 5.8，10.5 才能框住整车且不插进炮塔。正面视角同样拉远，否则相机会落在炮管内部。 */
     private static final double M1A2_CAMERA = 10.5D;
     /** 撞地形时保留的最小距离，避免相机贴脸。 */
     private static final double MIN_CAMERA = 1.5D;
@@ -100,15 +82,12 @@ public abstract class CameraMixin {
     public abstract Vector3f getUpVector();
 
     /**
-     * <b>AH-64 第一人称驾驶视角：逐帧跟随。</b>
+     * AH-64 第一人称驾驶视角：逐帧跟随。
      *
-     * <p>必须在 HEAD：原版 {@code setup} 紧接着会读取
-     * {@code entity.getViewYRot(partialTick)}，而它是 {@code yRotO→yRot} 的插值。
-     * 跟随器在 {@link HelicopterCamera#onFrame} 里写回玩家 yaw/pitch 并同步
-     * {@code yRotO/xRotO}，所以本帧跟随即刻生效，不会被插值吞掉半拍。
+     * 必须在 HEAD：原版 {@code setup} 紧接着会读取 {@code entity.getViewYRot(partialTick)}，而它是 {@code yRotO→yRot} 的插值。跟随器在 {@link HelicopterCamera#onFrame}
+     * 里写回玩家 yaw/pitch 并同步 {@code yRotO/xRotO}，所以本帧跟随即刻生效，不会被插值吞掉半拍。
      *
-     * <p>原版相机只会「玩家脚底 + 世界竖直眼高」，压机头/压坡度时视点会偏离座舱；
-     * 眼位由 TAIL 分支按机体变换链重算，这里只负责朝向增量。
+     * 原版相机只会「玩家脚底 + 世界竖直眼高」，压机头/压坡度时视点会偏离座舱；眼位由 TAIL 分支按机体变换链重算，这里只负责朝向增量。
      */
     @Inject(method = "setup", at = @At("HEAD"))
     private void icbm$helicopterFollow(BlockGetter level, Entity entity, boolean detached,
@@ -127,10 +106,9 @@ public abstract class CameraMixin {
     }
 
     /**
-     * <b>J-20 第一人称座舱：逐帧朝向跟随</b>（{@link JetCameraFollower}）。
+     * J-20 第一人称座舱：逐帧朝向跟随（{@link JetCameraFollower}）。
      *
-     * <p>与 AH-64 分支同机制（姿态增量 + 鼠标自由环视保留），姿态源为四元数。
-     * 唯一的相机控制权仲裁也在这里：导弹跟拍激活时一律不碰玩家朝向。
+     * 与 AH-64 分支同机制（姿态增量 + 鼠标自由环视保留），姿态源为四元数。唯一的相机控制权仲裁也在这里：导弹跟拍激活时一律不碰玩家朝向。
      */
     @Inject(method = "setup", at = @At("HEAD"))
     private void icbm$j20CockpitFollow(BlockGetter level, Entity entity, boolean detached,
@@ -139,9 +117,9 @@ public abstract class CameraMixin {
         if (!(entity instanceof LocalPlayer player)) {
             return;
         }
-        // ⛔ 不要写 `instanceof LivingEntity`：F-14 是纯 Entity，那样会把它的
-        //    逐帧跟随整条链静默排除（视角不跟机头 ⇒ 转向时机体从画面中心滑出去）。
-        //    驾驶身份一律由 JetCockpit 端口 + Entity#getControllingPassenger() 判定。
+        // 不要写 `instanceof LivingEntity`：F-14 是纯 Entity，那样会把它的
+        // 逐帧跟随整条链静默排除（视角不跟机头 ⇒ 转向时机体从画面中心滑出去）。
+        // 驾驶身份一律由 JetCockpit 端口 + Entity#getControllingPassenger() 判定。
         Entity vehicle = player.getRootVehicle();
         JetCockpit jet = JetCockpit.pilotedBy(vehicle, player);
         if (jet == null) {
@@ -170,7 +148,7 @@ public abstract class CameraMixin {
                 && !tank.isRemoved()
                 && tank.getControllingPassenger() == player) {
             // ---- M1A2 第一人称：炮管机位（炮管前段上方），不再用坐在车内的眼位 ----
-            // 朝向仍是玩家视线（鼠标环视 / 瞄准），只接管位置 —— 与 AH-64 同一约定。
+            // 朝向仍是玩家视线（鼠标环视 / 瞄准），只接管位置，与 AH-64 同一约定。
             Vec3 eye = tank.barrelCameraPosition(partialTick);
             this.setPosition(eye.x, eye.y, eye.z);
             return;
@@ -181,9 +159,9 @@ public abstract class CameraMixin {
         if (entity == null) {
             return;
         }
-        // 只接管<b>驾驶员</b>（J-20 / F-14 主驾驶位）的机位。
-        // F-14 双座化后，后座 RIO 必须落到原版乘客相机（在自己座位上、可自由视角）——
-        // 若仍按「乘客也归座舱」处理，RIO 的相机会被强行拉到<b>前座眼位</b>，
+        // 只接管驾驶员（J-20 / F-14 主驾驶位）的机位。
+        // F-14 双座化后，后座 RIO 必须落到原版乘客相机（在自己座位上、可自由视角），
+        // 若仍按「乘客也归座舱」处理，RIO 的相机会被强行拉到前座眼位，
         // 表现为「坐在后座却从机头看出去」。与 AH-64 武器官同一条路径。
         Entity rootVehicle = entity.getRootVehicle();
         JetCockpit jet = JetCockpit.pilotedBy(rootVehicle, entity);
@@ -212,8 +190,8 @@ public abstract class CameraMixin {
                     this.setPosition(eye.x, eye.y, eye.z);
                 }
 
-                // ---- 第一人称环视：纯渲染相机偏移（2026-12-06）----
-                // 偏移只叠加到**相机朝向**，绝不写玩家视角角：玩家视角角是客户端
+                // ---- 第一人称环视：纯渲染相机偏移----
+                // 偏移只叠加到相机朝向，绝不写玩家视角角：玩家视角角是客户端
                 // 上报的瞄准角（in.aimYaw/aimPitch），旧实现把环视写进去会让
                 // aim·up / aim·right / aimYawErr 在机体旋转下恒定 ⇒ 杆量永不收敛
                 // ⇒ 飞机持续自转/自俯仰。这里 setRotation 会一并刷新
@@ -286,12 +264,10 @@ public abstract class CameraMixin {
     }
 
     /**
-     * <b>坠毁镜头震动</b>：对所有相机模式生效（驾驶 / 步行 / 第一 / 第三人称）。
+     * 坠毁镜头震动：对所有相机模式生效（驾驶 / 步行 / 第一 / 第三人称）。
      *
-     * <p>与开火抖动同一条纪律：只叠加相机<b>位置</b>，不改 yaw/pitch ——
-     * 视线方向同时是瞄准基准，改朝向会让弹道与锁定基准跟着晃。
-     * 必须放在 TAIL：原版 {@code setup} 内部还会按 {@code getMaxZoom} 移动相机，
-     * 提前偏移会被覆盖掉。
+     * 与开火抖动同一条纪律：只叠加相机位置，不改 yaw/pitch，视线方向同时是瞄准基准，改朝向会让弹道与锁定基准跟着晃。必须放在 TAIL：原版 {@code setup} 内部还会按
+     * {@code getMaxZoom} 移动相机，提前偏移会被覆盖掉。
      */
     @Inject(method = "setup", at = @At("TAIL"))
     private void icbm$crashShake(BlockGetter level, Entity entity, boolean detached,

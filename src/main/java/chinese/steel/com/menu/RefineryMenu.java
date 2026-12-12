@@ -20,10 +20,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jetbrains.annotations.Nullable;
 
-/**
- * 提炼机界面（熔炉版式）：槽 0 煤、槽 1 岩浆桶、槽 2 输出。
- * 数据槽：0 进度、1 总时长、2 状态码。
- */
+/** 提炼机界面（熔炉版式）：槽 0 煤、槽 1 岩浆桶、槽 2 输出。数据槽：0 进度、1 总时长、2 状态码。 */
 public class RefineryMenu extends AbstractContainerMenu {
 
     private static final int MACHINE_SLOTS = 3;

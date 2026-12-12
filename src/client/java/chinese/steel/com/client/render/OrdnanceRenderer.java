@@ -14,12 +14,10 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 
 /**
- * 通用弹药渲染器（火箭弹 / 航弹）：读 {@code entity/rocket_mesh.json} 或
- * {@code bomb_mesh.json}，按实体 yaw/pitch 对准速度方向。
+ * 通用弹药渲染器（火箭弹 / 航弹）：读 {@code entity/rocket_mesh.json} 或 {@code bomb_mesh.json}，按实体 yaw/pitch 对准速度方向。
  *
- * <p>弹药实体把 yaw 写为 {@code atan2(−dx, dz)}、pitch 写为 {@code atan2(dy, 水平)}，
- * 与载具同一约定（模型 −Z = 前方），因此这里用与载具相同的 {@code 180° − yaw}，
- * 而不是导弹那套 {@code rotY(yaw)·rotX(pitch)}（那套是「yaw 0 = 模型 −Z」）。
+ * 弹药实体把 yaw 写为 {@code atan2(−dx, dz)}、pitch 写为 {@code atan2(dy, 水平)}，与载具同一约定（模型 −Z = 前方），因此这里用与载具相同的 {@code 180° − yaw}，而不是导弹那
+ * 套 {@code rotY(yaw)·rotX(pitch)}（那套是「yaw 0 = 模型 −Z」）。
  */
 public class OrdnanceRenderer<T extends Entity> extends EntityRenderer<T> {
 
@@ -35,9 +33,7 @@ public class OrdnanceRenderer<T extends Entity> extends EntityRenderer<T> {
     }
 
     /**
-     * 弹体网格选择钩子：默认恒用构造传入的网格；子类覆写可按实体状态选弹种
-     * （如 {@code AamRenderer} 按 {@code AircraftMissileEntity.model()} 在
-     * rocket / aim9 之间切换）。
+     * 弹体网格选择钩子：默认恒用构造传入的网格；子类覆写可按实体状态选弹种（如 {@code AamRenderer} 按 {@code AircraftMissileEntity.model()} 在 rocket / aim9 之间切换）。
      */
     protected String meshIdOf(T entity) {
         return this.meshId;
@@ -63,7 +59,7 @@ public class OrdnanceRenderer<T extends Entity> extends EntityRenderer<T> {
         }
         VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(mesh.texture()));
         pose.pushPose();
-        // ⚠️ 本类用 Y(180°−yaw)——火箭/航弹网格 nose 沿 −Z，与「原版 yaw 0=+Z」
+        // 本类用 Y(180°−yaw)，火箭/航弹网格 nose 沿 −Z，与「原版 yaw 0=+Z」
         // 的载具约定相反。IcbmMissileRenderer / IcbmBoosterRenderer 用 Y(yaw)
         // （网格 nose 沿 +Z），是另一套约定：新增弹药渲染器先看清模型朝向再选，
         // 用错会把弹头调转 180°。

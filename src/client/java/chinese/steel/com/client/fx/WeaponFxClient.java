@@ -8,21 +8,16 @@ import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.Minecraft;
 
 /**
- * <b>武器表现事件的客户端入口</b>：收 {@link WeaponFxPayload} → 分发到各 FX 模块，
- * 并在世界渲染阶段统一推进与提交 {@link FxParticles}。
+ * 武器表现事件的客户端入口：收 {@link WeaponFxPayload} → 分发到各 FX 模块，并在世界渲染阶段统一推进与提交 {@link FxParticles}。
  *
- * <h2>为什么只有一个渲染回调</h2>
- * 粒子池的时间基准（连续游戏时间 → 每帧 dt）只能推进一次；三个 FX 模块共用同一个池，
- * 因此由本类在 {@code AFTER_TRANSLUCENT} 里按固定顺序驱动：
- * <b>取 dt → 推进已有粒子 → 按跨过的 tick 发射新粒子 → 两批次提交</b>。
+ * 粒子池的时间基准（连续游戏时间 → 每帧 dt）只能推进一次；三个 FX 模块共用同一个池，因此由本类在 {@code AFTER_TRANSLUCENT} 里按固定顺序驱动：取 dt → 推进已有粒子 → 按跨过的
+ * tick 发射新粒子 → 两批次提交。
  *
- * <h2>阶段选择</h2>
- * 无光影与光影下都走 {@code AFTER_TRANSLUCENT}：两个批次都用
- * {@code RENDERTYPE_ENTITY_TRANSLUCENT_EMISSIVE_SHADER}（Iris 必接管），
- * 烟尘层写深度（见 {@link WeaponFxRenderTypes}），因此不需要 {@code END} 直绘。
+ * 阶段选择
+ * 无光影与光影下都走 {@code AFTER_TRANSLUCENT}：两个批次都用 {@code RENDERTYPE_ENTITY_TRANSLUCENT_EMISSIVE_SHADER}（Iris 必接管），烟尘层写深度（见
+ * {@link WeaponFxRenderTypes}），因此不需要 {@code END} 直绘。
  *
- * <p>⚠️ {@code WorldRenderEvents} 回调里 {@code isRenderingShadowPass()} 恒为 false
- * （Iris 在 {@code renderSky} 之前就跑完阴影 pass），这里的判断是纯防御。
+ * {@code WorldRenderEvents} 回调里 {@code isRenderingShadowPass()} 恒为 false （Iris 在 {@code renderSky} 之前就跑完阴影 pass），这里的判断是纯防御。
  */
 public final class WeaponFxClient {
 

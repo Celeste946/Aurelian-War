@@ -20,34 +20,26 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 /**
- * <b>人机战斗大脑（服务端）</b> —— 索敌、开火窗口判定、防御反应、自动补弹。
+ * 人机战斗大脑（服务端），索敌、开火窗口判定、防御反应、自动补弹。
  *
- * <h2>与 FlightStack 的分工</h2>
- * <ul>
- *   <li>本类：<b>打谁、什么时候打、什么时候跑</b> —— 实体级决策（要扫描世界、调实体武器端口）；</li>
- *   <li>FlightStack：<b>怎么飞到能打的位置</b> —— 纯控制律（追击航向 / 规避机动由它执行）。</li>
- * </ul>
+ * 与 FlightStack 的分工
+ * - 本类：打谁、什么时候打、什么时候跑，实体级决策（要扫描世界、调实体武器端口）；
+ * - FlightStack：怎么飞到能打的位置，纯控制律（追击航向 / 规避机动由它执行）。
  *
- * <h2>目标集（按机型分，用户裁决）</h2>
- * <ul>
- *   <li>四型空战机（J-20 / F-14 / F-22 / AH-64）只打<b>驾驶飞行载具</b>的敌方玩家；</li>
- *   <li>B-2 专打<b>驾驶地面载具</b>（M1A2 / TEL / 1130）的敌方玩家 —— 空地各司其职。</li>
- * </ul>
- * ⛔ 机型判定只用具体实体类 / {@link CombatTargets}，不写 {@code instanceof LivingEntity}
- * 机型判据（F-14 是纯 {@code Entity}，会被静默排除 —— 2026-11-08 事故根因）。
+ * 目标集（按机型分，用户裁决）
+ * - 四型空战机（J-20 / F-14 / F-22 / AH-64）只打驾驶飞行载具的敌方玩家；
+ * - B-2 专打驾驶地面载具（M1A2 / TEL / 1130）的敌方玩家，空地各司其职。
+ * 机型判定只用具体实体类 / {@link CombatTargets}，不写 {@code instanceof LivingEntity} 机型判据（F-14 是纯 {@code Entity}，会被静默排除，2026-11-08 事故根因）。
  *
- * <h2>敌我判定</h2>
- * 全部走 {@link PvpRules}：PVP 关 = 绝不打玩家；开 = 驾驶敌方载具的玩家即目标，
- * 同记分板队伍豁免，无队玩家也算敌对。
+ * 敌我判定
+ * 全部走 {@link PvpRules}：PVP 关 = 绝不打玩家；开 = 驾驶敌方载具的玩家即目标，同记分板队伍豁免，无队玩家也算敌对。
  *
- * <h2>索敌纪律（RAM Mk 49 教训）</h2>
- * 512 格球形索敌必须遍历 {@code ServerLevel.getAllEntities()} 实体表逐个距离判定，
- * <b>禁止</b> {@code getEntitiesOfClass} 分区盒查询（大 AABB 要遍历 ~75k 实体分区）；
- * 必须叠加 {@link WreckFx#isWrecked} 过滤（残骸不是目标）；扫描按 tick 节流。
+ * 索敌纪律（RAM Mk 49 教训）
+ * 512 格球形索敌必须遍历 {@code ServerLevel.getAllEntities()} 实体表逐个距离判定，禁止 {@code getEntitiesOfClass} 分区盒查询（大 AABB 要遍历 ~75k 实体分区）；必须叠加
+ * {@link WreckFx#isWrecked} 过滤（残骸不是目标）；扫描按 tick 节流。
  *
- * <h2>交战风格（用户裁决：BVR→WVR 平衡）</h2>
- * 远距优先导弹（有锁定窗口就射），逼近后格斗弹 / 机炮收尾；弹药按射程分层使用。
- * 被锁定 / 导弹来袭时：热诱弹 + 规避机动（急转 / 俯冲交替），规避期间停火专心活命。
+ * 交战风格（用户裁决：BVR→WVR 平衡）
+ * 远距优先导弹（有锁定窗口就射），逼近后格斗弹 / 机炮收尾；弹药按射程分层使用。被锁定 / 导弹来袭时：热诱弹 + 规避机动（急转 / 俯冲交替），规避期间停火专心活命。
  */
 final class BotCombat {
 
@@ -63,7 +55,7 @@ final class BotCombat {
     private static final double LOSE_RANGE_FACTOR = 1.3D;
     /** 来袭导弹威胁判定半径（格）：进入即开始规避 + 撒热诱弹。 */
     private static final double THREAT_RANGE = 200.0D;
-    /** 弹尽后自动补弹延迟（tick）——「打空后隔一段时间补满」。 */
+    /** 弹尽后自动补弹延迟（tick），「打空后隔一段时间补满」。 */
     private static final int REARM_TICKS = 200;
     /** 规避期间热诱弹投放节拍（tick）：比单波 60t 长，让每波投完再开下一波。 */
     private static final int FLARE_INTERVAL_TICKS = 70;
@@ -74,7 +66,7 @@ final class BotCombat {
     private static final double BVR_MAX_RANGE = 470.0D;
     /** 中距弹开火窗：机头偏角上限（度）。 */
     private static final double BVR_BEARING_DEG = 40.0D;
-    /** 中距弹发射间隔（tick，bot 级节拍，比实体冷却长 —— 避免齐射清空弹舱）。 */
+    /** 中距弹发射间隔（tick，bot 级节拍，比实体冷却长，避免齐射清空弹舱）。 */
     private static final int BVR_INTERVAL_TICKS = 140;
     /** 格斗弹（WVR）开火窗：距离上限（格）。 */
     private static final double WVR_MAX_RANGE = 140.0D;
@@ -145,7 +137,6 @@ final class BotCombat {
 
     /**
      * 每 tick 推进（PVP 关闭时只清状态，零开销直接返回）。
-     *
      * @param airTargets true = 四型空战机（打飞行载具玩家）；false = B-2（打地面载具玩家）
      */
     void tick(ServerLevel level, Entity craft, BotProfile profile, BotFlyable host, boolean airTargets) {
@@ -280,9 +271,7 @@ final class BotCombat {
     }
 
     /**
-     * 核弹条件（用户允许核弹）：
-     * ① 目标周围 {@value #B2_NUKE_CLUSTER_RANGE} 格内还有 ≥1 个敌方地面载具（集群打击）；
-     * ② 常规弹已耗尽（弹尽换核）。
+     * 核弹条件（用户允许核弹）：① 目标周围 {@value #B2_NUKE_CLUSTER_RANGE} 格内还有 ≥1 个敌方地面载具（集群打击）；② 常规弹已耗尽（弹尽换核）。
      */
     private boolean useNuke(ServerLevel level, Entity craft) {
         if (craft instanceof B2BomberEntity b2
@@ -303,10 +292,7 @@ final class BotCombat {
 
     // ---------------------------------------------------------------- 索敌 / 威胁扫描
 
-    /**
-     * 最近的有效目标。{@code ServerLevel#getAllEntities()} 只含正在 tick 的实体
-     * —— 与 RAM Mk 49 同一纪律。
-     */
+    /** 最近的有效目标。{@code ServerLevel#getAllEntities()} 只含正在 tick 的实体，与 RAM Mk 49 同一纪律。 */
     private void scan(ServerLevel level, Entity craft, boolean airTargets, double range) {
         Entity best = null;
         double bestD = range * range;
@@ -398,8 +384,7 @@ final class BotCombat {
     }
 
     /**
-     * 前置追踪航向（MC 度）：朝「目标未来位置」飞 —— 导弹发射后需要机头继续咬住
-     * 目标保持制导窗口，纯追尾（pure pursuit）在目标横移时会掉进追迹曲线的滞后区。
+     * 前置追踪航向（MC 度）：朝「目标未来位置」飞，导弹发射后需要机头继续咬住目标保持制导窗口，纯追尾（pure pursuit）在目标横移时会掉进追迹曲线的滞后区。
      */
     float pursueHeading(Entity craft, double weaponSpeed) {
         if (this.target == null) {

@@ -5,18 +5,14 @@ import chinese.steel.com.entity.tank.TankShellEntity;
 import net.minecraft.client.Minecraft;
 
 /**
- * <b>坦克武器模式 / 弹种的客户端意图</b>。
+ * 坦克武器模式 / 弹种的客户端意图。
  *
- * <h2>为什么不能「切完就按同步槽上报」</h2>
- * 模式与弹种是<b>绝对值</b>字段：客户端每 tick 上报「我想要哪个模式」。若滚轮切换后
- * 直接读同步槽再上报，而服务端的回写要晚 1~2 tick 到达，客户端就会在第 N+1 tick
- * 把<b>旧模式</b>再发一次 —— 服务端照单全收，切换被当场撤销（表现为「滚轮偶尔没反应」）。
+ * 模式与弹种是绝对值字段：客户端每 tick 上报「我想要哪个模式」。若滚轮切换后直接读同步槽再上报，而服务端的回写要晚 1~2 tick 到达，客户端就会在第 N+1 tick 把旧模式再发一次，服务端照
+ * 单全收，切换被当场撤销（表现为「滚轮偶尔没反应」）。
  *
- * <p>因此这里保留一份<b>期望值</b>：切换时写入，之后一直上报期望值，直到服务端同步槽
- * 与之相同（= 已确认）才作废；换乘 / 下车 / 开界面时整份清零。
+ * 因此这里保留一份期望值：切换时写入，之后一直上报期望值，直到服务端同步槽与之相同（= 已确认）才作废；换乘 / 下车 / 开界面时整份清零。
  *
- * <p>滚轮去抖：触控板 / 高分辨率滚轮一次滚动会连发多格，限制
- * {@value #TOGGLE_COOLDOWN_MS} ms 内只生效一次，否则连滚两格等于切回原模式。
+ * 滚轮去抖：触控板 / 高分辨率滚轮一次滚动会连发多格，限制 {@value #TOGGLE_COOLDOWN_MS} ms 内只生效一次，否则连滚两格等于切回原模式。
  */
 public final class TankWeaponMode {
 
@@ -63,9 +59,7 @@ public final class TankWeaponMode {
         return true;
     }
 
-    /**
-     * 本 tick 该上报的武器模式：未确认的期望值优先，否则跟随服务端同步槽。
-     */
+    /** 本 tick 该上报的武器模式：未确认的期望值优先，否则跟随服务端同步槽。 */
     public static byte mode(byte serverMode) {
         if (desiredMode != UNSET && desiredMode == serverMode) {
             desiredMode = UNSET;   // 服务端已确认

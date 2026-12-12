@@ -10,15 +10,12 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * <b>燃油 / 电量条</b>：外观与屏幕左下角的 {@link VehicleStatusBarHud}（HULL 血条）
- * 完全同一套版式 —— 70px 细条、6px 高、50% 黑底、绿色描边、按阈值变绿/琥珀/红，
- * 标签在条上方 11px、无阴影。
+ * 燃油 / 电量条：外观与屏幕左下角的 {@link VehicleStatusBarHud}（HULL 血条）完全同一套版式，70px 细条、6px 高、50% 黑底、绿色描边、按阈值变绿/琥珀/红，标签在条上方 11px、无阴影。
  *
- * <p>位置：
- * <ul>
- *   <li>飞机：叠在 HULL 血条正上方（HULL 在 guiHeight−14，PWR 在 −36，FUEL 在 −58）；</li>
- *   <li>TEL：叠在其左下角主面板（252×124，底边距 10）正上方。</li>
- * </ul>
+ * 位置：
+ * - 飞机：叠在 HULL 血条正上方（HULL 在 guiHeight−14，PWR 在 −36，FUEL 在 −58）；
+ * - TEL：叠在其左下角主面板（252×124，底边距 10）正上方。
+ *
  * 不再单独画大黑面板，避免与血条/HULL 区域的风格割裂。
  */
 public final class VehicleResourceHud {

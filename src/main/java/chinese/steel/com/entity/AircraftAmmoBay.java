@@ -13,25 +13,19 @@ import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * <b>机载弹药舱</b>：挂在 J-20 / F-14 实体上的 27 格容器（3×9，箱子版式）。
+ * 机载弹药舱：挂在 J-20 / F-14 实体上的 27 格容器（3×9，箱子版式）。
  *
- * <h2>唯一弹药真源</h2>
- * 实体上的「剩余弹数」不再是可独立读写的字段，而是由本容器内容派生的缓存
- * （见各实体的 {@code refreshAmmoCounts()}）。发射时从容器扣物品，HUD 计数
- * 随之下发 —— 不会出现「GUI 里没弹、HUD 里还有」的分叉。
+ * 唯一弹药真源
+ * 实体上的「剩余弹数」不再是可独立读写的字段，而是由本容器内容派生的缓存（见各实体的 {@code refreshAmmoCounts()}）。发射时从容器扣物品，HUD 计数随之下发，不会出现「GUI 里没弹、HUD
+ * 里还有」的分叉。
  *
- * <h2>槽位分区</h2>
- * {@code layout[slot]} 决定该格属于哪个分区（见 {@link AmmoBayHost.Group}）。
- * 每格只放一件：导弹按发、炮弹按箱。容量 = 槽位数，天然拒绝超载，
- * 也不会把「容器内挪位」误判成超载。
+ * 槽位分区
+ * {@code layout[slot]} 决定该格属于哪个分区（见 {@link AmmoBayHost.Group}）。每格只放一件：导弹按发、炮弹按箱。容量 = 槽位数，天然拒绝超载，也不会把「容器内挪位」误判成超载。
  *
- * <p><b>导弹格不按弹种分家</b>：格斗弹槽与中距弹槽都接收任意导弹（6 种全收），
- * 且允许混装 —— 分区只决定「由哪个开火键打出去」。挂什么模型、打什么型号完全
- * 由该槽里的物品决定（{@link #kindAt(int)} → {@link #packKinds()} 同步 →
- * 渲染器逐槽取网格），因此「看得见的弹」与「打出去的弹」永远同源。
+ * 导弹格不按弹种分家：格斗弹槽与中距弹槽都接收任意导弹（6 种全收），且允许混装，分区只决定「由哪个开火键打出去」。挂什么模型、打什么型号完全由该槽里的物品决定（{@link #kindAt(int)}
+ * → {@link #packKinds()} 同步 → 渲染器逐槽取网格），因此「看得见的弹」与「打出去的弹」永远同源。
  *
- * <p>容器内容由服务端权威：GUI 打开时走原版 {@code AbstractContainerMenu}
- * 的槽位同步；关闭后只通过实体同步槽下发计数与弹种打包值（HUD / 渲染用）。
+ * 容器内容由服务端权威：GUI 打开时走原版 {@code AbstractContainerMenu} 的槽位同步；关闭后只通过实体同步槽下发计数与弹种打包值（HUD / 渲染用）。
  */
 public final class AircraftAmmoBay implements Container {
 
@@ -41,7 +35,7 @@ public final class AircraftAmmoBay implements Container {
     /**
      * 一个 {@code long} 打包值能装的导弹槽数（21 × 3 bit = 63 bit ≤ 64）。
      *
-     * <p>F-22 的 26 个导弹槽需要两段（{@code DATA_SLOT_KINDS} + {@code DATA_SLOT_KINDS_HI}）。
+     * F-22 的 26 个导弹槽需要两段（{@code DATA_SLOT_KINDS} + {@code DATA_SLOT_KINDS_HI}）。
      */
     public static final int SLOTS_PER_WORD = 21;
 
@@ -83,8 +77,7 @@ public final class AircraftAmmoBay implements Container {
     /**
      * 某分区当前已装填的件数（不区分弹种）。
      *
-     * <p>挂架容量按分区算：J-20 的中距弹槽 8 格可以装 AIM-120 也可以装 PL-15，
-     * HUD 计数与挂点渲染要的是「这一架还剩几发」，不是「某一型号还剩几发」。
+     * 挂架容量按分区算：J-20 的中距弹槽 8 格可以装 AIM-120 也可以装 PL-15，HUD 计数与挂点渲染要的是「这一架还剩几发」，不是「某一型号还剩几发」。
      */
     public int countGroup(AmmoBayHost.Group group) {
         int n = 0;
@@ -99,8 +92,7 @@ public final class AircraftAmmoBay implements Container {
     /**
      * 某分区里第一个已装填弹种；空分区返回 {@code null}。
      *
-     * <p>导弹格已允许混装，本方法只给「HUD 显示一个代表型号」用；
-     * 发射与渲染都走 {@link #kindAt(int)} 按槽位取，两边不会分叉。
+     * 导弹格已允许混装，本方法只给「HUD 显示一个代表型号」用；发射与渲染都走 {@link #kindAt(int)} 按槽位取，两边不会分叉。
      */
     @Nullable
     public AmmoKind firstKind(AmmoBayHost.Group group) {
@@ -141,7 +133,6 @@ public final class AircraftAmmoBay implements Container {
 
     /**
      * 扣掉指定槽里的一件弹药（发射时用：打出去的就是这一格里的那一发）。
-     *
      * @return 该槽确实有弹并被清空
      */
     public boolean consumeSlot(int slot) {
@@ -156,12 +147,9 @@ public final class AircraftAmmoBay implements Container {
     /**
      * 把全部导弹槽的弹种按段打包（每槽 3 bit，0 = 空）。
      *
-     * <p>一个 {@code long} 只装得下 {@value #SLOTS_PER_WORD} 个槽（21 × 3 = 63 bit），
-     * F-22 有 26 个导弹槽 ⇒ 需要两段，同步槽相应有两个。
+     * 一个 {@code long} 只装得下 {@value #SLOTS_PER_WORD} 个槽（21 × 3 = 63 bit），F-22 有 26 个导弹槽 ⇒ 需要两段，同步槽相应有两个。
      *
-     * <p>同步槽 {@code DATA_SLOT_KINDS} / {@code DATA_SLOT_KINDS_HI} 的唯一写入源：
-     * 渲染器据此逐槽选网格，不再需要「每分区一个型号」这种会与混装冲突的中间态。
-     *
+     * 同步槽 {@code DATA_SLOT_KINDS} / {@code DATA_SLOT_KINDS_HI} 的唯一写入源：渲染器据此逐槽选网格，不再需要「每分区一个型号」这种会与混装冲突的中间态。
      * @param word 段号（0 起），越界返回 0
      */
     public long packKinds(int word) {
@@ -193,8 +181,7 @@ public final class AircraftAmmoBay implements Container {
 
     /**
      * 解出某一段打包值里第 {@code index} 个导弹槽的弹种（静态：客户端没有服务端容器内容）。
-     *
-     * @param index <b>段内</b>序号（0..{@value #SLOTS_PER_WORD}-1）
+     * @param index 段内序号（0..{@value #SLOTS_PER_WORD}-1）
      */
     @Nullable
     public static AmmoKind unpackKind(long packed, int index) {
@@ -242,7 +229,6 @@ public final class AircraftAmmoBay implements Container {
 
     /**
      * 扣掉 {@code amount} 件某类弹药（整格清除；弹药舱一格 = 一件）。
-     *
      * @return 是否足额扣除
      */
     public boolean consume(AmmoKind kind, int amount) {
@@ -265,7 +251,6 @@ public final class AircraftAmmoBay implements Container {
 
     /**
      * 打出一发机炮炮弹：从第一个仍有余量的炮弹箱扣 1 发（耐久 +1）。
-     *
      * @return 是否扣到了弹药
      */
     public boolean consumeCannonRound() {
@@ -292,7 +277,6 @@ public final class AircraftAmmoBay implements Container {
 
     /**
      * 静默放入一件弹药（NBT 旧档迁移用，不触发 {@code setChanged}）。
-     *
      * @return 是否找到匹配分区的空槽
      */
     public boolean insert(ItemStack stack) {
@@ -408,9 +392,8 @@ public final class AircraftAmmoBay implements Container {
     /**
      * 该槽是否接收这种弹药。
      *
-     * <p>导弹格（格斗弹 / 中距弹）<b>不再按弹种分家</b>：任意导弹都能放进任意
-     * 导弹格，同一挂架可以混装。分区只决定<b>由哪个开火键打出去</b>，不决定
-     * 能装什么。机炮格 / 降落伞格仍按 {@link AmmoBayHost#ammoGroup} 严格分区。
+     * 导弹格（格斗弹 / 中距弹）不再按弹种分家：任意导弹都能放进任意导弹格，同一挂架可以混装。分区只决定由哪个开火键打出去，不决定能装什么。机炮格 / 降落伞格仍按
+     * {@link AmmoBayHost#ammoGroup} 严格分区。
      */
     private boolean accepts(int slot, AmmoKind kind) {
         if (slot < 0 || slot >= SIZE) {

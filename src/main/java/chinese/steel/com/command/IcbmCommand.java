@@ -20,18 +20,13 @@ import net.minecraft.world.phys.Vec3;
 /**
  * 诊断命令 {@code /icbm selftest}：在服务端同步跑完三条弹道并检查落点。
  *
- * <p>用途：安装后快速确认「实体注册 / 弹道积分 / 引爆判定」链路可用，
- * 不依赖客户端渲染，也不需要真的等 30 秒飞行。需要权限等级 2（管理员）。
+ * 用途：安装后快速确认「实体注册 / 弹道积分 / 引爆判定」链路可用，不依赖客户端渲染，也不需要真的等 30 秒飞行。需要权限等级 2（管理员）。
  *
- * <p><b>dryRun（纯数值积分）</b>：导弹以 {@link IcbmMissileEntity#enableDryRun()}
- * 模式运行——不破坏地形、不造成伤害、不广播事件/状态、不触发区块加载。
- * 旧版本走真实引爆：三个测试点各炸一个坑，且每 tick 的方块扫掠会同步加载
- * 沿线区块，把服务器 tick 卡停数秒——诊断命令不该有破坏性副作用。
+ * dryRun（纯数值积分）：导弹以 {@link IcbmMissileEntity#enableDryRun()} 模式运行，不破坏地形、不造成伤害、不广播事件/状态、不触发区块加载。旧版本走真实引爆：三个测试点各炸一个坑，
+ * 且每 tick 的方块扫掠会同步加载沿线区块，把服务器 tick 卡停数秒，诊断命令不该有破坏性副作用。
  *
- * <p>测试点取世界出生点周围 300 / 800 / 1500 / 6000 / 12000 格，覆盖
- * 近、中、远、洲际、超远五档；判定标准：实体已引爆 + 落点与目标误差
- * &lt; 40 格（核爆半径 12，允许少量偏差）。循环上限用每发按射程自适应的
- * {@code debugLifeTicks()}，不再被旧版固定 2400 tick 拦腰截断。
+ * 测试点取世界出生点周围 300 / 800 / 1500 / 6000 / 12000 格，覆盖近、中、远、洲际、超远五档；判定标准：实体已引爆 + 落点与目标误差 &lt; 40 格（核爆半径 12，允许少量偏差）。循环上
+ * 限用每发按射程自适应的 {@code debugLifeTicks()}，不再被旧版固定 2400 tick 拦腰截断。
  */
 public final class IcbmCommand {
 
@@ -62,19 +57,17 @@ public final class IcbmCommand {
                                 .then(Commands.literal("off")
                                         .executes(ctx -> setPvp(ctx.getSource(), false))))
                         // 人机驾驶：/icbm bot <机型>（子节点由 BotCommand 构造，
-                        // 不能另开 dispatcher.register("icbm") —— 根节点会撞名）
+                        // 不能另开 dispatcher.register("icbm")，根节点会撞名）
                         .then(BotCommand.node())));
     }
 
     /**
      * {@code /icbm radar}：打印探测模型的标定表（纯数值，不依赖任何实体）。
      *
-     * <p>为什么需要这条命令：雷达判定是「距离 → 开方 → 乘频段系数」的复合函数，
-     * 调参时肉眼无法验证某个 RCS 到底对应多少格。把合成的中间量（σ）和两个频段的
-     * 结果并排打出来，任何一次常数改动都能当场读出影响，不需要开飞机去飞。
+     * 为什么需要这条命令：雷达判定是「距离 → 开方 → 乘频段系数」的复合函数，调参时肉眼无法验证某个 RCS 到底对应多少格。把合成的中间量（σ）和两个频段的结果并排打出来，任何一次常
+     * 数改动都能当场读出影响，不需要开飞机去飞。
      *
-     * <p>最后一行复现设计文档里的示例（128 格雷达对完好状态迎头的 B-2），
-     * 用来防止「改了公式忘了改文档」。
+     * 最后一行复现设计文档里的示例（128 格雷达对完好状态迎头的 B-2），用来防止「改了公式忘了改文档」。
      */
     private static int radarProbe(CommandSourceStack src) {
         RcsProfile b2 = B2BomberEntity.RCS_PROFILE;
@@ -114,8 +107,7 @@ public final class IcbmCommand {
     /**
      * {@code /icbm terrain [on|off]}：导弹 / 炸弹的地形破坏总开关。
      *
-     * <p>只影响弹体爆炸是否挖坑与核爆是否点燃地表；实体伤害、冲击波、粒子、
-     * 音效以及载具坠毁爆炸都不受影响。状态按世界持久化，重启后保留。
+     * 只影响弹体爆炸是否挖坑与核爆是否点燃地表；实体伤害、冲击波、粒子、音效以及载具坠毁爆炸都不受影响。状态按世界持久化，重启后保留。
      */
     private static int terrainStatus(CommandSourceStack src) {
         boolean on = MunitionRules.get(src.getServer()).terrainDestruction();
@@ -140,8 +132,7 @@ public final class IcbmCommand {
     /**
      * {@code /icbm pvp [on|off]}：人机 PVP 总开关（bot 是否攻击驾驶本模组载具的敌方玩家）。
      *
-     * <p>纯内存状态、不持久化 —— 重启后回到默认「关」。敌我按记分板队伍豁免同队，
-     * 无队伍玩家在开启状态下即为敌对（详见 {@link chinese.steel.com.entity.ai.PvpRules}）。
+     * 纯内存状态、不持久化，重启后回到默认「关」。敌我按记分板队伍豁免同队，无队伍玩家在开启状态下即为敌对（详见 {@link chinese.steel.com.entity.ai.PvpRules}）。
      */
     private static int pvpStatus(CommandSourceStack src) {
         boolean on = chinese.steel.com.entity.ai.PvpRules.enabled();

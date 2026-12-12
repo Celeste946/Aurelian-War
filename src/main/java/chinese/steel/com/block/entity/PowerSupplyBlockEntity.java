@@ -42,8 +42,7 @@ import java.util.List;
 /**
  * 电力供应方块：100 000 FE + 2 个物品槽 + 地面保障。
  *
- * <p>保障逻辑与燃油泵同构：6 格内最近的飞机按 500 FE → 2 HP 修复，
- * 期间 {@code setServiceLock(40)} 锁定驾驶并弹出乘客。
+ * 保障逻辑与燃油泵同构：6 格内最近的飞机按 500 FE → 2 HP 修复，期间 {@code setServiceLock(40)} 锁定驾驶并弹出乘客。
  */
 public class PowerSupplyBlockEntity extends BlockEntity
         implements EnergyStorage, Container, MachineData, ServiceMachine {
@@ -58,7 +57,7 @@ public class PowerSupplyBlockEntity extends BlockEntity
 
     private final NonNullList<ItemStack> items = NonNullList.withSize(2, ItemStack.EMPTY);
     private final int[] clientData = new int[9];
-    /** 输送开关：默认关闭 —— 管道不播油流动画，也不做飞机保障。 */
+    /** 输送开关：默认关闭，管道不播油流动画，也不做飞机保障。 */
     private boolean dispatch;
 
     private int energy;
@@ -196,7 +195,7 @@ public class PowerSupplyBlockEntity extends BlockEntity
         if (space > 0) {
             int want = Math.min(space, Math.min(this.energy, SERVICE_TRANSFER));
             if (want > 0) {
-                // ⚠️ 按目标**实际接收量**扣料：serviceRecharge 内部会按真实电池上限
+                // 按目标实际接收量扣料：serviceRecharge 内部会按真实电池上限
                 // 再 clamp 一次，用请求量扣会把差额白白烧掉。
                 int moved = service.serviceRecharge(want);
                 this.energy -= moved;
@@ -221,7 +220,6 @@ public class PowerSupplyBlockEntity extends BlockEntity
 
     /**
      * 记录本次服务的目标与状态（供 GUI / 管道渲染读取）。
-     *
      * @param eject true = 维修时把驾驶员弹出；纯充电时不弹
      */
     private void markServiced(Entity target, AircraftService service, boolean eject) {

@@ -30,31 +30,26 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * <b>飞机离机的服务端权威实现</b>：所有机型（AH-64 / B-2 / J-20 / F-14）共用一条管线。
+ * 飞机离机的服务端权威实现：所有机型（AH-64 / B-2 / J-20 / F-14）共用一条管线。
  *
- * <h2>为什么离机不能只是 {@code stopRiding()}</h2>
- * 在「四元数姿态 + 逐 tick 对账」架构下，离机是一次<b>服务端权威的状态转移</b>：
- * <ol>
- *   <li>先采纳客户端看到的机体末态（位置/速度），让服务端副本从玩家最后一帧继续；</li>
- *   <li>按机体<b>局部 UP 轴</b>（不是世界 {@code Direction.DOWN}）搜索安全落点 ——
- *       倒飞、侧飞、机腹贴地时世界方向会给出完全错误的候选点；</li>
- *   <li>用原版 {@link DismountHelper} 做碰撞/地面/攀爬检查；</li>
- *   <li>全部候选失败时抛到机体上方安全高度，并给短暂无敌帧；</li>
- *   <li>乘客继承机体速度（普通离机衰减 0.55 + 向下分量；弹射沿局部 UP 冲量）；</li>
- *   <li>短暂禁止攀爬，避免乘客落到梯子上被原版「粘住」；</li>
- *   <li>{@code stopRiding()} 由服务端调用，原版会自动广播 set_passengers。</li>
- * </ol>
+ * 在「四元数姿态 + 逐 tick 对账」架构下，离机是一次服务端权威的状态转移：
+ * - 先采纳客户端看到的机体末态（位置/速度），让服务端副本从玩家最后一帧继续；
+ * - 按机体局部 UP 轴（不是世界 {@code Direction.DOWN}）搜索安全落点，倒飞、侧飞、机腹贴地时世界方向会给出完全错误的候选点；
+ * - 用原版 {@link DismountHelper} 做碰撞/地面/攀爬检查；
+ * - 全部候选失败时抛到机体上方安全高度，并给短暂无敌帧；
+ * - 乘客继承机体速度（普通离机衰减 0.55 + 向下分量；弹射沿局部 UP 冲量）；
+ * - 短暂禁止攀爬，避免乘客落到梯子上被原版「粘住」；
+ * - {@code stopRiding()} 由服务端调用，原版会自动广播 set_passengers。
  *
- * <h2>普通离机与弹射</h2>
- * 两者共用本方法，只有<b>抛射方向/速度和特效</b>不同 —— 不需要维护第二套网络同步。
+ * 普通离机与弹射
+ * 两者共用本方法，只有抛射方向/速度和特效不同，不需要维护第二套网络同步。
  */
 public final class AircraftDismount {
 
     /**
      * 离机后的禁攀爬计时（tick）。
      *
-     * <p>⛔ 1.20.1 的 {@code Entity} 没有 {@code getPersistentData()}（那是 Forge API），
-     * 所以用弱引用表保存，实体被回收时自动清理；客户端/服务端各自一份运行时状态。
+     * 1.20.1 的 {@code Entity} 没有 {@code getPersistentData()}（那是 Forge API），所以用弱引用表保存，实体被回收时自动清理；客户端/服务端各自一份运行时状态。
      */
     /** 乘客离机后的禁攀爬窗口（tick）。 */
     private static final int NO_CLIMB_TICKS = 20;
@@ -62,9 +57,7 @@ public final class AircraftDismount {
     /**
      * 离机后水平速度的衰减窗口（tick）。
      *
-     * <p>参考 J-20 的离机效果：速度不被瞬间清零，而是像动画缓动一样平滑衰减，
-     * 垂直方向仍由气动/重力自然积分。2 秒内衰减到 15%，之后交给各机型自身的
-     * 地面/空气阻力收尾。
+     * 参考 J-20 的离机效果：速度不被瞬间清零，而是像动画缓动一样平滑衰减，垂直方向仍由气动/重力自然积分。2 秒内衰减到 15%，之后交给各机型自身的地面/空气阻力收尾。
      */
     public static final int SPEED_FADE_TICKS = 40;
     /** 衰减终点保留比例（15%）：留一点滑跑/滑翔速度，避免像被“掐停”。 */
@@ -93,8 +86,7 @@ public final class AircraftDismount {
     /**
      * 仅在尚未开始时启动衰减。
      *
-     * <p>正常离机已由 {@link #dismount} 用客户端末速度起表；驾驶员离开检测晚一 tick，
-     * 不能再用「已经积分过一 tick」的速度覆盖起表点。
+     * 正常离机已由 {@link #dismount} 用客户端末速度起表；驾驶员离开检测晚一 tick，不能再用「已经积分过一 tick」的速度覆盖起表点。
      */
     public static void beginSpeedFadeIfAbsent(Entity aircraft, Vec3 velocity) {
         if (!SPEED_FADES.containsKey(aircraft)) {
@@ -108,14 +100,10 @@ public final class AircraftDismount {
     }
 
     /**
-     * 每 tick 应用缓动衰减：smoothstep（缓入缓出）把水平速度压向
-     * {@code initialHorizontal × 0.15}。
+     * 每 tick 应用缓动衰减：smoothstep（缓入缓出）把水平速度压向 {@code initialHorizontal × 0.15}。
      *
-     * <p>⛔ <b>只减速、不加速</b>：旧实现每 tick 直接返回
-     * {@code fade.horizontal × scale}，会把已经被地面摩擦/碰撞清零的速度<b>重新写回去</b>
-     * —— 飞机着陆后贴着地面继续滑行、撞墙停住又自己“复活”，就是这条公式造成的。
-     * 现在以「当前水平速度」为基准按比例压低，且当前速度已经低于目标值时保持原样；
-     * 垂直速度完全不动，避免把自然坠落/爬升也一起“抹平”。
+     * 只减速、不加速：旧实现每 tick 直接返回 {@code fade.horizontal × scale}，会把已经被地面摩擦/碰撞清零的速度重新写回去，飞机着陆后贴着地面继续滑行、撞墙停住又自己“复活”，
+     * 就是这条公式造成的。现在以「当前水平速度」为基准按比例压低，且当前速度已经低于目标值时保持原样；垂直速度完全不动，避免把自然坠落/爬升也一起“抹平”。
      */
     public static Vec3 applySpeedFade(Entity aircraft, Vec3 current) {
         SpeedFade fade = SPEED_FADES.get(aircraft);
@@ -127,10 +115,10 @@ public final class AircraftDismount {
             return current;
         }
         if (!aircraft.onGround()) {
-            // 空中不压速度（2026-12-04 修复「离机瞬间飞机在空中定住 2 秒」）：
+            // 空中不压速度：
             // 这条 smoothstep 缓动是为「地面离机后滑跑缓停」设计的。空中套用时，
             // 离机那一 tick 油门已被 cutThrottle() 归零，水平速度再被强制在
-            // SPEED_FADE_TICKS（40 tick = 2 秒）内压到初始值的 15% —— 升力 ∝ v²，
+            // SPEED_FADE_TICKS（40 tick = 2 秒）内压到初始值的 15%，升力 ∝ v²，
             // 15% 速度只剩约 2% 升力，机体在空中被「刹停」再掉下去，玩家看到的就是
             // 「离机那一瞬间飞机定住约 2 秒」。空中只让气动/阻力自然减速（保留自然
             // 滑翔轨迹），窗口仍按 tick 走完，避免落地后套用一份陈旧起表点。
@@ -153,13 +141,10 @@ public final class AircraftDismount {
     }
 
     /**
-     * 服务端：把机体的最终静止位置<b>强制广播</b>给所有追踪中的客户端。
+     * 服务端：把机体的最终静止位置强制广播给所有追踪中的客户端。
      *
-     * <p>着陆停稳后原版只会「有位移才发位置包」，而客户端在离机瞬间可能刚刚
-     * 结束本地预测（还有 1~2 帧位置包被丢弃）。只靠原版增量包时，最后这段
-     * 微小位移可能永远补不上，旁观者/驾驶员看到的是「停稳前」的坐标。
-     * 这里在锁定驻机的瞬间发一条 teleport 包，客户端 `lerpTo` 会把坐标
-     * 精确对齐到服务端（1.20.1 的 `Entity.lerpTo` 就是 `setPos + setRot`）。
+     * 着陆停稳后原版只会「有位移才发位置包」，而客户端在离机瞬间可能刚刚结束本地预测（还有 1~2 帧位置包被丢弃）。只靠原版增量包时，最后这段微小位移可能永远补不上，旁观者/驾驶员看
+     * 到的是「停稳前」的坐标。这里在锁定驻机的瞬间发一条 teleport 包，客户端 `lerpTo` 会把坐标精确对齐到服务端（1.20.1 的 `Entity.lerpTo` 就是 `setPos + setRot`）。
      */
     public static void forceClientSync(Entity aircraft) {
         if (!(aircraft.level() instanceof ServerLevel sl) || aircraft.isRemoved()) {
@@ -200,12 +185,11 @@ public final class AircraftDismount {
 
     /**
      * 执行离机（仅服务端）。
-     *
-     * @param aircraft  飞机
+     * @param aircraft 飞机
      * @param passenger 要离机的乘客
      * @param reportPos 客户端看到的机体位置（已做距离校验）
      * @param reportVel 客户端看到的机体速度
-     * @param eject     true = 弹射（沿机体局部 UP）
+     * @param eject true = 弹射（沿机体局部 UP）
      * @return 是否执行了离机
      */
     public static boolean dismount(Entity aircraft, LivingEntity passenger,
@@ -278,7 +262,7 @@ public final class AircraftDismount {
             p.displayClientMessage(Component.literal(eject ? "弹射离机" : "已离机"), true);
         }
         // 空中离机：飞机弹药舱（或玩家背包）里有降落伞就自动开伞。
-        // 必须在 teleportTo / setDeltaMovement 之后 —— 伞实体以最终离机点为初始位置。
+        // 必须在 teleportTo / setDeltaMovement 之后，伞实体以最终离机点为初始位置。
         ParachuteEntity.deploy(aircraft, passenger);
         if (eject) {
             ejectFx(level, exit);
@@ -291,8 +275,7 @@ public final class AircraftDismount {
     /**
      * 候选落点搜索：优先机体两侧，其次机体局部下方，最后局部上方。
      *
-     * <p>⛔ 不要用世界 {@code Direction.DOWN}：倒飞时它会指向天空，侧飞时会指进机身。
-     * 这里全部用机体四元数变换后的局部轴。
+     * 不要用世界 {@code Direction.DOWN}：倒飞时它会指向天空，侧飞时会指进机身。这里全部用机体四元数变换后的局部轴。
      */
     private static Vec3 findExit(Entity aircraft, LivingEntity passenger, Vec3 base,
                                  Vec3 right, Vec3 up, Vec3 reportPos) {

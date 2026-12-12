@@ -15,27 +15,19 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * <b>武器特效共用粒子池</b>（纯客户端）：弹着 / 爆炸 / 炮口焰的所有自绘几何都走这里，
- * 一次 {@code draw} 两个批次完成（加色发光 + alpha 烟尘）。
+ * 武器特效共用粒子池（纯客户端）：弹着 / 爆炸 / 炮口焰的所有自绘几何都走这里，一次 {@code draw} 两个批次完成（加色发光 + alpha 烟尘）。
+ * - 原版粒子池 16k、寿命/尺寸/混合方式固定，没有加色混合，火球与火花叠不出亮度；
+ * - 服务端粒子还有 32 格广播硬限（见 {@code WeaponFxPayload} 的类注释）；
+ * - 本池零发包、零 tick 开销，逐渲染帧推进，帧率无关。
  *
- * <h2>为什么不用原版粒子</h2>
- * <ul>
- *   <li>原版粒子池 16k、寿命/尺寸/混合方式固定，<b>没有加色混合</b> —— 火球与火花叠不出亮度；</li>
- *   <li>服务端粒子还有 32 格广播硬限（见 {@code WeaponFxPayload} 的类注释）；</li>
- *   <li>本池零发包、零 tick 开销，逐渲染帧推进，帧率无关。</li>
- * </ul>
+ * 时间基准
+ * 用 {@code level.getGameTime() + tickDelta} 的连续游戏时间求每帧 dt（单位 tick），而不是真实时间：暂停时特效跟着停，切维度时整池清空。dt 上限 1 tick，卡顿或时间同步跳变后粒子不
+ * 会瞬移。
  *
- * <h2>时间基准</h2>
- * 用 {@code level.getGameTime() + tickDelta} 的<b>连续游戏时间</b>求每帧 dt（单位 tick），
- * 而不是真实时间：暂停时特效跟着停，切维度时整池清空。dt 上限 1 tick —— 卡顿或时间同步
- * 跳变后粒子不会瞬移。
+ * 两批次的提交顺序
+ * 先写完加色层再取烟尘层的 {@code VertexConsumer}：Iris 的 bufferSource 是 LRU 分桶，同时持有两个 RenderType 的 consumer 会让映射失效。
  *
- * <h2>两批次的提交顺序</h2>
- * 先写完加色层再取烟尘层的 {@code VertexConsumer}：Iris 的 bufferSource 是 LRU 分桶，
- * <b>同时持有两个 RenderType 的 consumer 会让映射失效</b>。
- *
- * <p>几何：面向相机的 billboard（{@code camera.getLeftVector/getUpVector}），
- * 可选沿速度方向拉伸（火花）。烟雾用 18 帧图集，帧号随年龄推进。
+ * 几何：面向相机的 billboard（{@code camera.getLeftVector/getUpVector}），可选沿速度方向拉伸（火花）。烟雾用 18 帧图集，帧号随年龄推进。
  */
 public final class FxParticles {
 
@@ -100,9 +92,8 @@ public final class FxParticles {
         /**
          * 固定轴向拉伸（不随速度）：炮口焰的锥焰与侧向星芒用。
          *
-         * <p>与 {@link #stretch} 的区别：轴向与半长都是常量，粒子本身不位移，
-         * 画出来是「一根固定长度的光条」。轴与视线近乎平行时自动退回普通 billboard
-         * （沿视线方向的拉伸在屏幕上会退化成一条零高度的缝）。
+         * 与 {@link #stretch} 的区别：轴向与半长都是常量，粒子本身不位移，画出来是「一根固定长度的光条」。轴与视线近乎平行时自动退回普通 billboard （沿视线方向的拉伸在屏幕上
+         * 会退化成一条零高度的缝）。
          */
         public boolean axisFixed;
         public float ax;
@@ -119,7 +110,6 @@ public final class FxParticles {
 
     /**
      * 每渲染帧调用一次：算出本帧 dt（tick）并处理换维度。
-     *
      * @return 本帧推进量（tick），首帧 / 暂停 / 时间回退时为 0
      */
     public static float beginFrame(WorldRenderContext ctx) {
@@ -196,8 +186,8 @@ public final class FxParticles {
         pose.translate(-cam.x, -cam.y, -cam.z);
         Matrix4f mat = pose.last().pose();
 
-        // ⚠️ 必须「取一批 → 写完 → 再取下一批」：Iris 的 bufferSource 是 LRU 分桶，
-        //    同时持有两个 RenderType 的 VertexConsumer 会让映射失效。
+        // 必须「取一批 → 写完 → 再取下一批」：Iris 的 bufferSource 是 LRU 分桶，
+        // 同时持有两个 RenderType 的 VertexConsumer 会让映射失效。
         if (glowCount > 0) {
             VertexConsumer vc = buffers.getBuffer(WeaponFxRenderTypes.GLOW);
             for (P p : LIVE) {

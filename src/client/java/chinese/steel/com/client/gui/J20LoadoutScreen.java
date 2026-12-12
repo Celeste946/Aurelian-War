@@ -10,20 +10,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 
 /**
- * <b>J-20 挂载界面</b>（对齐 {@code B2LoadoutScreen} 的扁平半透明风格）。
+ * J-20 挂载界面（对齐 {@code B2LoadoutScreen} 的扁平半透明风格）。
  *
- * <p>由「蹲下右键机体」触发：服务端下发 {@code J20LoadoutOpenPayload} 后客户端
- * 打开。界面只是「读同步字段 + 发包」的薄壳，不持有服务端状态。
+ * 由「蹲下右键机体」触发：服务端下发 {@code J20LoadoutOpenPayload} 后客户端打开。界面只是「读同步字段 + 发包」的薄壳，不持有服务端状态。
  *
- * <h2>挂载清单（除核弹外全部可挂）</h2>
- * <ul>
- *   <li><b>格斗弹通道（左键）</b> / <b>中距弹通道（右键）</b>：只显示弹药舱里
- *       下一发实际装填的型号；任意导弹都能放进任意导弹格，同一挂架可以混装；</li>
- *   <li><b>核弹头武器</b>：ICBM 核导弹不适用本机挂架，条目置灰标注——明确
- *       「除核弹之外都可携带」的边界。</li>
- * </ul>
- *
- * <p>弹种不再由玩家手动选择，而是由弹药舱内容决定；本界面只负责显示与地勤补给。
+ * 挂载清单（除核弹外全部可挂）
+ * - 格斗弹通道（左键） / 中距弹通道（右键）：只显示弹药舱里下一发实际装填的型号；任意导弹都能放进任意导弹格，同一挂架可以混装；
+ * - 核弹头武器：ICBM 核导弹不适用本机挂架，条目置灰标注，明确「除核弹之外都可携带」的边界。
+ * 弹种不再由玩家手动选择，而是由弹药舱内容决定；本界面只负责显示与地勤补给。
  */
 public class J20LoadoutScreen extends Screen {
 
@@ -119,8 +113,7 @@ public class J20LoadoutScreen extends Screen {
     /**
      * 画一条只读挂架状态：标题 / 当前实际型号 / 余量。
      *
-     * <p>型号不是玩家选的，而是 {@link J20Entity#onAmmoBayChanged()} 根据弹药舱
-     * 里的物品自动同步到实体的；这里只负责显示，避免「界面写一套、实际打另一套」。
+     * 型号不是玩家选的，而是 {@link J20Entity#onAmmoBayChanged()} 根据弹药舱里的物品自动同步到实体的；这里只负责显示，避免「界面写一套、实际打另一套」。
      */
     private void drawLoadedRow(GuiGraphics gg, String title, String model,
                                int count, int capacity, int absY) {

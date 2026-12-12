@@ -43,32 +43,23 @@ import org.joml.Vector3f;
 /**
  * J-20 座舱小地图（左上角）：地形底图 + 高精度目标点。
  *
- * <p>⛔ <b>2026-11-14 起已下线</b>：J-20 / F-14 的态势显示改由
- * {@link RadarHud}（左下扇形雷达 PPI）与 {@link RwrHud}（右上 RWR 表盘）承担，
- * 与 chinese-steel 扩展包的 {@code F16bRadar} / {@code F16bRwr} 对齐。
- * 本类与 {@link J20MinimapShaders} 保留在仓库中不删（含地形分帧采样与圆盘着色器，
- * 是一套完整可复用的能力）。恢复需要三处接线：
- * {@code IcbmClient.init()} 里的 {@code J20MinimapShaders.register()}、
- * {@code J20ControlHandler.onStartTick} 里的 {@code J20Minimap.tick(mc)}、
- * {@code AircraftHud.renderFighter} 里的 {@code J20Minimap.render(...)}。
+ * 2026-11-14 起已下线：J-20 / F-14 的态势显示改由 {@link RadarHud}（左下扇形雷达 PPI）与 {@link RwrHud}（右上 RWR 表盘）承担，与 chinese-steel 扩展包的 {@code F16bRadar} /
+ * {@code F16bRwr} 对齐。本类与 {@link J20MinimapShaders} 保留在仓库中不删（含地形分帧采样与圆盘着色器，是一套完整可复用的能力）。恢复需要三处接线：{@code IcbmClient.init()} 里的
+ * {@code J20MinimapShaders.register()}、{@code J20ControlHandler.onStartTick} 里的 {@code J20Minimap.tick(mc)}、{@code AircraftHud.renderFighter} 里的
+ * {@code J20Minimap.render(...)}。
  *
- * <h2>与 Xaero 小地图的差别</h2>
- * Xaero 是玩家向的探索地图（缓存方块、路径点）；这里只服务<b>座舱态势</b>：
- * 底图只画「当前加载区块」的地表色 + 高度差阴影，**不做持久化缓存**，
- * 但目标点是每帧实时投影的 —— 敌人一进入范围，小地图上就是它这一刻的位置。
+ * 与 Xaero 小地图的差别
+ * Xaero 是玩家向的探索地图（缓存方块、路径点）；这里只服务座舱态势：底图只画「当前加载区块」的地表色 + 高度差阴影，不做持久化缓存，但目标点是每帧实时投影的，敌人一进入范围，小地图上就
+ * 是它这一刻的位置。
  *
- * <h2>底图为什么分帧重建</h2>
- * 100×100 texel 每个都要做 {@code isLoaded + getHeight + getMapColor}，
- * 一次约 1.5 万次方块查询，单帧做完会掉帧。这里沿用
- * {@link chinese.steel.com.client.gui.IcbmTargetScreen} 的「分帧任务」做法：
- * 每 tick 最多 1.2ms，采样完再整体上传纹理；重建期间继续显示旧图，不闪。
- * 触发条件：载具移动超过 {@link #REBUILD_MOVE} 格，或距上次重建超过
- * {@link #REBUILD_TICKS} tick。
+ * 底图为什么分帧重建
+ * 100×100 texel 每个都要做 {@code isLoaded + getHeight + getMapColor}，一次约 1.5 万次方块查询，单帧做完会掉帧。这里沿用
+ * {@link chinese.steel.com.client.gui.IcbmTargetScreen} 的「分帧任务」做法：每 tick 最多 1.2ms，采样完再整体上传纹理；重建期间继续显示旧图，不闪。触发条件：载具移动超过
+ * {@link #REBUILD_MOVE} 格，或距上次重建超过 {@link #REBUILD_TICKS} tick。
  *
- * <h2>目标点</h2>
- * 每帧遍历渲染实体：<b>敌机 / 防空 / 导弹 = 统一红色实心圆</b>；
- * <b>原版生物 = 原版刷怪蛋物品图标</b>（{@code SpawnEggItem.byId}，不占用红色）；
- * 杂项实体不画。全部按世界坐标直接投影，<b>不经过服务端</b>，刷新率即帧率。
+ * 目标点
+ * 每帧遍历渲染实体：敌机 / 防空 / 导弹 = 统一红色实心圆；原版生物 = 原版刷怪蛋物品图标（{@code SpawnEggItem.byId}，不占用红色）；杂项实体不画。全部按世界坐标直接投影，不经过服务端
+ * ，刷新率即帧率。
  */
 public final class J20Minimap {
 
@@ -259,8 +250,7 @@ public final class J20Minimap {
     /**
      * 圆盘 alpha 遮罩（贴图层，兼容路径靠它出圆）。
      *
-     * <p>边缘留 3% 半径做线性过渡：原版 {@code blit} 没有 SDF，这里是唯一的抗锯齿手段。
-     * 走自研着色器时片元还会再算一次遮罩，两者半径一致，叠加不会出现双层边。
+     * 边缘留 3% 半径做线性过渡：原版 {@code blit} 没有 SDF，这里是唯一的抗锯齿手段。走自研着色器时片元还会再算一次遮罩，两者半径一致，叠加不会出现双层边。
      */
     private static int circleMasked(int argb, int px, int pz) {
         double dx = px - (SIZE - 1) * 0.5D;
@@ -280,11 +270,9 @@ public final class J20Minimap {
     /**
      * 逻辑 ARGB（{@code 0xAARRGGBB}）→ {@link NativeImage} 写入格式 ABGR（{@code 0xAABBGGRR}）。
      *
-     * <p><b>2026-11-06 红色地形根因</b>：{@code NativeImage.Format.RGBA} 在 little-endian
-     * 下按 {@code A,B,G,R} 打包（Yarn 文档："RGBA ... so it's ABGR from the biggest to the
-     * smallest bits"）。旧代码把 {@code 0xAARRGGBB} 直接喂给 {@code setPixelRGBA}，
-     * 结果 R/B 互换：蓝色水面 {@code 0x3F76E4} 显示成橙红 {@code 0xE4763F}，
-     * 深蓝灰未加载底色 {@code 0x141B29} 变成棕红 {@code 0x291B14}。
+     * 2026-11-06 红色地形根因：{@code NativeImage.Format.RGBA} 在 little-endian 下按 {@code A,B,G,R} 打包（Yarn 文档："RGBA ... so it's ABGR from the biggest to the
+     * smallest bits"）。旧代码把 {@code 0xAARRGGBB} 直接喂给 {@code setPixelRGBA}，结果 R/B 互换：蓝色水面 {@code 0x3F76E4} 显示成橙红 {@code 0xE4763F}，深蓝灰未加载底色
+     * {@code 0x141B29} 变成棕红 {@code 0x291B14}。
      */
     private static int toAbgr(int argb) {
         return (argb & 0xFF000000)
@@ -461,10 +449,8 @@ public final class J20Minimap {
     /**
      * 用自研核心着色器画一次小地图四边形。
      *
-     * <p>GUI 空间的顶点已经是「屏幕像素坐标」（PoseStack 里只有 HUD 的平移），
-     * 所以这里直接把 {@code pose.last().pose()} 烘进顶点，配合 GUI 的正交投影，
-     * 不需要额外的矩阵设置；{@code GameTime} 由 {@code RenderSystem} 每帧自动上传，
-     * 扫掠带就是靠它转的。
+     * GUI 空间的顶点已经是「屏幕像素坐标」（PoseStack 里只有 HUD 的平移），所以这里直接把 {@code pose.last().pose()} 烘进顶点，配合 GUI 的正交投影，不需要额外的矩阵设置；
+     * {@code GameTime} 由 {@code RenderSystem} 每帧自动上传，扫掠带就是靠它转的。
      */
     private static void drawShaded(GuiGraphics gg, int x, int y, ShaderInstance shader) {
         RenderSystem.setShader(() -> shader);
@@ -485,9 +471,8 @@ public final class J20Minimap {
     /**
      * 机头在地面上的投影方向（单位向量）。
      *
-     * <p>用渲染同一份插值四元数，而不是 {@code bodyForwardVector()}：J-20 是独立实体
-     * （不继承 {@code AbstractAircraftEntity}），姿态只存在四元数里。接近垂直爬升时
-     * 水平分量趋零，三角会缩成一点，这里回退成航向角，保证箭头永远可读。
+     * 用渲染同一份插值四元数，而不是 {@code bodyForwardVector()}：J-20 是独立实体（不继承 {@code AbstractAircraftEntity}），姿态只存在四元数里。接近垂直爬升时水平分量趋零，
+     * 三角会缩成一点，这里回退成航向角，保证箭头永远可读。
      */
     private static Vec3 headingXZ(J20Entity jet, float partialTicks) {
         Vector3f nose = jet.orientationAt(partialTicks, new Quaternionf())
@@ -516,9 +501,8 @@ public final class J20Minimap {
     }
 
     /**
-     * 原版生物图标：{@link SpawnEggItem#byId} 给出每种生物对应的原版刷怪蛋物品，
-     * 用 {@link GuiGraphics#renderItem} 画其原版图标（无需自制美术资源）。
-     * 无对应刷怪蛋的实体退化为灰色小点，不用红色，避免与威胁目标混淆。
+     * 原版生物图标：{@link SpawnEggItem#byId} 给出每种生物对应的原版刷怪蛋物品，用 {@link GuiGraphics#renderItem} 画其原版图标（无需自制美术资源）。无对应刷怪蛋的实体退化为灰
+     * 色小点，不用红色，避免与威胁目标混淆。
      */
     private static void drawMobIcon(GuiGraphics gg, Entity e, int cx, int cy) {
         SpawnEggItem egg = SpawnEggItem.byId(e.getType());
@@ -536,11 +520,9 @@ public final class J20Minimap {
 
 
     /**
-     * <b>本机美术图标</b>（2026-11-06）：取代旧的线框三角形。
+     * 本机美术图标：取代旧的线框三角形。
      *
-     * <p>贴图机头朝上（0,-1），屏幕 +x 右、+z 下。绕 Z 轴顺时针旋转 θ 后
-     * (0,-1) → (sinθ, -cosθ)，令其等于归一化机头 (fx, fz) 得
-     * θ = atan2(fx, -fz)。这样图标始终指向机头。
+     * 贴图机头朝上（0,-1），屏幕 +x 右、+z 下。绕 Z 轴顺时针旋转 θ 后 (0,-1) → (sinθ, -cosθ)，令其等于归一化机头 (fx, fz) 得 θ = atan2(fx, -fz)。这样图标始终指向机头。
      */
     private static void drawOwnship(GuiGraphics gg, double cx, double cy,
                                     double fx, double fz) {
@@ -561,7 +543,7 @@ public final class J20Minimap {
     }
 
 
-    /** 中心优先行序：50,49,51,48,52,...,99,0 —— 让座舱正下方的地形最先显示。 */
+    /** 中心优先行序：50,49,51,48,52,...,99,0，让座舱正下方的地形最先显示。 */
     private static int rowOrder(int k) {
         int mid = SIZE / 2;
         return (k & 1) == 0 ? mid + k / 2 : mid - k / 2 - 1;

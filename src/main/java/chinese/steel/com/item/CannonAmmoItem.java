@@ -11,14 +11,12 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * <b>20mm 机炮炮弹箱</b>：F-14 的 M61A1 弹药，一个箱子装 {@value #ROUNDS_PER_BOX} 发。
+ * 20mm 机炮炮弹箱：F-14 的 M61A1 弹药，一个箱子装 {@value #ROUNDS_PER_BOX} 发。
  *
- * <h2>为什么用耐久值表示剩余弹数</h2>
- * 机炮弹是按「发」连续消耗的，而箱子必须能部分使用、能在 GUI 里看到进度。
- * 用原版耐久条（{@code damage = 已打出的发数}）不需要自定义 NBT、不需要
- * 自绘进度条，箱子的耐久条就是弹药余量条。
+ * 机炮弹是按「发」连续消耗的，而箱子必须能部分使用、能在 GUI 里看到进度。用原版耐久条（{@code damage = 已打出的发数}）不需要自定义 NBT、不需要自绘进度条，箱子的耐久条就是弹药余量条
+ * 。
  *
- * <p>F-14 的 660 发 = 6 箱 × 110 发，正好与弹药舱的 6 个机炮槽位对齐。
+ * F-14 的 660 发 = 6 箱 × 110 发，正好与弹药舱的 6 个机炮槽位对齐。
  */
 public class CannonAmmoItem extends Item {
 

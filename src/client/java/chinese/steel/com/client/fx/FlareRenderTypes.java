@@ -9,23 +9,15 @@ import net.minecraft.resources.ResourceLocation;
 
 /**
  * 热诱弹 / 尾烟 / 凝结尾迹的渲染类型（光影兼容版）。
+ * - GLOW：加色混合（{@code LIGHTNING_TRANSPARENCY}），只写颜色不写深度、双面。用于白热核心 / 橙色外晕 / 火星，叠加越多次越亮，天然形成 bloom；
+ * - SMOKE：普通半透明 + 按距离排序，用于体积烟团。
  *
- * <ul>
- *   <li><b>GLOW</b>：加色混合（{@code LIGHTNING_TRANSPARENCY}），只写颜色不写深度、
- *       双面。用于白热核心 / 橙色外晕 / 火星 —— 叠加越多次越亮，天然形成 bloom；</li>
- *   <li><b>SMOKE</b>：普通半透明 + 按距离排序，用于体积烟团。</li>
- * </ul>
+ * 光影兼容：NEW_ENTITY + emissive + NO_LIGHTMAP
+ * 旧实现用 {@code POSITION_COLOR_TEX} / {@code POSITION_COLOR_LIGHTMAP} 配通用 textured 程序，光影包会按 lmcoord 采样光照图（低天光区是暖橙色）→ 白色烟/光晕被染红。现在统一改
+ * 为 {@code RENDERTYPE_ENTITY_TRANSLUCENT_EMISSIVE_SHADER} （Iris/Oculus 必接管）+ {@code NO_LIGHTMAP}（完全不采光照图）：颜色只由贴图 × 顶点色决定，任何光影包下都不会被光照
+ * 图染色。
  *
- * <h2>⭐ 光影兼容：NEW_ENTITY + emissive + NO_LIGHTMAP</h2>
- * 旧实现用 {@code POSITION_COLOR_TEX} / {@code POSITION_COLOR_LIGHTMAP} 配通用
- * textured 程序，光影包会按 lmcoord 采样光照图（低天光区是暖橙色）→ 白色烟/光晕
- * 被染红。现在统一改为 {@code RENDERTYPE_ENTITY_TRANSLUCENT_EMISSIVE_SHADER}
- * （Iris/Oculus 必接管）+ {@code NO_LIGHTMAP}（完全不采光照图）：
- * 颜色只由贴图 × 顶点色决定，任何光影包下都不会被光照图染色。
- *
- * <p>{@code NEW_ENTITY} 必须写全
- * {@code Position → Color → UV0 → UV1(overlay) → UV2(light) → Normal}。
- * 贴图由 {@code tools/gen_flare_textures.py} 生成。
+ * {@code NEW_ENTITY} 必须写全 {@code Position → Color → UV0 → UV1(overlay) → UV2(light) → Normal}。贴图由 {@code tools/gen_flare_textures.py} 生成。
  */
 public final class FlareRenderTypes extends RenderType {
 

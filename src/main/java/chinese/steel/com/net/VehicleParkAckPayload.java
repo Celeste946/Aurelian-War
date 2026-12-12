@@ -8,12 +8,10 @@ import net.minecraft.network.FriendlyByteBuf;
 /**
  * 服务端 → 客户端：下机末态（驻机）回执。
  *
- * <p>这是客户端「驻机保护窗口」的解除信号：在收到本条回执之前，客户端会丢弃机体上
- * 那些<b>在服务端采纳末态之前发出</b>的滞后位置包，避免「先被拽回、再弹回」的双跳。
+ * 这是客户端「驻机保护窗口」的解除信号：在收到本条回执之前，客户端会丢弃机体上那些在服务端采纳末态之前发出的滞后位置包，避免「先被拽回、再弹回」的双跳。
  *
- * <p>服务端按 {@code seq} 原样回显，客户端只处理最新序号，旧回执直接丢弃。
- * 若服务端校验失败（玩家不是刚下机的驾驶员、距离过远、数值非法等），
- * {@code accepted = false}：客户端仅解除保护，接受服务端的真实位置。
+ * 服务端按 {@code seq} 原样回显，客户端只处理最新序号，旧回执直接丢弃。若服务端校验失败（玩家不是刚下机的驾驶员、距离过远、数值非法等），{@code accepted = false}：客户端仅解除保护
+ * ，接受服务端的真实位置。
  */
 public record VehicleParkAckPayload(int entityId, int seq, boolean accepted,
                                     double x, double y, double z)

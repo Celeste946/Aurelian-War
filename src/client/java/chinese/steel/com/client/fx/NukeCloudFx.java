@@ -21,33 +21,24 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * <b>B-2 核航弹地爆蘑菇云体积演出</b>（纯客户端；服务端只发一次 {@code EV_DETONATE}）。
+ * B-2 核航弹地爆蘑菇云体积演出（纯客户端；服务端只发一次 {@code EV_DETONATE}）。
  *
- * <p>洲际导弹使用 {@link IcbmAirburstFx} 的独立空爆演出（{@code EV_DETONATE_ICBM}），
- * 不再触发本类，以免两种弹头的爆炸观感完全一致。
+ * 洲际导弹使用 {@link IcbmAirburstFx} 的独立空爆演出（{@code EV_DETONATE_ICBM}），不再触发本类，以免两种弹头的爆炸观感完全一致。
  *
- * <h2>分层</h2>
- * <table border="1">
- *   <tr><th>层</th><th>寿命</th><th>形态</th></tr>
- *   <tr><td>火球</td><td>0~62</td><td>球壳内白热烟团，半径 3→14 格并上升</td></tr>
- *   <tr><td>凝结环</td><td>0~42</td><td>Wilson 云：贴地快速外扩的白色薄环</td></tr>
- *   <tr><td>基浪</td><td>0~420</td><td>地面尘环半径 10→68 格，逐渐变暗消散</td></tr>
- *   <tr><td>柱身</td><td>12~420</td><td>带螺旋的烟柱，腰部收窄、底部外扩</td></tr>
- *   <tr><td>伞盖</td><td>22~420</td><td>环形伞盖 + 中央穹顶 + 暗色下沿，半径 11→55 格</td></tr>
- *   <tr><td>云内闪电</td><td>26~150</td><td>伞盖内部短促白闪</td></tr>
- * </table>
+ * 分层
  *
- * <h2>着色器 / 光影兼容</h2>
- * <ul>
- *   <li>原版：自研 {@code nuke_cloud} 程序做 fbm 湍流侵蚀、白热核心、云内闪光；</li>
- *   <li>Iris / OptiFine 光影：自动切到 {@link NukeCloudRenderTypes#COMPAT}
- *       （原版发光半透明实体程序），几何/贴图/顶点色完全一致；</li>
- *   <li>几何是相机朝向的软烟团 billboard，CPU 每帧按年龄/距离重算形态，
- *       因此即使兼容路径没有自研动画，云也会持续翻涌、扩张、消散。</li>
- * </ul>
+ * - 火球，0~62，球壳内白热烟团，半径 3→14 格并上升
+ * - 凝结环，0~42，Wilson 云：贴地快速外扩的白色薄环
+ * - 基浪，0~420，地面尘环半径 10→68 格，逐渐变暗消散
+ * - 柱身，12~420，带螺旋的烟柱，腰部收窄、底部外扩
+ * - 伞盖，22~420，环形伞盖 + 中央穹顶 + 暗色下沿，半径 11→55 格
+ * - 云内闪电，26~150，伞盖内部短促白闪
  *
- * <p>性能：单场约 220 个烟团 / 420 tick；距离 &gt;300/520 格自动降 LOD，
- * 同时最多 3 场；粒子层仍由 {@link IcbmBlastFx} 负责。
+ * 着色器 / 光影兼容
+ * - 原版：自研 {@code nuke_cloud} 程序做 fbm 湍流侵蚀、白热核心、云内闪光；
+ * - Iris / OptiFine 光影：自动切到 {@link NukeCloudRenderTypes#COMPAT} （原版发光半透明实体程序），几何/贴图/顶点色完全一致；
+ * - 几何是相机朝向的软烟团 billboard，CPU 每帧按年龄/距离重算形态，因此即使兼容路径没有自研动画，云也会持续翻涌、扩张、消散。
+ * 性能：单场约 220 个烟团 / 420 tick；距离 &gt;300/520 格自动降 LOD，同时最多 3 场；粒子层仍由 {@link IcbmBlastFx} 负责。
  */
 public final class NukeCloudFx {
 
@@ -368,9 +359,7 @@ public final class NukeCloudFx {
     /**
      * 画一个相机朝向的软烟团 billboard。
      *
-     * <p>位置/大小/颜色/温度全部由 CPU 按当前年龄算好；相机空间基向量在这里现算。
-     * UV2 打包 {@code seed | heat<<8, age}，供自研片元着色器读取每团差异；
-     * 原版兼容程序会忽略它。
+     * 位置/大小/颜色/温度全部由 CPU 按当前年龄算好；相机空间基向量在这里现算。UV2 打包 {@code seed | heat<<8, age}，供自研片元着色器读取每团差异；原版兼容程序会忽略它。
      */
     private static void puff(VertexConsumer vc, Matrix4f mat, Vec3 cam,
                              double cx, double cy, double cz, float size,

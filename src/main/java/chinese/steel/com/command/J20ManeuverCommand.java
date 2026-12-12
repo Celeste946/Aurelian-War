@@ -17,17 +17,13 @@ import net.minecraft.server.level.ServerPlayer;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * {@code /j20 maneuver ...} —— J-20 机动动作触发命令（聊天命令，不占按键）。
+ * {@code /j20 maneuver ...}，J-20 机动动作触发命令（聊天命令，不占按键）。
  *
- * <p>两级校验，两级反馈：
- * <ol>
- *   <li><b>Brigadier 参数域</b>（{@code IntegerArgumentType.integer(min,max)}）：
- *       负数/文字/超范围由原版给出红字 usage 提示；</li>
- *   <li><b>运行时校验</b>（{@link ManeuverController#start}）：地面、速度不足、
- *       高度不足、动作进行中等，逐条返回具体原因到聊天栏与驾驶员 action bar。</li>
- * </ol>
+ * 两级校验，两级反馈：
+ * - Brigadier 参数域（{@code IntegerArgumentType.integer(min,max)}）：负数/文字/超范围由原版给出红字 usage 提示；
+ * - 运行时校验（{@link ManeuverController#start}）：地面、速度不足、高度不足、动作进行中等，逐条返回具体原因到聊天栏与驾驶员 action bar。
  *
- * <p>只允许「正在驾驶 J-20 的玩家」触发——服务端校验，防止远程操纵别人的飞机。
+ * 只允许「正在驾驶 J-20 的玩家」触发，服务端校验，防止远程操纵别人的飞机。
  */
 public final class J20ManeuverCommand {
 
@@ -129,8 +125,7 @@ public final class J20ManeuverCommand {
     /**
      * 取「玩家正在驾驶的喷气机」的机动脚本控制器；不是 J-20 / F-22 的驾驶员时返回 null。
      *
-     * <p>脚本本体吃 {@link ManeuverHost} 端口，两机型共用同一份阶段机；
-     * 这里只负责按机型取到控制器（控制器是实体字段，不在端口上）。
+     * 脚本本体吃 {@link ManeuverHost} 端口，两机型共用同一份阶段机；这里只负责按机型取到控制器（控制器是实体字段，不在端口上）。
      */
     private static ManeuverController controllerOf(net.minecraft.world.entity.Entity vehicle,
                                                    ServerPlayer player) {
@@ -143,10 +138,9 @@ public final class J20ManeuverCommand {
         return null;
     }
     /**
-     * bot 入口：对<b>全部</b>人机驾驶的喷气机下发一次机动（{@link FlightStack} 闭环技能）。
+     * bot 入口：对全部人机驾驶的喷气机下发一次机动（{@link FlightStack} 闭环技能）。
      *
-     * <p>与玩家路径完全分离：玩家驾驶仍走 {@link ManeuverController} 开环脚本，
-     * 人机走控制栈技能 —— 两套控制源不共存、不抢杆量。
+     * 与玩家路径完全分离：玩家驾驶仍走 {@link ManeuverController} 开环脚本，人机走控制栈技能，两套控制源不共存、不抢杆量。
      */
     private static int startForBots(CommandSourceStack src, ManeuverController.Action action,
                                     float paramA, int paramB, boolean right) {

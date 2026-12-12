@@ -1,20 +1,16 @@
 package chinese.steel.com.audio;
 
 /**
- * <b>坦克音频数值表（纯数据，零 Minecraft 依赖）</b>。
+ * 坦克音频数值表（纯数据，零 Minecraft 依赖）。
  *
- * <p>与 {@link TankAudioSpec} 的分工：本类只有数字与枚举，可以在<b>没有注册表</b>
- * 的离线环境里被探针（{@code tools/TankAudioSpecProbe.java}）直接读取；
- * {@code TankAudioSpec} 负责把这些槽位绑定到 {@code SoundEvent} 上。
+ * 与 {@link TankAudioSpec} 的分工：本类只有数字与枚举，可以在没有注册表的离线环境里被探针（{@code tools/TankAudioSpecProbe.java}）直接读取；{@code TankAudioSpec} 负责把这些槽
+ * 位绑定到 {@code SoundEvent} 上。
  *
- * <p>之所以要拆：{@code IcbmRegistry} 的静态初始化会向
- * {@code BuiltInRegistries.SOUND_EVENT} 注册，离线跑 {@code java -cp} 时
- * 直接 {@code NoClassDefFoundError: net/minecraft/core/Registry}。
- * 把数字与绑定分开后，"规格是否自洽"就能脱离游戏验证 —— 这是本类存在的唯一理由。
+ * 之所以要拆：{@code IcbmRegistry} 的静态初始化会向 {@code BuiltInRegistries.SOUND_EVENT} 注册，离线跑 {@code java -cp} 时直接
+ * {@code NoClassDefFoundError: net/minecraft/core/Registry}。把数字与绑定分开后，"规格是否自洽"就能脱离游戏验证，这是本类存在的唯一理由。
  *
- * <h2>空间衰减</h2>
- * {@code sounds.json} 的 {@code attenuation_distance}（默认 16 格）与运行时
- * {@code volume} 相乘 = 可听半径。见 {@link #audibleRadius()}。
+ * 空间衰减
+ * {@code sounds.json} 的 {@code attenuation_distance}（默认 16 格）与运行时 {@code volume} 相乘 = 可听半径。见 {@link #audibleRadius()}。
  */
 public final class TankAudioTuning {
 
@@ -77,14 +73,11 @@ public final class TankAudioTuning {
         /**
          * 可听半径（格）。
          *
-         * <p>⚠️ 不是 {@code volume × distance}：反查 {@code SoundEngine.play} 字节码，
-         * 第 129~141 字节是
-         * <pre>
+         * 不是 {@code volume × distance}：反查 {@code SoundEngine.play} 字节码，第 129~141 字节是
+         *
          *   range = Math.max(volume, 1.0F) × sound.getAttenuationDistance()
-         * </pre>
-         * —— <b>音量小于 1 时按 1 算</b>。所以 0.85 的引擎层半径 = 24 格（不是 20.4），
-         * 而 3.00 的炮声 = 168 格。这条决定了「调 volume 到 1 以下不会缩短半径，
-         * 只会让它变轻」。
+         *
+         * 音量小于 1 时按 1 算。所以 0.85 的引擎层半径 = 24 格（不是 20.4），而 3.00 的炮声 = 168 格。这条决定了「调 volume 到 1 以下不会缩短半径，只会让它变轻」。
          */
         public float audibleRadius() {
             return Math.max(this.volume, 1.0F) * this.attenuationDistance;

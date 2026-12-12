@@ -18,16 +18,12 @@ import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * <b>TEL 弹位装填菜单</b>：与 J-20 弹药舱同一套做法 —— 蹲下右键打开箱子式
- * 容器（4 个弹位 + 玩家背包），直接把导弹从背包拖进弹位，不再使用旧的自绘
- * 「背包点击装填」窗口。
+ * TEL 弹位装填菜单：与 J-20 弹药舱同一套做法，蹲下右键打开箱子式容器（4 个弹位 + 玩家背包），直接把导弹从背包拖进弹位，不再使用旧的自绘「背包点击装填」窗口。
  *
- * <p>容器本体直接读写 {@link TelLauncherEntity} 的四个同步弹位（每格上限
- * {@link TelLauncherEntity#MISSILE_SLOT_CAPACITY} 发），因此 HUD、发射、
- * 存档仍共用同一份数据，不会出现「GUI 里一套、实际打另一套」。
+ * 容器本体直接读写 {@link TelLauncherEntity} 的四个同步弹位（每格上限 {@link TelLauncherEntity#MISSILE_SLOT_CAPACITY} 发），因此 HUD、发射、存档仍共用同一份数据，不会出现「GUI
+ * 里一套、实际打另一套」。
  *
- * <p>选中弹位仍沿用原来的编号语义：界面里按 1~4 选择要发射的弹位，
- * 打空后实体侧自动落到下一格有弹的弹位（{@code selectNextLoaded}）。
+ * 选中弹位仍沿用原来的编号语义：界面里按 1~4 选择要发射的弹位，打空后实体侧自动落到下一格有弹的弹位（{@code selectNextLoaded}）。
  */
 public class TelMissileMenu extends AbstractContainerMenu {
 
@@ -108,8 +104,7 @@ public class TelMissileMenu extends AbstractContainerMenu {
     /**
      * 4 格弹位容器：直接读写实体同步字段。
      *
-     * <p>客户端也走同一份实体数据；槽位点击仍由原版菜单同步包送到服务端，
-     * 服务端写回后经 {@code SynchedEntityData} 再同步给所有客户端。
+     * 客户端也走同一份实体数据；槽位点击仍由原版菜单同步包送到服务端，服务端写回后经 {@code SynchedEntityData} 再同步给所有客户端。
      */
     private static final class TelMissileContainer implements Container {
 

@@ -20,8 +20,7 @@ import java.util.function.BiFunction;
 /**
  * 航空器召唤物品（AH-64 / B-2 共用）：右键方块生成一台载具。
  *
- * <p>机头朝向 = 玩家朝向（模型 −Z 为机头，与原版 yaw 约定一致）。
- * 生成高度 +0.05 格，避免与地面方块共面导致首 tick 卡进地里。
+ * 机头朝向 = 玩家朝向（模型 −Z 为机头，与原版 yaw 约定一致）。生成高度 +0.05 格，避免与地面方块共面导致首 tick 卡进地里。
  */
 public class AircraftSpawnItem extends Item {
 

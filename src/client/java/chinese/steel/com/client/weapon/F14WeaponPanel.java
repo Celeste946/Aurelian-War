@@ -7,31 +7,22 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * <b>F-14 右下角武器选择面板</b>：两枚小方块（机炮 / 导弹），透明底 + 白色边框，
- * 滚轮切换、选中态滑动高亮。
+ * F-14 右下角武器选择面板：两枚小方块（机炮 / 导弹），透明底 + 白色边框，滚轮切换、选中态滑动高亮。
  *
- * <h2>版式</h2>
- * <pre>
+ * 版式
+ *
  *                         ┌──────┐┌──────┐
  *                         │ M61  ││ AAM  │      ← 34×34，间距 5，右下 margin 12
  *                         └──────┘└──────┘
  *                          ▔▔▔▔▔▔            ← 2 px 指示条，随模式滑动
- * </pre>
  *
- * <h2>过渡动画（用户要求的「平滑过渡」）</h2>
- * <ul>
- *   <li><b>blend</b>：0 = 机炮、1 = 导弹，按 {@link #BLEND_TAU}=0.09 s 一阶收敛
- *       —— 约 5 帧完成，肉眼是「滑过去」而不是「跳过去」；</li>
- *   <li><b>指示条滑动</b>：x 位置由 blend 直接插值，是切换的主要视觉线索；</li>
- *   <li><b>边框/图标亮度</b>：选中方框 alpha 0x44→0xFF、图标 50%→100%，
- *       与 blend 同步，两个面板此消彼长；</li>
- *   <li><b>切换脉冲</b>：{@code lastSwitchNanos} 之后 0.2 s 内边框额外加亮，
- *       给滚轮操作一个「已生效」的即时反馈（即使视线没在面板上）。</li>
- * </ul>
- *
- * <p>图标资源：{@code textures/gui/weapon/gun.png} / {@code missile.png}
- * （32×32 白色线稿，透明底；由 {@code tools/process_ai_icons.py} 从 AI 素材后处理）。
- * 着色用 {@code GuiGraphics.setColor} 统一压暗，不改贴图本身。
+ * 过渡动画（用户要求的「平滑过渡」）
+ * - blend：0 = 机炮、1 = 导弹，按 {@link #BLEND_TAU}=0.09 s 一阶收敛，约 5 帧完成，肉眼是「滑过去」而不是「跳过去」；
+ * - 指示条滑动：x 位置由 blend 直接插值，是切换的主要视觉线索；
+ * - 边框/图标亮度：选中方框 alpha 0x44→0xFF、图标 50%→100%，与 blend 同步，两个面板此消彼长；
+ * - 切换脉冲：{@code lastSwitchNanos} 之后 0.2 s 内边框额外加亮，给滚轮操作一个「已生效」的即时反馈（即使视线没在面板上）。
+ * 图标资源：{@code textures/gui/weapon/gun.png} / {@code missile.png} （32×32 白色线稿，透明底；由 {@code tools/process_ai_icons.py} 从 AI 素材后处理）。着色用
+ * {@code GuiGraphics.setColor} 统一压暗，不改贴图本身。
  */
 public final class F14WeaponPanel {
 
@@ -43,8 +34,7 @@ public final class F14WeaponPanel {
     /**
      * 单个面板边长（GUI 像素）。
      *
-     * <p>38 = 26（图标，1:1 原生）+ 8（弹药数字字高）+ 4 内边距 —— 34 时
-     * 「26 图标 + 8 字高」放不下，数字会压在图标上。
+     * 38 = 26（图标，1:1 原生）+ 8（弹药数字字高）+ 4 内边距，34 时「26 图标 + 8 字高」放不下，数字会压在图标上。
      */
     private static final int PANEL = 38;
     /** 面板间距。 */
@@ -52,11 +42,10 @@ public final class F14WeaponPanel {
     /** 距屏幕右下角的边距。 */
     private static final int MARGIN = 12;
     /**
-     * 图标在面板内的绘制尺寸 = 贴图原生尺寸（1:1，<b>不做缩放</b>）。
+     * 图标在面板内的绘制尺寸 = 贴图原生尺寸（1:1，不做缩放）。
      *
-     * <p>⛔ 图标必须按绘制尺寸原生绘制：早先用 32×32 的 AI 缩图在 26×26 里
-     * NEAREST 采样，1 px 细线被整条丢掉 —— 实机表现为「白色一团 / 灰色横条」。
-     * 所以贴图、采样区、显示尺寸三者恒等（{@code tools/gen_weapon_icons.py}）。
+     * 图标必须按绘制尺寸原生绘制：早先用 32×32 的 AI 缩图在 26×26 里 NEAREST 采样，1 px 细线被整条丢掉，实机表现为「白色一团 / 灰色横条」。所以贴图、采样区、显示尺寸三者恒等
+     * （{@code tools/gen_weapon_icons.py}）。
      */
     private static final int ICON = 26;
 
@@ -75,8 +64,7 @@ public final class F14WeaponPanel {
     /**
      * 每帧调用一次（第一人称 / 第三人称都画：面板是「飞机状态」而不是「视野 HUD」）。
      *
-     * <p>第一人称机炮版式里 HUD 的底部武器行已有「20毫米M61机炮 N」文本，
-     * 面板不与之重复：面板只承担<b>模式选择</b>与两侧弹药摘要。
+     * 第一人称机炮版式里 HUD 的底部武器行已有「20毫米M61机炮 N」文本，面板不与之重复：面板只承担模式选择与两侧弹药摘要。
      */
     public static void render(GuiGraphics gg, Minecraft mc, F14Entity air) {
         final long now = System.nanoTime();
@@ -112,8 +100,7 @@ public final class F14WeaponPanel {
 
     /**
      * 单个面板。
-     *
-     * @param sel   0 = 未选中、1 = 选中（由 blend 插值，切换时两格此消彼长）
+     * @param sel 0 = 未选中、1 = 选中（由 blend 插值，切换时两格此消彼长）
      * @param pulse 切换脉冲 0~1
      */
     private static void panel(GuiGraphics gg, Minecraft mc, int x, int y,

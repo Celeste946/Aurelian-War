@@ -23,59 +23,44 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 服务管道的<b>分支路由</b>：把「一台机器 + 一串管道」解析成若干条「管口 → 飞机」的分支，
- * 再按确定的条件挑出本次该服务的那一条。
+ * 服务管道的分支路由：把「一台机器 + 一串管道」解析成若干条「管口 → 飞机」的分支，再按确定的条件挑出本次该服务的那一条。
  *
- * <h2>一、网络怎么连（拓扑）</h2>
- * 管道只有两个口（模型沿 +Z / -Z），所以连接判定是「两个方块沿同一根轴贴合」：
- * {@code mouth.getAxis() == neighbourFacing.getAxis()}。这样
- * <ul>
- *   <li>同向接龙（两根都朝南）算连通 —— 它们的口互相对着；</li>
- *   <li>反向对接（一南一北）算连通；</li>
- *   <li><b>拐角不算连通</b>（一根朝南、下一根朝东，贴合面上没有开口），和外观一致。</li>
- * </ul>
+ * 一、网络怎么连（拓扑）
+ * 管道只有两个口（模型沿 +Z / -Z），所以连接判定是「两个方块沿同一根轴贴合」：{@code mouth.getAxis() == neighbourFacing.getAxis()}。这样
+ * - 同向接龙（两根都朝南）算连通，它们的口互相对着；
+ * - 反向对接（一南一北）算连通；
+ * - 拐角不算连通（一根朝南、下一根朝东，贴合面上没有开口），和外观一致。
+ *
  * BFS 从机器四周的管道起步，带 visited 集合（防环）与 {@link #MAX_NODES} 上限（防爆）。
  *
- * <h2>二、分支条件（谁能成为一条分支）</h2>
- * 一个「开口」指：某个管道口朝向的相邻方块<b>不是</b>管道、<b>不是</b>发出请求的那台机器、
- * 也<b>不是</b>别的功能方块。开口要成为分支还须同时满足：
- * <ol>
- *   <li>管口前方 {@link #MAX_PORT_REACH} 格内有飞机（{@code AircraftService} 且存活）——
- *       距离按<b>包围盒最近点</b>算（不是实体中心，否则 M1A2 这类 7.45 格长的地面载具会被整台判成「太远」）；</li>
- *   <li>飞机在管口的<b>前半平面</b>（{@code delta · mouthDir ≥ 0}，按实体中心判）—— 身后的飞机不算这条口的分支；</li>
- *   <li>飞机当前<b>没满血</b>（{@code serviceHealth < serviceMaxHealth}）才会被最终选中，
- *       满血的在排序里自然沉底，见 {@link #pick}。</li>
- * </ol>
+ * 二、分支条件（谁能成为一条分支）
+ * 一个「开口」指：某个管道口朝向的相邻方块不是管道、不是发出请求的那台机器、也不是别的功能方块。开口要成为分支还须同时满足：
+ * - 管口前方 {@link #MAX_PORT_REACH} 格内有飞机（{@code AircraftService} 且存活），距离按包围盒最近点算（不是实体中心，否则 M1A2 这类 7.45 格长的地面载具会被整台判成「太远」）；
+ * - 飞机在管口的前半平面（{@code delta · mouthDir ≥ 0}，按实体中心判），身后的飞机不算这条口的分支；
+ * - 飞机当前没满血（{@code serviceHealth < serviceMaxHealth}）才会被最终选中，满血的在排序里自然沉底，见 {@link #pick}。
  *
- * <h2>三、执行顺序（确定性排序）</h2>
- * 分支按三元组升序排：<b>缺口比例降序 → 距离升序 → 实体 id 升序</b>。
- * <ul>
- *   <li>缺口大的先修：避免「就近修满血飞机」把预算耗在不需要的地方；</li>
- *   <li>距离近的先修：同样缺口时响应更快；</li>
- *   <li>实体 id 兜底：两架完全等价时也永远选同一架，不会两边抖。</li>
- * </ul>
- * 预算有限时不需要额外轮询：一架被修满后缺口变 0 自动沉底，下一次就轮到下一条分支 ——
- * 这是「多分支依次得到服务」的实现方式。
+ * 三、执行顺序（确定性排序）
+ * 分支按三元组升序排：缺口比例降序 → 距离升序 → 实体 id 升序。
+ * - 缺口大的先修：避免「就近修满血飞机」把预算耗在不需要的地方；
+ * - 距离近的先修：同样缺口时响应更快；
+ * - 实体 id 兜底：两架完全等价时也永远选同一架，不会两边抖。
  *
- * <h2>四、结果合并</h2>
- * 多根管口可能指向同一架飞机（网络上多个开口朝向同一目标）。这类重复分支按<b>实体 id</b> 合并成一条，
- * 保留距离更近的那个管口 —— 否则同一架飞机会在排序里占多个名额，把预算重复算到它头上。
+ * 预算有限时不需要额外轮询：一架被修满后缺口变 0 自动沉底，下一次就轮到下一条分支，这是「多分支依次得到服务」的实现方式。
  *
- * <h2>五、边界与异常</h2>
- * <ul>
- *   <li><b>没接管道</b>：{@link #resolve} 直接返回空路由（连 BFS 都不跑），调用方回落到原有逻辑；</li>
- *   <li><b>管道成环</b>：visited 集合截断，不会死循环；</li>
- *   <li><b>网络过大</b>：超过 {@link #MAX_NODES} 停止扩张并置 {@code truncated}；</li>
- *   <li><b>区块未加载</b>：{@code isLoaded} 先行判断，未加载的口直接跳过（不触发强加载）；</li>
- *   <li><b>目标中途消失</b>：选完目标后调用方仍会走自己的 {@code isAlive} / 血量判断；</li>
- *   <li><b>意外异常</b>：整个解析包在 try/catch 里，只记一次警告并返回空路由 ——
- *       一次路由失败不应该让方块实体的 tick 把服务端打崩。</li>
- * </ul>
+ * 四、结果合并
+ * 多根管口可能指向同一架飞机（网络上多个开口朝向同一目标）。这类重复分支按实体 id 合并成一条，保留距离更近的那个管口，否则同一架飞机会在排序里占多个名额，把预算重复算到它头上。
  *
- * <h2>六、兼容性</h2>
- * 本类只<b>新增</b>一条「有管道时优先走管道」的路径。没有管道 / 管道不通向任何飞机时
- * {@link #findServiced} 返回 {@code null}，燃油泵与供电方块继续走原来的「6 格内最近一架」，
- * 行为与改动前完全一致。
+ * 五、边界与异常
+ * - 没接管道：{@link #resolve} 直接返回空路由（连 BFS 都不跑），调用方回落到原有逻辑；
+ * - 管道成环：visited 集合截断，不会死循环；
+ * - 网络过大：超过 {@link #MAX_NODES} 停止扩张并置 {@code truncated}；
+ * - 区块未加载：{@code isLoaded} 先行判断，未加载的口直接跳过（不触发强加载）；
+ * - 目标中途消失：选完目标后调用方仍会走自己的 {@code isAlive} / 血量判断；
+ * - 意外异常：整个解析包在 try/catch 里，只记一次警告并返回空路由，一次路由失败不应该让方块实体的 tick 把服务端打崩。
+ *
+ * 六、兼容性
+ * 本类只新增一条「有管道时优先走管道」的路径。没有管道 / 管道不通向任何飞机时 {@link #findServiced} 返回 {@code null}，燃油泵与供电方块继续走原来的「6 格内最近一架」，行为与改动前
+ * 完全一致。
  */
 public final class ServicePipeBranch {
 
@@ -98,10 +83,9 @@ public final class ServicePipeBranch {
 
     /**
      * 一次解析的结果。
-     *
-     * @param branches  已合并、已排序的分支（可能为空）
-     * @param nodes     实际遍历到的管道数
-     * @param ports     被判定为「开口」的口数（含没有飞机的）
+     * @param branches 已合并、已排序的分支（可能为空）
+     * @param nodes 实际遍历到的管道数
+     * @param ports 被判定为「开口」的口数（含没有飞机的）
      * @param truncated 是否因为超过 {@link #MAX_NODES} 被截断
      */
     public record Route(List<Branch> branches, int nodes, int ports, boolean truncated) {
@@ -119,8 +103,7 @@ public final class ServicePipeBranch {
     private static boolean loggedFailure;
 
     /**
-     * 机器入口：从机器位置出发解析管道网络，返回<b>本次该服务</b>的飞机。
-     *
+     * 机器入口：从机器位置出发解析管道网络，返回本次该服务的飞机。
      * @return 没有管道、管道不通向飞机、或所有分支的飞机都满血时返回 {@code null}
      */
     @Nullable
@@ -132,8 +115,7 @@ public final class ServicePipeBranch {
     /**
      * 按执行顺序取第一条「本机器还能帮上忙」的分支。
      *
-     * <p>燃油泵只认「缺血 / 缺油」，供电方块只认「缺血 / 缺电」；否则
-     * 一台油泵会被「满油但缺电」的飞机挡住，永远轮不到真正缺油的下一架。
+     * 燃油泵只认「缺血 / 缺油」，供电方块只认「缺血 / 缺电」；否则一台油泵会被「满油但缺电」的飞机挡住，永远轮不到真正缺油的下一架。
      */
     @Nullable
     public static Entity pick(Route route, ServiceKind kind) {
@@ -155,8 +137,7 @@ public final class ServicePipeBranch {
     /**
      * 解析机器所接管道网络的全部分支。
      *
-     * <p>机器四周没有任何管道时直接返回 {@link Route#empty()}（开销只是一次 6 邻居检查），
-     * 这样没铺管道的存档完全不受影响。
+     * 机器四周没有任何管道时直接返回 {@link Route#empty()}（开销只是一次 6 邻居检查），这样没铺管道的存档完全不受影响。
      */
     public static Route resolve(Level level, BlockPos machinePos) {
         try {
@@ -257,9 +238,7 @@ public final class ServicePipeBranch {
     }
 
     /**
-     * 从一根管道出发，找它所在网络接的那台功能方块（沿口 BFS；每根管道另外看 6 个面，
-     * 兼容「机器贴在管道侧面」的摆法，与 {@link #resolve} 的种子判定保持一致）。
-     *
+     * 从一根管道出发，找它所在网络接的那台功能方块（沿口 BFS；每根管道另外看 6 个面，兼容「机器贴在管道侧面」的摆法，与 {@link #resolve} 的种子判定保持一致）。
      * @return 没接机器时返回 {@code null}
      */
     @Nullable
@@ -319,7 +298,7 @@ public final class ServicePipeBranch {
         List<Branch> branches = new ArrayList<>(found.size());
         for (Entity aircraft : found) {
             // 「前半平面」按实体中心判（管口对着的是机头/车体那一侧，中心最能代表朝向）；
-            // 距离则必须按**包围盒最近点**算 —— M1A2 车体 7.45 格长、炮管伸到 z=−5.8，
+            // 距离则必须按包围盒最近点算，M1A2 车体 7.45 格长、炮管伸到 z=−5.8，
             // 管口在炮口时离车体中心 6.5~8 格 > MAX_PORT_REACH=6，按中心算整台坦克会被判成「太远」。
             Vec3 center = aircraft.position();
             if ((center.x - mouthCenter.x) * forward.x + (center.z - mouthCenter.z) * forward.z < 0.0D) {

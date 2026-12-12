@@ -24,36 +24,27 @@ import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * <b>洲际打击 · 全屏可视化目标选择</b>。
+ * 洲际打击 · 全屏可视化目标选择。
  *
- * <h2>布局</h2>
+ * 布局
  * 地形图铺满整个屏幕，所有控件以半透明浮层压在地图上：
- * <ul>
- *   <li><b>顶栏</b>：标题 + 当前比例尺；</li>
- *   <li><b>底左信息卡</b>：目标坐标 / 距离方位 / 地表高度与方块 / 核爆半径；</li>
- *   <li><b>底右按钮</b>：回到载具、确认打击；</li>
- *   <li><b>图上</b>：128 格起步的自适应网格、N 方位、载具标记、最小打击半径虚线环、
- *       核爆范围圆盘、目标十字准星、光标十字。</li>
- * </ul>
+ * - 顶栏：标题 + 当前比例尺；
+ * - 底左信息卡：目标坐标 / 距离方位 / 地表高度与方块 / 核爆半径；
+ * - 底右按钮：回到载具、确认打击；
+ * - 图上：128 格起步的自适应网格、N 方位、载具标记、最小打击半径虚线环、核爆范围圆盘、目标十字准星、光标十字。
  *
- * <h2>底图采样</h2>
+ * 底图采样
  * 每次重建把「屏幕视角覆盖的世界矩形」重采样成一张 {@code texW×texH} 纹理：
- * <ol>
- *   <li>每 texel 取 {@code WORLD_SURFACE} 高度与 {@code getMapColor}（与原版地图同源）；</li>
- *   <li>{@code MapColor.NONE} → 可辨识深灰，未加载区块 → 深蓝灰；</li>
- *   <li>高度差着色按每 texel 覆盖的方块数做归一化，缩放时明暗对比不会忽强忽弱；</li>
- *   <li>上传后复位 {@code UNPACK_ROW_LENGTH}，否则后续实体纹理被撕成条纹。</li>
- * </ol>
+ * - 每 texel 取 {@code WORLD_SURFACE} 高度与 {@code getMapColor}（与原版地图同源）；
+ * - {@code MapColor.NONE} → 可辨识深灰，未加载区块 → 深蓝灰；
+ * - 高度差着色按每 texel 覆盖的方块数做归一化，缩放时明暗对比不会忽强忽弱；
+ * - 上传后复位 {@code UNPACK_ROW_LENGTH}，否则后续实体纹理被撕成条纹。
  *
- * <h2>性能 / 地形预处理</h2>
- * 纹理分辨率与屏幕解耦（默认屏幕宽的 70%，上限 480×300），避免 1080p 下每帧
- * 百万级采样。重建改成**分帧任务**（{@link #startBuild()} / {@link #processBuild()}）：
- * 阶段 0 采高度/颜色、阶段 1 做高度差着色，每帧最多 6ms，界面显示
- * 「地形预处理 · 采样/着色 xx%」与「地形覆盖 xx%」。拖动时只平移旧纹理保持
- * 60fps，松手后再按新中心重建；缩放即时重建。
+ * 性能 / 地形预处理
+ * 纹理分辨率与屏幕解耦（默认屏幕宽的 70%，上限 480×300），避免 1080p 下每帧百万级采样。重建改成分帧任务（{@link #startBuild()} / {@link #processBuild()}）：阶段 0 采高度/颜色、
+ * 阶段 1 做高度差着色，每帧最多 6ms，界面显示「地形预处理 · 采样/着色 xx%」与「地形覆盖 xx%」。拖动时只平移旧纹理保持 60fps，松手后再按新中心重建；缩放即时重建。
  *
- * <p>地图只采样客户端已加载区块；未加载区域画成区块棋盘格，覆盖率会明确显示。
- * 要显示真正无限远的地形，需要服务端按请求推高度图分包（本类之外的工作）。
+ * 地图只采样客户端已加载区块；未加载区域画成区块棋盘格，覆盖率会明确显示。要显示真正无限远的地形，需要服务端按请求推高度图分包（本类之外的工作）。
  */
 public class IcbmTargetScreen extends Screen {
 
@@ -104,8 +95,7 @@ public class IcbmTargetScreen extends Screen {
     /**
      * 自定义 Y（可空 = 由服务端/本地地表解算）。
      *
-     * <p>坐标输入框给了 Y 就用它（{@code sendLock} 带精确高度）；只给 XZ 时
-     * 保持原来的「已加载取地表 / 未加载服务端解算」逻辑。
+     * 坐标输入框给了 Y 就用它（{@code sendLock} 带精确高度）；只给 XZ 时保持原来的「已加载取地表 / 未加载服务端解算」逻辑。
      */
     private Double pendingYOverride;
     private double cursorX;
@@ -218,8 +208,7 @@ public class IcbmTargetScreen extends Screen {
     // ---------------------------------------------------------------- 地图采样
 
     /**
-     * 启动一次分帧重建。只做参数快照 + 数组分配，真正的地形采样/着色在
-     * {@link #processBuild()} 里按每帧 6ms 预算推进，界面显示进度条。
+     * 启动一次分帧重建。只做参数快照 + 数组分配，真正的地形采样/着色在 {@link #processBuild()} 里按每帧 6ms 预算推进，界面显示进度条。
      */
     private void startBuild() {
         BuildJob job = new BuildJob();
@@ -240,10 +229,7 @@ public class IcbmTargetScreen extends Screen {
         this.coverageTotal = job.n * job.m;
     }
 
-    /**
-     * 分帧推进地形预处理：阶段 0 采高度/颜色，阶段 1 做高度差着色并写纹理。
-     * 拖动/缩放期间会取消旧任务，松手/滚轮后重新开始。
-     */
+    /** 分帧推进地形预处理：阶段 0 采高度/颜色，阶段 1 做高度差着色并写纹理。拖动/缩放期间会取消旧任务，松手/滚轮后重新开始。 */
     private void processBuild() {
         BuildJob job = this.buildJob;
         if (job == null) {
@@ -326,10 +312,7 @@ public class IcbmTargetScreen extends Screen {
                 : Math.round(this.coverageLoaded * 100.0F / this.coverageTotal);
     }
 
-    /**
-     * 未加载区块的占位色：按区块奇偶交替，视觉上是一张「区块棋盘」，
-     * 一眼能区分「没有地形数据」和「地形本身就是深色」。
-     */
+    /** 未加载区块的占位色：按区块奇偶交替，视觉上是一张「区块棋盘」，一眼能区分「没有地形数据」和「地形本身就是深色」。 */
     private static int unloadedColor(int wx, int wz) {
         return (((wx >> 4) + (wz >> 4)) & 1) == 0 ? UNLOADED : 0xFF181F2E;
     }
@@ -450,11 +433,8 @@ public class IcbmTargetScreen extends Screen {
     /**
      * 打击范围叠层：把服务端下发的「玩家已加载区块」画成淡绿方形。
      *
-     * <p><b>语义变更</b>：以前这片绿框是「可打击范围」，框外一律拒绝确认，
-     * 于是洲际导弹只能打约 256 格。现在它只表示<b>侦察覆盖</b>（哪些区域在
-     * 地图上有真实地形颜色），<b>不再限制可否打击</b>：任意 XZ 都能锁定，
-     * 未侦察区域的高度由服务端生成基准估算、飞行中预载目标区块、末段修正。
-     * 这里只画范围框，不伪造地形，避免玩家误以为看到的是真实地形。
+     * 语义变更：以前这片绿框是「可打击范围」，框外一律拒绝确认，于是洲际导弹只能打约 256 格。现在它只表示侦察覆盖（哪些区域在地图上有真实地形颜色），不再限制可否打击：任意 XZ 都能
+     * 锁定，未侦察区域的高度由服务端生成基准估算、飞行中预载目标区块、末段修正。这里只画范围框，不伪造地形，避免玩家误以为看到的是真实地形。
      */
     private void renderStrikeArea(GuiGraphics gg) {
         TelStrikeAreaPayload area = this.strikeArea();
@@ -492,10 +472,9 @@ public class IcbmTargetScreen extends Screen {
     }
 
     /**
-     * 该点能否作为打击点：校验<b>最小 / 最大射程</b>与世界边界。
+     * 该点能否作为打击点：校验最小 / 最大射程与世界边界。
      *
-     * <p>最大射程与 {@link TelLauncherEntity#MAX_STRIKE_RANGE} 共用（4500 格）；
-     * 服务端在 {@code lockTarget} 会再校验一次，客户端伪造绕不过去。
+     * 最大射程与 {@link TelLauncherEntity#MAX_STRIKE_RANGE} 共用（4500 格）；服务端在 {@code lockTarget} 会再校验一次，客户端伪造绕不过去。
      */
     private boolean strikable(double x, double z) {
         double dist = Math.hypot(x - this.tel.getX(), z - this.tel.getZ());
@@ -901,10 +880,7 @@ public class IcbmTargetScreen extends Screen {
         this.onClose();
     }
 
-    /**
-     * 应用输入框坐标：与地图点选共用同一套「最小 / 最大射程」校验。
-     * Y 留空 = 保持自动地表解算；给了 Y 就用精确高度。
-     */
+    /** 应用输入框坐标：与地图点选共用同一套「最小 / 最大射程」校验。Y 留空 = 保持自动地表解算；给了 Y 就用精确高度。 */
     private void applyCoordinateInput() {
         Double x = parseCoord(this.xField.getValue());
         Double z = parseCoord(this.zField.getValue());

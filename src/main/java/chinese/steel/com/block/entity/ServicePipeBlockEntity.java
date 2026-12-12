@@ -16,16 +16,10 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * 服务管道方块实体：不存游戏数据，只干两件事。
+ * - 每秒重算朝向（服务端）：飞机滑行到另一侧时把 {@code FACING} 转过去。只有真的变了才 {@code setBlock}，否则会每秒刷一次方块更新。
+ * - 缓存对接目标（双端）：最近的功能方块与飞机，每 20 tick 刷新一次，{@code ServicePipeRenderer} 每帧直接读，避免在渲染线程里扫方块 / 实体。
  *
- * <ol>
- *   <li><b>每秒重算朝向</b>（服务端）：飞机滑行到另一侧时把 {@code FACING} 转过去。
- *       只有真的变了才 {@code setBlock}，否则会每秒刷一次方块更新。</li>
- *   <li><b>缓存对接目标</b>（双端）：最近的功能方块与飞机，每 20 tick 刷新一次，
- *       {@code ServicePipeRenderer} 每帧直接读，避免在渲染线程里扫方块 / 实体。</li>
- * </ol>
- *
- * <p>为什么缓存放在方块实体而不是渲染器：BER 每帧都跑，而找目标要遍历 9³ 方块和半径 9 的实体；
- * 一秒一次足够 —— 接管端点仍按实时 AABB 计算，所以飞机平滑移动时管口还是逐帧跟手的。
+ * 为什么缓存放在方块实体而不是渲染器：BER 每帧都跑，而找目标要遍历 9³ 方块和半径 9 的实体；一秒一次足够，接管端点仍按实时 AABB 计算，所以飞机平滑移动时管口还是逐帧跟手的。
  */
 public class ServicePipeBlockEntity extends BlockEntity {
 
@@ -38,14 +32,11 @@ public class ServicePipeBlockEntity extends BlockEntity {
     @Nullable
     private BlockPos dockSource;
     /**
-     * 「管道该朝过去」的目标点，与 {@link ServicePipeDock#targetPoint} 同一套规则，
-     * 但<b>复用 {@link #refreshDock()} 已经解析好的最近飞机/功能方块</b>。
+     * 「管道该朝过去」的目标点，与 {@link ServicePipeDock#targetPoint} 同一套规则，但复用 {@link #refreshDock()} 已经解析好的最近飞机/功能方块。
      *
-     * <p>原先 {@code tick()} 依次调 {@code refreshDock()} → {@code facingTo()} →
-     * {@code targetPoint()}，其中 {@code facingTo} 内部又调一次 {@code targetPoint}：
-     * 每 20 tick 要做 3 次 {@code nearestAircraft} + 2 次 {@code nearestMachine}
-     * （7³ 方块查表）+ 1 次网络 BFS。一段 64 根管道每秒就是 ~190 次实体扫描、
-     * ~130 次区块查表 —— 纯属重复劳动，这里算一次就够。
+     * 原先 {@code tick()} 依次调 {@code refreshDock()} → {@code facingTo()} → {@code targetPoint()}，其中 {@code facingTo} 内部又调一次 {@code targetPoint}：每 20
+     * tick 要做 3 次 {@code nearestAircraft} + 2 次 {@code nearestMachine} （7³ 方块查表）+ 1 次网络 BFS。一段 64 根管道每秒就是 ~190 次实体扫描、~130 次区块查表，纯属重
+     * 复劳动，这里算一次就够。
      */
     @Nullable
     private Vec3 dockTarget;
@@ -102,8 +93,7 @@ public class ServicePipeBlockEntity extends BlockEntity {
     /**
      * 重新解析最近的功能方块 / 飞机 / 目标点；渲染端发现过期也会主动调一次。
      *
-     * <p>一次扫描出全部三个结果：{@code nearestAircraft} 与 {@code nearestMachine}
-     * 的结果既用于缓存，也直接拼出 {@link #dockTarget}，不再让
+     * 一次扫描出全部三个结果：{@code nearestAircraft} 与 {@code nearestMachine} 的结果既用于缓存，也直接拼出 {@link #dockTarget}，不再让
      * {@code ServicePipeDock.targetPoint} 重扫一遍。
      */
     public void refreshDock() {

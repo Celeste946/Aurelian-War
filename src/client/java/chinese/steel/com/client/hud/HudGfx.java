@@ -12,14 +12,10 @@ import net.minecraft.world.phys.Vec3;
 /**
  * 航空器 HUD 的线稿绘制原语（罗盘带 / 俯仰梯 / 滚转弧 / 标尺 / 投影）。
  *
- * <h2>为什么自己画线而不是贴图</h2>
- * 参考对象（卓越前线 SuperbWarfare 的 {@code HelicopterHud} / {@code AircraftHud}）用一整张
- * 透明 HUD 贴图叠在屏幕中央：罗盘带、俯仰梯、滚转弧都是美术资源。那批贴图版权归其制作组
- * 所有，不能直接搬用；这里改用 {@link GuiGraphics#fill} 画同构的线稿 —— 版式、元素、
- * 动效一致，像素由本模组自己生成。
+ * 参考对象（卓越前线 SuperbWarfare 的 {@code HelicopterHud} / {@code AircraftHud}）用一整张透明 HUD 贴图叠在屏幕中央：罗盘带、俯仰梯、滚转弧都是美术资源。那批贴图版权归其制作组
+ * 所有，不能直接搬用；这里改用 {@link GuiGraphics#fill} 画同构的线稿，版式、元素、动效一致，像素由本模组自己生成。
  *
- * <p>坐标系：GUI 像素，原点左上、y 向下。所有角度沿用 MC 约定：
- * yaw 0 = 南（+Z）、90 = 西（−X）；俯仰正 = 抬头；滚转正 = 右翼抬起（左压坡度）。
+ * 坐标系：GUI 像素，原点左上、y 向下。所有角度沿用 MC 约定：yaw 0 = 南（+Z）、90 = 西（−X）；俯仰正 = 抬头；滚转正 = 右翼抬起（左压坡度）。
  */
 final class HudGfx {
 
@@ -34,8 +30,7 @@ final class HudGfx {
     /**
      * 中性高亮色（纯白）。
      *
-     * <p>用于「候选/待确认」这类不该抢注意力的元素：绿系留给已确认的 HUD 主体，
-     * 琥珀=索敌中、红=已锁定，白=看见了但还没开始锁。
+     * 用于「候选/待确认」这类不该抢注意力的元素：绿系留给已确认的 HUD 主体，琥珀=索敌中、红=已锁定，白=看见了但还没开始锁。
      */
     static final int WHITE = 0xFFFFFFFF;
     static final int WARN = 0xFFFFC24A;
@@ -62,9 +57,8 @@ final class HudGfx {
     /**
      * 任意斜率线段（DDA，逐像素 1×1）。
      *
-     * <p>优化：把同一行的连续像素合并成一次 {@code fill}（陡线按同列合并）。
-     * 罗盘/俯仰梯/滚转弧里绝大多数是近水平/近竖直线，合并后 fill 次数约为
-     * 原来的 1/4 ~ 1/10；视觉像素集与逐像素 DDA 一致。
+     * 优化：把同一行的连续像素合并成一次 {@code fill}（陡线按同列合并）。罗盘/俯仰梯/滚转弧里绝大多数是近水平/近竖直线，合并后 fill 次数约为原来的 1/4 ~ 1/10；视觉像素集与逐像
+     * 素 DDA 一致。
      */
     static void line(GuiGraphics gg, double x0, double y0, double x1, double y1, int color) {
         double dx = x1 - x0;
@@ -127,8 +121,7 @@ final class HudGfx {
     /**
      * 圆环（DDA，按周长自适应分段）。
      *
-     * <p>HUD 里的圆只有小地图外圈这一处，量很小；用线段而不是贴图，
-     * 任意半径都清晰，也不占资源。
+     * HUD 里的圆只有小地图外圈这一处，量很小；用线段而不是贴图，任意半径都清晰，也不占资源。
      */
     static void circle(GuiGraphics gg, double cx, double cy, double r, int color) {
         int segments = Math.max(24, (int) (r * 2.2D));
@@ -147,14 +140,11 @@ final class HudGfx {
     /**
      * 指定段数的圆环（雷达 / RWR 的脉冲环）。
      *
-     * <p>与 {@link #circle} 的区别是段数可控：{@link #circle} 按周长自适应（r×2.2），
-     * 96 px 表盘的外圈会生成一百多段、每段一次 {@code fill}；HUD 里这条环是<b>每帧</b>
-     * 画的，固定 24 段（源项目 {@code F16bRwr.circleOutline} 的取值）已看不出棱角。
+     * 与 {@link #circle} 的区别是段数可控：{@link #circle} 按周长自适应（r×2.2），96 px 表盘的外圈会生成一百多段、每段一次 {@code fill}；HUD 里这条环是每帧画的，固定 24 段
+     * （源项目 {@code F16bRwr.circleOutline} 的取值）已看不出棱角。
      *
-     * <p>⚠️ 厚度必须按<b>半径</b>叠加（半径 r、r±1… 各画一圈），不能靠法向偏移 1 px 线：
-     * 24 段折线的弦只有 12 px，法向偏移 ±0.5 px 后经像素取整仍会落回同一条 8 邻接
-     * 像素串 —— 看上去是「虚线圆环」而不是脉冲光晕。同心圆是几何正确的加粗方式，
-     * 也与源项目 SDF 圆头描边的观感一致。
+     * 厚度必须按半径叠加（半径 r、r±1… 各画一圈），不能靠法向偏移 1 px 线：24 段折线的弦只有 12 px，法向偏移 ±0.5 px 后经像素取整仍会落回同一条 8 邻接像素串，看上去是「虚线
+     * 圆环」而不是脉冲光晕。同心圆是几何正确的加粗方式，也与源项目 SDF 圆头描边的观感一致。
      */
     static void circleSeg(GuiGraphics gg, double cx, double cy, double r, int segments,
                           double thickness, int color) {
@@ -181,9 +171,8 @@ final class HudGfx {
     /**
      * 有宽度的直线：以 1 px DDA 线为笔，沿法向平移堆叠 {@code round(thickness)} 条。
      *
-     * <p>为什么不做真正的多边形填充：HUD 上的粗线只有雷达扫描线（1.5 px）与
-     * LOCK 脉冲环（1.6 px）两类，用量恒定且很细；堆叠两三条 1 px 线在视觉上与
-     * 源项目的 SDF 圆头矩形几乎无法区分，却不需要引入第二个绘制管线。
+     * 为什么不做真正的多边形填充：HUD 上的粗线只有雷达扫描线（1.5 px）与 LOCK 脉冲环（1.6 px）两类，用量恒定且很细；堆叠两三条 1 px 线在视觉上与源项目的 SDF 圆头矩形几乎无法区
+     * 分，却不需要引入第二个绘制管线。
      */
     static void lineThick(GuiGraphics gg, double x0, double y0, double x1, double y1,
                           double thickness, int color) {
@@ -210,8 +199,7 @@ final class HudGfx {
     /**
      * 实心菱形（RWR 的导弹制导符号）：逐行扫描填充，{@code r} 为半对角线。
      *
-     * <p>等价于源项目的 {@code rotRect(w, h, π/4)} —— 边长 s 的正方形转 45° 后
-     * 半对角线 = s/√2，源调用 s=6 → r≈4.24。
+     * 等价于源项目的 {@code rotRect(w, h, π/4)}，边长 s 的正方形转 45° 后半对角线 = s/√2，源调用 s=6 → r≈4.24。
      */
     static void filledDiamond(GuiGraphics gg, double cx, double cy, double r, int color) {
         int ri = Math.max(1, (int) Math.round(r));
@@ -273,8 +261,7 @@ final class HudGfx {
     /**
      * 顶部罗盘带：以当前 yaw 为中心，左右各 {@code spanDeg} 度。
      *
-     * <p>MC 的 yaw 0 是南、90 是西，所以 N/E/S/W 的映射与直觉相反（180 = 北）。
-     * 刻度每 15°，标签每 30°（整 90° 显示方位字母，其余显示两位数航向）。
+     * MC 的 yaw 0 是南、90 是西，所以 N/E/S/W 的映射与直觉相反（180 = 北）。刻度每 15°，标签每 30°（整 90° 显示方位字母，其余显示两位数航向）。
      */
     static void compass(GuiGraphics gg, Minecraft mc, int cx, int y, float yaw, int halfWidth) {
         double pxPerDeg = halfWidth / 60.0D;
@@ -309,8 +296,7 @@ final class HudGfx {
     /**
      * 俯仰梯：每 10° 一条横线，整体绕准星旋转 {@code -roll} 度并按俯仰上下滑动。
      *
-     * <p>正俯仰（抬头）时地平线相对视野下移，所以 y = cy + (pitch − 刻度) × 每度像素。
-     * 负角度画虚线、正角度实线，端点小竖线朝地平线一侧 —— 与真机的姿态指示仪一致。
+     * 正俯仰（抬头）时地平线相对视野下移，所以 y = cy + (pitch − 刻度) × 每度像素。负角度画虚线、正角度实线，端点小竖线朝地平线一侧，与真机的姿态指示仪一致。
      */
     static void ladder(GuiGraphics gg, Minecraft mc, int cx, int cy, float pitch, float roll,
                        float scale, boolean labels) {
@@ -352,9 +338,8 @@ final class HudGfx {
     // ---------------------------------------------------------------- 滚转弧
 
     /**
-     * 滚转弧 + 指针：弧心在准星下方 {@code 40×scale}，半径 {@code 104×scale}，
-     * 只画 ±70° 的上半段（大于 FBW 最大坡度 60°，指针不会被顶死在弧端）；
-     * 刻度 0/±10/±20/±30/±45/±60/±70，指针随 -roll 移动。
+     * 滚转弧 + 指针：弧心在准星下方 {@code 40×scale}，半径 {@code 104×scale}，只画 ±70° 的上半段（大于 FBW 最大坡度 60°，指针不会被顶死在弧端）；刻度 0/±10/±20/±30/±
+     * 45/±60/±70，指针随 -roll 移动。
      */
     static void rollArc(GuiGraphics gg, int cx, int cy, float roll, float scale) {
         int arcCy = cy + Math.round(40 * scale);
@@ -437,9 +422,7 @@ final class HudGfx {
     /**
      * 世界坐标 → GUI 坐标。点在相机后方或过远时返回 null。
      *
-     * <p>与卓越前线 {@code worldToScreen} 同一套算法：点乘相机基向量得到视空间坐标，
-     * 再用垂直 FOV 换算出像素偏移。第三人称下准星要靠它落在真实弹着方向上，
-     * 不能简单画在屏幕中心。
+     * 与卓越前线 {@code worldToScreen} 同一套算法：点乘相机基向量得到视空间坐标，再用垂直 FOV 换算出像素偏移。第三人称下准星要靠它落在真实弹着方向上，不能简单画在屏幕中心。
      */
     static int[] project(Minecraft mc, Vec3 world) {
         if (world == null) {
@@ -461,13 +444,13 @@ final class HudGfx {
         }
         double sx = rx * left.x() + ry * left.y() + rz * left.z();
         double sy = rx * up.x() + ry * up.y() + rz * up.z();
-        // ⚠️ 必须用「实际渲染 FOV」：驾驶 J-20 时 GameRenderer.getFov 被速度感应
+        // 必须用「实际渲染 FOV」：驾驶 J-20 时 GameRenderer.getFov 被速度感应
         // 偏移改写（巡航 70 / 加力 86 / 低速 65），若这里仍读原版设置值，
         // 世界点投影在高速时会左右/上下偏出最多十几度。
         double baseFov = mc.options.fov().get();
         double fov = AircraftCameraConfig.speedFov()
                 ? JetFovController.SHARED.apply(baseFov) : baseFov;
-        // ⚠️ 必须乘机炮缩放倍率：右键缩放改变的是 GameRenderer.getFov 的返回值，
+        // 必须乘机炮缩放倍率：右键缩放改变的是 GameRenderer.getFov 的返回值，
         // 这里的投影若不同步，缩放时所有世界锚定的 HUD 符号（锁定框/目标指示）
         // 会随倍率整体偏移。
         fov *= chinese.steel.com.client.weapon.ZoomController.factor();

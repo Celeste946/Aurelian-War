@@ -19,9 +19,7 @@ import java.util.List;
 /**
  * Type 1130 近防炮的放置物品。
  *
- * <p>右键方块生成一台 {@link Type1130Entity}，炮塔朝向 = 玩家朝向
- * （模型 −Z 是炮口方向，与实体 yaw 的原版约定一致）。
- * 放置后自动索敌开火，无需额外操作。
+ * 右键方块生成一台 {@link Type1130Entity}，炮塔朝向 = 玩家朝向（模型 −Z 是炮口方向，与实体 yaw 的原版约定一致）。放置后自动索敌开火，无需额外操作。
  */
 public class Type1130Item extends Item {
 

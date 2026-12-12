@@ -27,25 +27,20 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * M1A2 履带坦克的<b>自研刚体物理</b>（移植自 ywzj_vehicle 的 {@code PhysicsEngine}
- * + {@code SuspensionUnit} + {@code PhysicsHelper}，数值取 {@code vehicles/m1a2.json}）。
+ * M1A2 履带坦克的自研刚体物理（移植自 ywzj_vehicle 的 {@code PhysicsEngine} + {@code SuspensionUnit} + {@code PhysicsHelper}，数值取 {@code vehicles/m1a2.json}）。
  *
- * <h2>每 tick 流程（{@link #tick(Vec3)}）</h2>
- * <ol>
- *   <li>撤销上一步 {@code move()} 造成的竖直位移（竖直方向由悬挂求解器全权负责）；</li>
- *   <li>刷新物理盒与采样点 → 收集方块接触 / 车体支撑；</li>
- *   <li>自动爬台阶（{@link #climb}）；</li>
- *   <li>14 个悬挂各自采样地面（{@link TankSuspension#simulate()}）；</li>
- *   <li>冲击响应（侧面撞墙 / 顶面 / 触底）→ 摩擦减速 → 浮力；</li>
- *   <li><b>悬挂冲量求解</b>（8 子步 × 16 次迭代：弹簧 + 阻尼 + 行程限位 + 车体支撑 + 穿透修正）；</li>
- *   <li>写回姿态（俯仰 / 侧倾 / 偏航）、位置与速度。</li>
- * </ol>
+ * 每 tick 流程（{@link #tick(Vec3)}）
+ * - 撤销上一步 {@code move()} 造成的竖直位移（竖直方向由悬挂求解器全权负责）；
+ * - 刷新物理盒与采样点 → 收集方块接触 / 车体支撑；
+ * - 自动爬台阶（{@link #climb}）；
+ * - 14 个悬挂各自采样地面（{@link TankSuspension#simulate()}）；
+ * - 冲击响应（侧面撞墙 / 顶面 / 触底）→ 摩擦减速 → 浮力；
+ * - 悬挂冲量求解（8 子步 × 16 次迭代：弹簧 + 阻尼 + 行程限位 + 车体支撑 + 穿透修正）；
+ * - 写回姿态（俯仰 / 侧倾 / 偏航）、位置与速度。
  *
- * <h2>坐标系</h2>
- * 物理盒在<b>模型空间</b>（车头 −Z、+X 为车体左），姿态
- * {@code Q = Ry(180° − yaw) · Rx(pitch) · Rz(roll)}（与渲染器同源）。
- * 求解器内部的力臂用「偏航对齐系」（+Z = 原版视线方向），与 ywzj 保持一致：
- * 俯仰力臂 = −arm.z、侧倾力臂 = +arm.x。
+ * 坐标系
+ * 物理盒在模型空间（车头 −Z、+X 为车体左），姿态 {@code Q = Ry(180° − yaw) · Rx(pitch) · Rz(roll)}（与渲染器同源）。求解器内部的力臂用「偏航对齐系」（+Z = 原版视线方向），与
+ * ywzj 保持一致：俯仰力臂 = −arm.z、侧倾力臂 = +arm.x。
  */
 public final class TankPhysics {
 
@@ -91,7 +86,7 @@ public final class TankPhysics {
     /**
      * 自动爬台阶的单次最大抬升（格）。
      *
-     * <p>盒底高出轮底 0.45，所以翻 1 格台阶需要抬 1.55 左右；给 1.75 的余量。
+     * 盒底高出轮底 0.45，所以翻 1 格台阶需要抬 1.55 左右；给 1.75 的余量。
      */
     public static final double MAX_UP_STEP = 1.75D;
     /** 自动爬升只针对「高出当前地面 1 格以内」的台阶；更高的墙按撞墙处理。 */
@@ -106,12 +101,10 @@ public final class TankPhysics {
     // ==================== 车体几何（烘焙实测，方块）====================
 
     /**
-     * 物理盒全尺寸：车体宽 3.74 × 高 1.55 × 长 7.45 —— <b>只包车体，不含履带与负重轮</b>。
+     * 物理盒全尺寸：车体宽 3.74 × 高 1.55 × 长 7.45，只包车体，不含履带与负重轮。
      *
-     * <p>⚠️ 盒底必须高于轮底（留出悬挂行程）：实体碰撞箱就是这只盒子的世界 AABB，
-     * 若盒底与轮底重合（y=0），悬挂一压缩盒底就会插进地面方块，原版
-     * {@code move()} 的水平位移会被整段拦下 —— 表现正是「坦克完全开不动」。
-     * 履带接地由 14 个悬挂负责，车体触地只在悬挂压死时由「车体支撑」约束处理。
+     * 盒底必须高于轮底（留出悬挂行程）：实体碰撞箱就是这只盒子的世界 AABB，若盒底与轮底重合（y=0），悬挂一压缩盒底就会插进地面方块，原版 {@code move()} 的水平位移会被整段拦下，
+     * 表现正是「坦克完全开不动」。履带接地由 14 个悬挂负责，车体触地只在悬挂压死时由「车体支撑」约束处理。
      */
     public static final double BODY_WIDTH = 3.74D;
     public static final double BODY_HEIGHT = 1.55D;
@@ -160,9 +153,8 @@ public final class TankPhysics {
     /**
      * 上一 tick 求解器判定的接地状态（悬挂接地或车体触底）。
      *
-     * <p>不能直接用原版 {@code Entity#onGround()}：实体每 tick 先 {@code move()}，
-     * 而 {@code move()} 会按「竖直位移是否被拦」重写 {@code onGround} —— 稳态下
-     * 竖直速度≈0，原版标志会被刷成 false，驱动链读它就永远不出力。
+     * 不能直接用原版 {@code Entity#onGround()}：实体每 tick 先 {@code move()}，而 {@code move()} 会按「竖直位移是否被拦」重写 {@code onGround}，稳态下竖直速度≈0，原版标志
+     * 会被刷成 false，驱动链读它就永远不出力。
      */
     private boolean grounded;
     private float submergedRatio;
@@ -275,7 +267,7 @@ public final class TankPhysics {
         return boxes;
     }
 
-    /** 该点上方是否留有开放空间（没有方块顶在脸上）—— 支撑面判据。 */
+    /** 该点上方是否留有开放空间（没有方块顶在脸上），支撑面判据。 */
     public boolean isOpenSupportSurface(Vec3 position) {
         return blockCollisionBoxes(new AABB(position.x - BODY_CONTACT_SLOP,
                 position.y + BODY_CONTACT_SLOP, position.z - BODY_CONTACT_SLOP,
@@ -298,7 +290,7 @@ public final class TankPhysics {
     /**
      * 按空载重力与力矩平衡标定各悬挂自由长度（ywzj {@code calibrateRestLengths}）。
      *
-     * <p>力臂在「偏航对齐系」（+Z = 车头）里取：模型空间臂 (x, y, z) → (−x, y, −z)。
+     * 力臂在「偏航对齐系」（+Z = 车头）里取：模型空间臂 (x, y, z) → (−x, y, −z)。
      */
     public void calibrateRestLengths() {
         Quaternionf rotation = bodyRotation();
@@ -664,18 +656,18 @@ public final class TankPhysics {
         this.velocity.y = (float) (this.climbBlocked ? Math.min(verticalVelocity, 0.0D) : verticalVelocity);
         this.suspensionPitchVelocity = (float) pitchVelocity;
         this.suspensionRollVelocity = (float) rollVelocity;
-        // ---- 姿态写回：把求解器的俯仰 / 侧倾增量**直接累加到实体字段** ----
+        // ---- 姿态写回：把求解器的俯仰 / 侧倾增量直接累加到实体字段 ----
         //
-        // ⚠️ 不要走「四元数复合 → getEulerAnglesYXZ 分解 → 写回字段」：joml 的
+        // 不要走「四元数复合 → getEulerAnglesYXZ 分解 → 写回字段」：joml 的
         // getEulerAnglesYXZ 与本项目的 Q = Ry(180°−yaw)·Rx(pitch)·Rz(roll) 约定不一致，
-        // 分解再合成会**同时写坏俯仰与偏航**（实测 yaw=0 时分解出 pitch=−177°、车体被
-        // 翻面；yaw=90 时分解出 pitch=90°；偏航还会逐 tick 漂移）—— 表现就是
-        // 「悬挂失效 + 完全无法转向」。物理也**绝不触碰偏航**：偏航只由 TrackedDrive 决定。
+        // 分解再合成会同时写坏俯仰与偏航（实测 yaw=0 时分解出 pitch=−177°、车体被
+        // 翻面；yaw=90 时分解出 pitch=90°；偏航还会逐 tick 漂移），表现就是
+        // 「悬挂失效 + 完全无法转向」。物理也绝不触碰偏航：偏航只由 TrackedDrive 决定。
         //
         // 符号约定：求解器在「偏航对齐系」（+Z = 车头、+X = 车体左）里解算
-        //   · pitchDisplacement > 0 = 车头下沉；本项目 xRot > 0 = 车头抬起 ⇒ 取反
-        //   · rollDisplacement  > 0 = 左（对齐系 +X）侧上抬；本项目 roll > 0 = 模型 +X 侧
-        //     上抬，而模型 +X 在世界里是「车体右」⇒ 取反
+        // · pitchDisplacement > 0 = 车头下沉；本项目 xRot > 0 = 车头抬起 ⇒ 取反
+        // · rollDisplacement > 0 = 左（对齐系 +X）侧上抬；本项目 roll > 0 = 模型 +X 侧
+        // 上抬，而模型 +X 在世界里是「车体右」⇒ 取反
         this.vehicle.setXRot(Mth.wrapDegrees(this.vehicle.getXRot()
                 - (float) Math.toDegrees(pitchDisplacement)));
         this.vehicle.setRoll(Mth.wrapDegrees(this.vehicle.getRoll()
@@ -1023,9 +1015,8 @@ public final class TankPhysics {
 
     /**
      * 主炮后坐：按 ywzj 的悬挂分支给俯仰 / 侧倾角速度冲量，并沿炮轴反方向推车。
-     *
      * @param fireDirection 开火方向（世界坐标）
-     * @param recoil        武器后坐系数（ywzj 武器数据里的 {@code recoil}）
+     * @param recoil 武器后坐系数（ywzj 武器数据里的 {@code recoil}）
      */
     public void recoil(Vec3 fireDirection, float recoil) {
         Vector3f local = new Quaternionf()
@@ -1043,7 +1034,7 @@ public final class TankPhysics {
 
     // ==================== 姿态写回 ====================
     //
-    // ⚠️ 这里曾经有一个「四元数 → getEulerAnglesYXZ → 写回 xRot/yRot/roll」的 setRotation：
+    // 这里曾经有一个「四元数 → getEulerAnglesYXZ → 写回 xRot/yRot/roll」的 setRotation：
     // joml 的 getEulerAnglesYXZ 与本项目 Q = Ry(180°−yaw)·Rx(pitch)·Rz(roll) 的约定不一致，
     // 分解再合成会同时写坏俯仰与偏航（yaw=0 时分解出 pitch=−177° 车体翻面，偏航逐 tick 漂移）。
     // 现已删除：俯仰 / 侧倾在 motionBySuspension 里直接累加到实体字段，偏航只由 TrackedDrive 决定。

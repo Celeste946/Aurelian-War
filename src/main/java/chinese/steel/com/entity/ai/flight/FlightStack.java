@@ -6,28 +6,22 @@ import chinese.steel.com.entity.FlightSpec;
 import net.minecraft.util.Mth;
 
 /**
- * <b>人机飞行控制栈（重写版）</b> —— 状态机 + 技能库 + 单控制器的门面。
+ * 人机飞行控制栈（重写版），状态机 + 技能库 + 单控制器的门面。
  *
- * <h2>三层结构</h2>
- * <ol>
- *   <li><b>状态机</b>（本类）：{@link State#TAKEOFF}（滑跑→抬轮→爬升，低空复飞也回这里）/
- *       {@link State#CRUISE}（巡逻或执行外部意图）/ {@link State#MANEUVER}（技能占用）；</li>
- *   <li><b>技能库</b>（{@link FlightSkills}）：闭环机动（完成/中止/超时）、追击几何、规避；</li>
- *   <li><b>控制器</b>（{@link FlightController}）：把目标变成杆量 —— 沿用离线台已验证的内环骨架。</li>
- * </ol>
+ * 三层结构
+ * - 状态机（本类）：{@link State#TAKEOFF}（滑跑→抬轮→爬升，低空复飞也回这里）/ {@link State#CRUISE}（巡逻或执行外部意图）/ {@link State#MANEUVER}（技能占用）；
+ * - 技能库（{@link FlightSkills}）：闭环机动（完成/中止/超时）、追击几何、规避；
+ * - 控制器（{@link FlightController}）：把目标变成杆量，沿用离线台已验证的内环骨架。
  *
- * <h2>对外只暴露原子意图</h2>
- * {@link #gotoHeading} / {@link #gotoAltitude} / {@link #holdSpeed} / {@link #runManeuver} /
- * {@link #evade} / {@link #pursue} / {@link #clearPursue}。实体层（BotPilot / BotCombat）
- * <b>不得</b>直接写杆量 —— 所有杆量只由本栈的控制器产出。
+ * 对外只暴露原子意图
+ * {@link #gotoHeading} / {@link #gotoAltitude} / {@link #holdSpeed} / {@link #runManeuver} / {@link #evade} / {@link #pursue} / {@link #clearPursue}。实体层（BotPilot /
+ * BotCombat） 不得直接写杆量，所有杆量只由本栈的控制器产出。
  *
- * <h2>确定性</h2>
- * 无随机数、无微摆噪声：相同初始条件 + 相同传感器序列 ⇒ 逐 tick 完全相同的输出。
- * 巡逻 = 直飞 + 定时掉头（每 {@value #LEG_TICKS} tick 或离基地超过 {@value #BASE_RADIUS} 格）。
+ * 确定性
+ * 无随机数、无微摆噪声：相同初始条件 + 相同传感器序列 ⇒ 逐 tick 完全相同的输出。巡逻 = 直飞 + 定时掉头（每 {@value #LEG_TICKS} tick 或离基地超过 {@value #BASE_RADIUS} 格）。
  *
- * <h2>地形</h2>
- * 守卫在控制器内（滞回 + 最短驻留 + ≤30° 受限转向）；巡逻高度参考取「脚下」与
- * 「前方 3 秒航程」的较大者并限速跟随，坡地提前爬升。
+ * 地形
+ * 守卫在控制器内（滞回 + 最短驻留 + ≤30° 受限转向）；巡逻高度参考取「脚下」与「前方 3 秒航程」的较大者并限速跟随，坡地提前爬升。
  */
 public final class FlightStack {
 
@@ -132,12 +126,12 @@ public final class FlightStack {
     private boolean pendingRight;
 
     /**
-     * @param bankLimitDeg  巡航坡度上限（度）
+     * @param bankLimitDeg 巡航坡度上限（度）
      * @param pitchLimitDeg 俯仰上限（度）
-     * @param cruiseAlt     相对地面的巡航高度（格）
-     * @param x,z           基地坐标（巡逻掉头参考）
-     * @param heading       初始航向（MC 度）
-     * @param y,groundY     当前高度 / 脚下地面高度
+     * @param cruiseAlt 相对地面的巡航高度（格）
+     * @param x,z 基地坐标（巡逻掉头参考）
+     * @param heading 初始航向（MC 度）
+     * @param y,groundY 当前高度 / 脚下地面高度
      */
     public FlightStack(float bankLimitDeg, float pitchLimitDeg, float cruiseAlt,
                        double x, double z, float heading, double y, double groundY) {
@@ -252,11 +246,10 @@ public final class FlightStack {
 
     /**
      * 推进一个 tick。
-     *
      * @param model 本机飞控（只读角速度 / 油门 / 阻力读数）
-     * @param spec  本机当前参数表（F-14 随后掠角换表，故每 tick 传）
-     * @param s     传感器快照
-     * @param out   本 tick 的杆量与动作位（先被清零）
+     * @param spec 本机当前参数表（F-14 随后掠角换表，故每 tick 传）
+     * @param s 传感器快照
+     * @param out 本 tick 的杆量与动作位（先被清零）
      */
     public void tick(FlightModel model, FlightSpec spec, Sensors s, Command out) {
         out.pitch = 0.0F;

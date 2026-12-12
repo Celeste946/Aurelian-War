@@ -18,15 +18,12 @@ import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * <b>机载弹药舱菜单</b>：3×9 槽容器 + 玩家背包，版式与箱子完全一致。
+ * 机载弹药舱菜单：3×9 槽容器 + 玩家背包，版式与箱子完全一致。
  *
- * <p>容器本体挂在实体上（{@link AircraftAmmoBay}），本菜单只负责：
- * 把 27 个槽位与玩家背包接进原版槽同步管线、实现 Shift 快速移动。
- * 打开数据只带实体 id —— 客户端据此从本地世界取回同一台飞机。
+ * 容器本体挂在实体上（{@link AircraftAmmoBay}），本菜单只负责：把 27 个槽位与玩家背包接进原版槽同步管线、实现 Shift 快速移动。打开数据只带实体 id，客户端据此从本地世界取回同一台飞
+ * 机。
  *
- * <p>⚠️ 客户端在极少数情况下可能取不到实体（打开包与实体移除竞态）：
- * 此时退回一个空容器而不是抛异常，菜单在下一 tick 因 {@link #stillValid} 为假
- * 自动关闭，不会崩客户端。
+ * 客户端在极少数情况下可能取不到实体（打开包与实体移除竞态）：此时退回一个空容器而不是抛异常，菜单在下一 tick 因 {@link #stillValid} 为假自动关闭，不会崩客户端。
  */
 public class AircraftAmmoMenu extends AbstractContainerMenu {
 

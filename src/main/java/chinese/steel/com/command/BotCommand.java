@@ -18,25 +18,19 @@ import org.joml.Quaternionf;
 import java.util.Locale;
 
 /**
- * <b>{@code /icbm bot <机型>}</b> —— 召唤一架由 AI 驾驶的飞机。
+ * {@code /icbm bot <机型>}，召唤一架由 AI 驾驶的飞机。
  *
- * <h2>用法</h2>
- * <pre>
+ * 用法
+ *
  *   /icbm bot f22        召唤 F-22，人机立刻开始滑跑起飞
  *   /icbm bot 猛禽        别名同样可用（f-22 / raptor / 猛禽）
  *   /icbm bot            查看当前有几架人机在飞
- * </pre>
+ * Brigadier 对同名根节点只允许注册一次，另开 {@code dispatcher.register(Commands.literal("icbm"))} 会直接抛 {@code Command node icbm already exists}。所以这里返回一个子节点
+ * ，由 {@link IcbmCommand} 在既有树里挂上去。
  *
- * <h2>为什么挂在 {@code /icbm} 下而不是新开顶级命令</h2>
- * Brigadier 对同名根节点只允许注册一次 —— 另开
- * {@code dispatcher.register(Commands.literal("icbm"))} 会直接抛
- * {@code Command node icbm already exists}。所以这里返回一个<b>子节点</b>，
- * 由 {@link IcbmCommand} 在既有树里挂上去。
- *
- * <h2>生成规则</h2>
- * 在命令执行者视线前方 8 格的地表生成，机头朝执行者朝向（与原版 yaw 一致），
- * 高度取 {@code MOTION_BLOCKING_NO_LEAVES} 地表 +0.05 格 —— 与
- * {@code AircraftSpawnItem} 同一套规则，避免首 tick 卡进方块。
+ * 生成规则
+ * 在命令执行者视线前方 8 格的地表生成，机头朝执行者朝向（与原版 yaw 一致），高度取 {@code MOTION_BLOCKING_NO_LEAVES} 地表 +0.05 格，与 {@code AircraftSpawnItem} 同一套规则，避
+ * 免首 tick 卡进方块。
  */
 public final class BotCommand {
 
@@ -94,7 +88,7 @@ public final class BotCommand {
             return 0;
         }
         craft.moveTo(pos.getX() + 0.5D, gy + 0.05D, pos.getZ() + 0.5D, yaw, 0.0F);
-        // 三型喷气机的姿态是四元数，`moveTo` 只写 yRot 不写四元数 —— 放任不管的话
+        // 三型喷气机的姿态是四元数，`moveTo` 只写 yRot 不写四元数，放任不管的话
         // 机头会固定朝北（模型 −Z），AI 的「跑道方向 = 出生朝向」就会对不上，
         // 起飞第一秒先来一次 180° 掉头。这里用离机末态入口把姿态一次性摆正。
         orientFromYaw(craft, yaw);
@@ -112,8 +106,7 @@ public final class BotCommand {
     /**
      * 把生成朝向写进喷气机的姿态四元数（AH-64 / B-2 用 yRot 即可，跳过）。
      *
-     * <p>四元数 = {@code Y(180 − yaw)}：与三个渲染器 {@code pose.mulPose} 的叫法一致，
-     * 也让 {@code computeNoseYaw} 反解出与传入 yaw 相同的值。
+     * 四元数 = {@code Y(180 − yaw)}：与三个渲染器 {@code pose.mulPose} 的叫法一致，也让 {@code computeNoseYaw} 反解出与传入 yaw 相同的值。
      */
     private static void orientFromYaw(Entity craft, float yaw) {
         Quaternionf q = new Quaternionf().rotationY((float) Math.toRadians(180.0F - yaw));

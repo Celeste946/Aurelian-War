@@ -10,25 +10,19 @@ import java.util.Set;
 /**
  * RWR 威胁状态机（纯逻辑，零 Minecraft 依赖）。
  *
- * <h2>为什么必须有"保持"和"解除延迟"</h2>
- * 直接的实现是"这一帧照到我就报警，没照到就解除"。这在实机上会疯狂闪烁：
- * 雷达是<b>扫描</b>的，波束每转一圈才扫过本机一次（本项目 {@code SCAN_INTERVAL=20}
- * 也是同一量级），两次命中之间有整段空档；导弹在锥边界抖动时导引几何也会逐帧翻转。
+ * 直接的实现是"这一帧照到我就报警，没照到就解除"。这在实机上会疯狂闪烁：雷达是扫描的，波束每转一圈才扫过本机一次（本项目 {@code SCAN_INTERVAL=20} 也是同一量级），两次命中之间有整段
+ * 空档；导弹在锥边界抖动时导引几何也会逐帧翻转。
  *
- * <p>真实 RWR 用两级时间去抖，本项目照搬：
- * <ol>
- *   <li><b>单源保持 {@link #HOLD_TICKS}</b>：某个源停止照射后，它的等级还要维持
- *       20 tick 才被丢弃。这是"符号不闪"的来源。</li>
- *   <li><b>全局解除延迟 {@link #CLEAR_DWELL}</b>：所有源都掉光之后，再等 30 tick
- *       才判定"威胁解除"并播解除音。这是"解除不早泄"的来源 —— 短时遮挡、
- *       地形屏蔽、雷达换扫描扇区都不应该让飞行员以为安全了。</li>
- * </ol>
+ * 真实 RWR 用两级时间去抖，本项目照搬：
+ * - 单源保持 {@link #HOLD_TICKS}：某个源停止照射后，它的等级还要维持 20 tick 才被丢弃。这是"符号不闪"的来源。
+ * - 全局解除延迟 {@link #CLEAR_DWELL}：所有源都掉光之后，再等 30 tick 才判定"威胁解除"并播解除音。这是"解除不早泄"的来源，短时遮挡、地形屏蔽、雷达换扫描扇区都不应该让飞行员以为安全
+ * 了。
+ *
  * 两级合计约 2.5 s，与实机 RWR 的 hold/declare 时间同量级。
  *
- * <h2>等级不是"越久越严重"，而是照射性质 + 强度</h2>
- * 每个源按 {@link RwrContact.Kind} 与归一化强度分别过门槛，再取全场最高：
- * 一个远距离的搜索照射不会因为"持续很久"升级成 LOCK —— 那需要对方真的把波束
- * 钉在你身上（{@link Kind 判定见下方常量}）。
+ * 等级不是"越久越严重"，而是照射性质 + 强度
+ * 每个源按 {@link RwrContact.Kind} 与归一化强度分别过门槛，再取全场最高：一个远距离的搜索照射不会因为"持续很久"升级成 LOCK，那需要对方真的把波束钉在你身上（
+ * {@link Kind 判定见下方常量}）。
  */
 public final class RwrTracker {
 
@@ -76,7 +70,6 @@ public final class RwrTracker {
 
     /**
      * 推进一 tick。
-     *
      * @param observed 本 tick 实际观测到的辐射源（未观测到的由内部保持计数处理）
      */
     public RwrState tick(List<RwrContact> observed) {
@@ -143,8 +136,7 @@ public final class RwrTracker {
 
     /**
      * 解除计时。
-     *
-     * @return 本 tick 是否<b>刚刚</b>判定解除（只在跨过 CLEAR_DWELL 的那一 tick 为 true）
+     * @return 本 tick 是否刚刚判定解除（只在跨过 CLEAR_DWELL 的那一 tick 为 true）
      */
     private boolean advanceClear(RwrLevel level) {
         if (level != RwrLevel.CLEAR) {

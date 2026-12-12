@@ -6,20 +6,15 @@ import chinese.steel.com.entity.FlightSpec;
 import net.minecraft.util.Mth;
 
 /**
- * <b>技能库</b> —— 闭环机动技能（完成判据 + 中止判据 + 超时）、追击几何、规避。
+ * 技能库，闭环机动技能（完成判据 + 中止判据 + 超时）、追击几何、规避。
  *
- * <h2>纪律</h2>
- * <ul>
- *   <li>技能<b>只覆盖</b>控制器已填好的 {@code out.turn / out.pitch}（控制器先跑，技能后盖），
- *       状态机通过 {@link #busy()} 得知技能占用；</li>
- *   <li>每个技能三件套：<b>完成</b>（累积角达标 / 时长到）、<b>中止</b>（地形守卫激活 /
- *       能量不足 / 离地过低）、<b>超时</b>；中止后统一进改出（回平）再回巡航；</li>
- *   <li>⛔ 不用固定 tick 开环脚本 —— 旧特技就是脚本，时长与实际能量解耦。</li>
- * </ul>
+ * 纪律
+ * - 技能只覆盖控制器已填好的 {@code out.turn / out.pitch}（控制器先跑，技能后盖），状态机通过 {@link #busy()} 得知技能占用；
+ * - 每个技能三件套：完成（累积角达标 / 时长到）、中止（地形守卫激活 / 能量不足 / 离地过低）、超时；中止后统一进改出（回平）再回巡航；
+ * - 不用固定 tick 开环脚本，旧特技就是脚本，时长与实际能量解耦。
  *
- * <h2>关于 loop / immelmann / cobra</h2>
- * 当前飞控物理上做不到（俯仰率上限 ≈3°/t）。按用户裁决「尝试执行」：技能按物理可用
- * 权限去拉，<b>能量 / 高度门槛触发即安全中止并改出</b> —— 不假装能做，也不硬撑到失速。
+ * 关于 loop / immelmann / cobra
+ * 当前飞控物理上做不到（俯仰率上限 ≈3°/t）。按用户裁决「尝试执行」：技能按物理可用权限去拉，能量 / 高度门槛触发即安全中止并改出，不假装能做，也不硬撑到失速。
  */
 final class FlightSkills {
 
@@ -37,8 +32,7 @@ final class FlightSkills {
     /**
      * 高能量动作（loop / immelmann / cobra）的中止门槛：vSafe × 1.08。
      *
-     * <p>必须比通用门槛早：等速度跌到 0.90·vSafe 时机头已拉到 50~60°、几乎没有能量，
-     * 改出要几百 tick 才拉得回平飞（离线台 F-22/F-14 实测 240 tick 内回不平）。
+     * 必须比通用门槛早：等速度跌到 0.90·vSafe 时机头已拉到 50~60°、几乎没有能量，改出要几百 tick 才拉得回平飞（离线台 F-22/F-14 实测 240 tick 内回不平）。
      */
     private static final float ATTEMPT_ENERGY = 1.08F;
     /** 机动中止的最低离地高度（格）。 */
@@ -111,7 +105,7 @@ final class FlightSkills {
     }
 
     void start(FlightStack.Maneuver m, int a, int b, boolean r, FlightStack.Sensors s) {
-        // 离地高度是**起飞前门槛**（动作要掉的高度 + 余量），不是每 tick 的中止条件 ——
+        // 离地高度是起飞前门槛（动作要掉的高度 + 余量），不是每 tick 的中止条件，
         // 旧实现每 tick 查 110 格，横滚滚到一半就因掉高被中止。
         double agl = s.y - s.groundY;
         double need = switch (m) {
@@ -342,8 +336,7 @@ final class FlightSkills {
     /**
      * 规避：单方向急转 + 分层高度策略（高于 130 压 8° 换速度 / 低于 60 抬头 / 其余保持）。
      *
-     * <p>⛔ 不在一波之内中途翻面（旧实现每 22 tick 翻面 = 持续来袭时 300 tick 翻转 13 次，
-     * 实机表现「极其不稳定」）。方向只在「新一轮规避」或「同向已保持 80 tick」时换。
+     * 不在一波之内中途翻面（旧实现每 22 tick 翻面 = 持续来袭时 300 tick 翻转 13 次，实机表现「极其不稳定」）。方向只在「新一轮规避」或「同向已保持 80 tick」时换。
      */
     void evade(FlightModel model, FlightSpec spec, FlightStack.Sensors s, FlightController ctl,
                FlightStack.Command out, boolean requested) {
@@ -359,7 +352,7 @@ final class FlightSkills {
         float rateRoll = model.rateRollDeg();
         float rollRateMax = Math.max(1.0F, spec.wing().zTurnRate());
         double agl = s.y - s.groundY;
-        // 坡度包线：低速 / 低空降坡（与 FlightStack 同口径）—— 规避是生存动作，
+        // 坡度包线：低速 / 低空降坡（与 FlightStack 同口径），规避是生存动作，
         // 更不能因为坡度太大把自己转到掉高度
         float cap = s.speed < ctl.vSafe() * 1.15F ? 30.0F : EVADE_BANK_DEG;
         if (agl < 60.0D) {
@@ -376,8 +369,7 @@ final class FlightSkills {
     // ---------------------------------------------------------------- 追击几何（纯函数）
 
     /**
-     * 前置追踪航向：0.7 倍部分前置 + 近距（&lt;120 格）瞄准点沿目标速度反向后移 15 格
-     * —— 追「尾巴」不追「机身」，配合速度匹配让 bot 稳定滑入尾后跟踪位。
+     * 前置追踪航向：0.7 倍部分前置 + 近距（&lt;120 格）瞄准点沿目标速度反向后移 15 格，追「尾巴」不追「机身」，配合速度匹配让 bot 稳定滑入尾后跟踪位。
      */
     static float pursueHeading(FlightStack.Sensors s, double tx, double tz, double tvx, double tvz) {
         double dx = tx - s.x;

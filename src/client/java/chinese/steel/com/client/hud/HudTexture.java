@@ -17,18 +17,13 @@ import java.util.Set;
 /**
  * HUD 静态贴图的加载器（把 {@code textures/hud/*.png} 上传成自有 GL 纹理）。
  *
- * <h2>为什么不直接用 {@code GuiGraphics.blit} 的自动加载</h2>
- * 1.20.1 的 {@code TextureManager.getTexture(id)} 会新建一个 {@code SimpleTexture} 并注册，
- * 但<b>不会立即读盘上传</b>（{@code AbstractTexture.getId()} 只生成纹理名，图像要等
- * 纹理管理器自己的加载节拍）。首发帧会绑到一张空纹理 —— 表现为「底盘一帧全白/全黑」。
- * 这里改为自己解码 + {@code DynamicTexture}，在注册前就完成上传，行为确定。
+ * 1.20.1 的 {@code TextureManager.getTexture(id)} 会新建一个 {@code SimpleTexture} 并注册，但不会立即读盘上传（{@code AbstractTexture.getId()} 只生成纹理名，图像要等纹理管理
+ * 器自己的加载节拍）。首发帧会绑到一张空纹理，表现为「底盘一帧全白/全黑」。这里改为自己解码 + {@code DynamicTexture}，在注册前就完成上传，行为确定。
  *
- * <p>同时遵循本项目的解包状态纪律：{@code NativeImage.upload} 会把
- * {@code GL_UNPACK_ROW_LENGTH} 改成纹理宽度且事后不还原，必须由
- * {@link IcbmGlState#resetUnpackState()} 复位，否则后续实体纹理会被撕成条纹。
+ * 同时遵循本项目的解包状态纪律：{@code NativeImage.upload} 会把 {@code GL_UNPACK_ROW_LENGTH} 改成纹理宽度且事后不还原，必须由 {@link IcbmGlState#resetUnpackState()} 复位，否
+ * 则后续实体纹理会被撕成条纹。
  *
- * <p>失败结果会缓存（缺文件 / 解码失败），避免逐帧重试刷日志；资源管理器尚未就绪
- * 时<b>不缓存</b>，留待下一帧重试。
+ * 失败结果会缓存（缺文件 / 解码失败），避免逐帧重试刷日志；资源管理器尚未就绪时不缓存，留待下一帧重试。
  */
 final class HudTexture {
 
@@ -37,8 +32,7 @@ final class HudTexture {
 
     /**
      * 确保贴图已上传。
-     *
-     * @param id        纹理路径（含 {@code .png}）
+     * @param id 纹理路径（含 {@code .png}）
      * @param expectedW 期望宽度（与 {@code tools/gen_hud_textures.py} 的常量一致）
      * @param expectedH 期望高度
      * @return 可用返回 {@code true}
@@ -92,20 +86,14 @@ final class HudTexture {
     }
 
     /**
-     * 绘制贴图前的状态固定：<b>每次绘制都设，不能只在帧首设一次</b>。
+     * 绘制贴图前的状态固定：每次绘制都设，不能只在帧首设一次。
      *
-     * <p>2026-11-14 实机症状：表盘里 {@code alpha≈0.79} 的暗绿填充被画成<b>完全不透明</b>、
-     * {@code alpha≈0.24} 的外发光被画成<b>纯饱和绿</b>，而 {@code alpha=0} 的方框四角仍是
-     * 正常透明 —— 片元 alpha 被整体放大到 ≥1，只有 0 保持 0。能造成这种结果的两条路径
-     * 都在 {@code position_tex} 的输出上：
-     * <ol>
-     *   <li>{@code uColorModulator}（{@code RenderSystem.setShaderColor}）被别的 HUD
-     *       元素留下 {@code a>1} 的值 —— GL 状态跨帧留存，上一帧末尾泄漏也会污染本帧；</li>
-     *   <li>混合方程被改成 {@code ONE, ONE_MINUS_SRC_ALPHA}（预乘）或加色，
-     *       使得 {@code src.a} 不再参与衰减。</li>
-     * </ol>
-     * 源项目的 {@code F16bUiRenderer.beginDraw} 对每个图元都强制 {@code glBlendFuncSeparate}
-     * + 关深度，同一条教训；这里只做贴图需要的两项，避免影响后续 {@code fill}/文字。
+     * 2026-11-14 实机症状：表盘里 {@code alpha≈0.79} 的暗绿填充被画成完全不透明、{@code alpha≈0.24} 的外发光被画成纯饱和绿，而 {@code alpha=0} 的方框四角仍是正常透明，片元
+     * alpha 被整体放大到 ≥1，只有 0 保持 0。能造成这种结果的两条路径都在 {@code position_tex} 的输出上：
+     * - {@code uColorModulator}（{@code RenderSystem.setShaderColor}）被别的 HUD 元素留下 {@code a>1} 的值，GL 状态跨帧留存，上一帧末尾泄漏也会污染本帧；
+     * - 混合方程被改成 {@code ONE, ONE_MINUS_SRC_ALPHA}（预乘）或加色，使得 {@code src.a} 不再参与衰减。
+     *
+     * 源项目的 {@code F16bUiRenderer.beginDraw} 对每个图元都强制 {@code glBlendFuncSeparate} + 关深度，同一条教训；这里只做贴图需要的两项，避免影响后续 {@code fill}/文字。
      */
     static void beginBlit() {
         RenderSystem.enableBlend();

@@ -19,11 +19,9 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * 网格资产库：资源重载时加载 {@code entity/sapsan_mesh.json} 与
- * {@code entity/icbm_mesh.json}，按名字索引。
+ * 网格资产库：资源重载时加载 {@code entity/sapsan_mesh.json} 与 {@code entity/icbm_mesh.json}，按名字索引。
  *
- * <p>资源未就绪时 {@link #get(String)} 返回 null，渲染器直接跳过 —— 不会在
- * 资源包重载的中间态崩客户端。
+ * 资源未就绪时 {@link #get(String)} 返回 null，渲染器直接跳过，不会在资源包重载的中间态崩客户端。
  */
 public final class IcbmMeshLibrary extends SimplePreparableReloadListener<Void>
         implements IdentifiableResourceReloadListener {
@@ -102,7 +100,7 @@ public final class IcbmMeshLibrary extends SimplePreparableReloadListener<Void>
         loadOne(rm, loaded, AIM9, "entity/aim9_mesh.json",
                 "textures/entity/aim9.png");
         // AIM-120：与 AIM-9 同一烘焙管线（弹药单部件，弹头 −Z）。
-        // 贴图在烘焙时做过透明 texel 回填 —— 源图 75% 是 alpha=0 的 padding，
+        // 贴图在烘焙时做过透明 texel 回填，源图 75% 是 alpha=0 的 padding，
         // 不回填的话 cutout 的 alpha test 会把弹体面切出破洞。
         loadOne(rm, loaded, AIM120, "entity/aim120_mesh.json",
                 "textures/entity/aim120.png");

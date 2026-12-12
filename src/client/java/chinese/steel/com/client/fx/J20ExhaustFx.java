@@ -28,48 +28,30 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * <b>J-20 / F-14 尾部尾烟</b> —— 1:1 复刻「永无止境」(ywzj_vehicle) 的
- * {@code SmokeCloudParticle} 云团粒子（纯客户端，逐渲染帧模拟）。
+ * J-20 / F-14 尾部尾烟，1:1 复刻「永无止境」(ywzj_vehicle) 的 {@code SmokeCloudParticle} 云团粒子（纯客户端，逐渲染帧模拟）。
  *
- * <h2>复刻来源与参数</h2>
- * 对照 {@code FixedWingVehicle#tickParticle} + {@code ParticleUtil#spawnEngineSmoke}
- * + {@code SmokeCloudParticle} + {@code SmokeCloudOption}：
- * <ul>
- *   <li><b>形态</b>：面向相机的云团 billboard，18 帧烟雾图集
- *       （{@link ExhaustRenderTypes#SMOKE_TEXTURE}，6×3×16px，2px 留白），
- *       帧号随年龄推进 —— 图片从紧凑小球翻涌成蓬松云团再消散；</li>
- *   <li><b>生命周期</b>：{@value #LIFE_TICKS} tick；尺寸
- *       {@value #START_SIZE} → {@value #END_SIZE} 格（半宽，进度曲线
- *       {@code 1-(1-p)^8}，前段膨胀快、后段定型）；</li>
- *   <li><b>颜色</b>：起始灰 {@value #START_RGB} / alpha {@value #START_ALPHA}，
- *       随进度线性趋向黑色 / 0 —— 与 ywzj 两色构造器一致；</li>
- *   <li><b>物理</b>：出生速度沿机尾 0.3 格/tick + 每轴 ±0.025 随机；
- *       每 tick 先重力（{@code yd -= 0.04×0.005}）再位移，随后
- *       vanilla friction 0.98 + 水平额外阻尼 0.88；</li>
- *   <li><b>发射节奏</b>：每台发动机每
- *       {@code clamp(10 - 油门×100/10, 3, 10) + 1} tick 喷一团
- *       （满油门约 4 tick、怠速约 11 tick），与 ywzj 的
- *       {@code engineParticleTick > threshold} 同式。</li>
- * </ul>
- * 旧的「双面交叉 ribbon 烟带 + 喷口烟团 + 凝结尾迹」整体停用：ywzj 的飞机尾烟
- * 只有这一种云团，形状/效果要一致就不再叠加其它几何。
+ * 复刻来源与参数
+ * 对照 {@code FixedWingVehicle#tickParticle} + {@code ParticleUtil#spawnEngineSmoke} + {@code SmokeCloudParticle} + {@code SmokeCloudOption}：
+ * - 形态：面向相机的云团 billboard，18 帧烟雾图集（{@link ExhaustRenderTypes#SMOKE_TEXTURE}，6×3×16px，2px 留白），帧号随年龄推进，图片从紧凑小球翻涌成蓬松云团再消散；
+ * - 生命周期：{@value #LIFE_TICKS} tick；尺寸 {@value #START_SIZE} → {@value #END_SIZE} 格（半宽，进度曲线 {@code 1-(1-p)^8}，前段膨胀快、后段定型）；
+ * - 颜色：起始灰 {@value #START_RGB} / alpha {@value #START_ALPHA}，随进度线性趋向黑色 / 0，与 ywzj 两色构造器一致；
+ * - 物理：出生速度沿机尾 0.3 格/tick + 每轴 ±0.025 随机；每 tick 先重力（{@code yd -= 0.04×0.005}）再位移，随后 vanilla friction 0.98 + 水平额外阻尼 0.88；
+ * - 发射节奏：每台发动机每 {@code clamp(10 - 油门×100/10, 3, 10) + 1} tick 喷一团（满油门约 4 tick、怠速约 11 tick），与 ywzj 的 {@code engineParticleTick > threshold} 同式
+ * 。
  *
- * <h2>光照</h2>
- * ywzj 的 {@code SmokeCloudParticle#getLightColor()} 恒返回 15728880（全亮），
- * 因此这里不再按世界光衰减烟体颜色 —— 昼夜/穿云时颜色不变。
+ * 旧的「双面交叉 ribbon 烟带 + 喷口烟团 + 凝结尾迹」整体停用：ywzj 的飞机尾烟只有这一种云团，形状/效果要一致就不再叠加其它几何。
  *
- * <h2>门控与清理</h2>
- * 有控制者（{@link Entity#getControllingPassenger()}）才继续喷射；下机后停止
- * 喷射，已有云团按 20 tick 自然消散（ywzj 同款，无额外淡出）。距离超过
- * {@value #MAX_DIST} 格清空该机状态。
+ * 光照
+ * ywzj 的 {@code SmokeCloudParticle#getLightColor()} 恒返回 15728880（全亮），因此这里不再按世界光衰减烟体颜色，昼夜/穿云时颜色不变。
  *
- * <h2>光影兼容（管线后直绘 —— 任何光影包 100% 不改色）</h2>
- * 与旧烟带相同的两段式管线：无光影走 {@code AFTER_TRANSLUCENT} + vanilla
- * emissive（{@link ExhaustRenderTypes#PUFF}）；有光影走 {@code WorldRenderEvents.END}
- * + 自研 {@code chbs_exhaust} 程序（{@link ExhaustRenderTypes#POST_PUFF}），
- * Iris 的 composite→final 全链已在 {@code @At("RETURN")} 注入前跑完，
- * 几何直接进主 framebuffer ⇒ 不进 G-Buffer、不吃 tonemap/bloom/颜色分级。
- * 阶段判定与渲染类型判定共用 {@link ExhaustRenderTypes#postPathActive()}。
+ * 门控与清理
+ * 有控制者（{@link Entity#getControllingPassenger()}）才继续喷射；下机后停止喷射，已有云团按 20 tick 自然消散（ywzj 同款，无额外淡出）。距离超过 {@value #MAX_DIST} 格清空该机状
+ * 态。
+ *
+ * 光影兼容（管线后直绘，任何光影包 100% 不改色）
+ * 与旧烟带相同的两段式管线：无光影走 {@code AFTER_TRANSLUCENT} + vanilla emissive（{@link ExhaustRenderTypes#PUFF}）；有光影走 {@code WorldRenderEvents.END} + 自研
+ * {@code chbs_exhaust} 程序（{@link ExhaustRenderTypes#POST_PUFF}），Iris 的 composite→final 全链已在 {@code @At("RETURN")} 注入前跑完，几何直接进主 framebuffer ⇒ 不进
+ * G-Buffer、不吃 tonemap/bloom/颜色分级。阶段判定与渲染类型判定共用 {@link ExhaustRenderTypes#postPathActive()}。
  */
 public final class J20ExhaustFx {
 
@@ -126,11 +108,8 @@ public final class J20ExhaustFx {
     /**
      * 顶点法线固定为 vanilla 双方向光的主方向（0.2, 1, −0.7 归一化）。
      *
-     * <p>ywzj 的 {@code SmokeCloudParticle} 恒全亮（{@code getLightColor}=15728880），
-     * 而 vanilla emissive / 自研 {@code chbs_exhaust} 程序仍会做
-     * {@code minecraft_mix_light}：法线对齐光照方向时 lightAccum 恒 1.0，
-     * 与全亮一致；若像旧烟团那样用 billboard 法线，镜头转动会让亮度在
-     * 0.4~1.0 之间摆动，云团忽明忽暗。
+     * ywzj 的 {@code SmokeCloudParticle} 恒全亮（{@code getLightColor}=15728880），而 vanilla emissive / 自研 {@code chbs_exhaust} 程序仍会做
+     * {@code minecraft_mix_light}：法线对齐光照方向时 lightAccum 恒 1.0，与全亮一致；若像旧烟团那样用 billboard 法线，镜头转动会让亮度在 0.4~1.0 之间摆动，云团忽明忽暗。
      */
     private static final float LIGHT_NX = 0.1617F;
     private static final float LIGHT_NY = 0.8085F;
@@ -155,11 +134,8 @@ public final class J20ExhaustFx {
     }
 
     /**
-     * 双路径入口：postShader = true 对应 END 事件（光影直绘），
-     * false 对应 AFTER_TRANSLUCENT（无光影基线）。
-     * 阶段判定直接复用 {@link ExhaustRenderTypes#postPathActive()}——
-     * 与渲染类型的判定必须同一个谓词，否则会出现「阶段是直绘、shader 未加载」
-     * （null 程序崩渲染线程）或「类型是直绘、阶段却进了 Iris 管线」的错位。
+     * 双路径入口：postShader = true 对应 END 事件（光影直绘），false 对应 AFTER_TRANSLUCENT（无光影基线）。阶段判定直接复用 {@link ExhaustRenderTypes#postPathActive()}，
+     * 与渲染类型的判定必须同一个谓词，否则会出现「阶段是直绘、shader 未加载」（null 程序崩渲染线程）或「类型是直绘、阶段却进了 Iris 管线」的错位。
      */
     private static void render(WorldRenderContext ctx, boolean postShader) {
         if (ExhaustRenderTypes.postPathActive() != postShader) {
@@ -335,10 +311,7 @@ public final class J20ExhaustFx {
         es.puffs.add(p);
     }
 
-    /**
-     * 逐帧推进：按 tick 速率连续化 vanilla 粒子积分
-     * （重力 → 位移 → friction 0.98 → 水平额外 0.88）。
-     */
+    /** 逐帧推进：按 tick 速率连续化 vanilla 粒子积分（重力 → 位移 → friction 0.98 → 水平额外 0.88）。 */
     private static void advance(EngineState es, float dtTicks) {
         if (!(dtTicks > 0.0F)) {
             return;

@@ -22,46 +22,34 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * 机载雷达 HUD —— <b>扇形 PPI 显示</b>（自 chinese-steel 扩展包 {@code F16bRadar} 移植）。
+ * 机载雷达 HUD，扇形 PPI 显示（自 chinese-steel 扩展包 {@code F16bRadar} 移植）。
  *
- * <h2>显示形态</h2>
- * 屏幕<b>左上角</b>的扇形雷达盘：顶点在下、机头朝上、左右各张开 {@value #SECTOR_HALF_DEG}°。
- * 盘面由离线烘焙的 {@code textures/hud/radar_sector.png} 一次纹理 quad 画出
- * （2026-12-06 按「永无止境」思路重绘：<b>低透明纯色绿填充</b> + 细线稿 ——
- * 两道距离环、0° 航向线、外弧描边与每 10°/30° 方位刻度；扇形之外全透明，
- * 不再有量程外延伸弧）；运行时只叠加<b>扫描线</b>与<b>目标符号</b>两类动态元素。
+ * 显示形态
+ * 屏幕左上角的扇形雷达盘：顶点在下、机头朝上、左右各张开 {@value #SECTOR_HALF_DEG}°。盘面由离线烘焙的 {@code textures/hud/radar_sector.png} 一次纹理 quad 画出；运行时只叠加扫
+ * 描线与目标符号两类动态元素。
  *
- * <h2>目标识别逻辑（与源项目一致）</h2>
- * <ul>
- *   <li>分类：敌机 / 玩家 / 来袭导弹 / 敌方防空炮 / 原版生物；</li>
- *   <li>过滤：自机、自机发射的导弹不标注；</li>
- *   <li>探测半径 {@value #RANGE} 格，超出方位或距离的目标<b>贴边显示</b>并降低透明度；</li>
- *   <li>来袭导弹脉动闪烁；</li>
- *   <li>方位基准 = <b>机头朝向</b>（{@link #noseYaw}），不随鼠标环视晃动。</li>
- * </ul>
+ * 目标识别逻辑（与源项目一致）
+ * - 分类：敌机 / 玩家 / 来袭导弹 / 敌方防空炮 / 原版生物；
+ * - 过滤：自机、自机发射的导弹不标注；
+ * - 探测半径 {@value #RANGE} 格，超出方位或距离的目标贴边显示并降低透明度；
+ * - 来袭导弹脉动闪烁；
+ * - 方位基准 = 机头朝向（{@link #noseYaw}），不随鼠标环视晃动。
  *
- * <h2>距离标签（2026-12-06）</h2>
- * 威胁目标（敌机 / 导弹 / 防空）在方点旁实时标出<b>离本机的三维直线距离</b>
- * （起点 = 自机实体，含高度差；盘面位置仍是水平投影，两者刻意分开）：
- * <ul>
- *   <li>只标威胁类；玩家与原版生物只留方点 —— 红色只表示威胁，盘面不被数字填满；</li>
- *   <li>贴边目标标<b>真实</b>距离（如 230m），不显示被 clamp 后的 {@value #RANGE}；</li>
- *   <li>导弹的脉动只作用于方点，标签 alpha 下限 0.75，避免数字闪到读不出；</li>
- *   <li>标签越出面板右边界时翻到方点左侧；标签互相重叠时近者优先，远者只留方点。</li>
- * </ul>
+ * 距离标签
+ * 威胁目标（敌机 / 导弹 / 防空）在方点旁实时标出离本机的三维直线距离 （起点 = 自机实体，含高度差；盘面位置仍是水平投影，两者刻意分开）：
+ * - 只标威胁类；玩家与原版生物只留方点，红色只表示威胁，盘面不被数字填满；
+ * - 贴边目标标真实距离（如 230m），不显示被 clamp 后的 {@value #RANGE}；
+ * - 导弹的脉动只作用于方点，标签 alpha 下限 0.75，避免数字闪到读不出；
+ * - 标签越出面板右边界时翻到方点左侧；标签互相重叠时近者优先，远者只留方点。
  *
- * <h2>视觉约定</h2>
+ * 视觉约定
  * 红色只表示威胁（敌机 / 导弹 / 防空），玩家为绿色，原版生物为灰绿。
  *
- * <h2>与源项目的三处差异（均为适配本项目架构，不改行为语义）</h2>
- * <ol>
- *   <li>数据源仍是<b>客户端实体扫描</b>（源实现如此）：量程内所有已同步实体都可见，
- *       不经过服务端 {@code RadarService} 的 RCS 判定 —— 服务端雷达目前只扫 J-20，
- *       F-14 会得到空盘，且会丢掉玩家/生物/近防炮目标，故不接那条链路。</li>
- *   <li>绘制后端从自研 SDF 管线（{@code F16bUiRenderer}）换成 {@link GuiGraphics}：
- *       底盘贴图 + {@code fill} 图元，语义与版式一致，不再引入第二套 GL 状态机。</li>
- *   <li>文字用原版字体（源项目自带 TTF 光栅化器），只影响字形不影响内容。</li>
- * </ol>
+ * 与源项目的三处差异（均为适配本项目架构，不改行为语义）
+ * - 数据源仍是客户端实体扫描（源实现如此）：量程内所有已同步实体都可见，不经过服务端 {@code RadarService} 的 RCS 判定，服务端雷达目前只扫 J-20，F-14 会得到空盘，且会丢掉玩家/生物/
+ * 近防炮目标，故不接那条链路。
+ * - 绘制后端从自研 SDF 管线（{@code F16bUiRenderer}）换成 {@link GuiGraphics}：底盘贴图 + {@code fill} 图元，语义与版式一致，不再引入第二套 GL 状态机。
+ * - 文字用原版字体（源项目自带 TTF 光栅化器），只影响字形不影响内容。
  */
 public final class RadarHud {
 
@@ -70,8 +58,7 @@ public final class RadarHud {
     /**
      * 目标探测半径（方块）。扇形半径即该量程：贴边目标 = 此距离。
      *
-     * <p>服务端实体的同步范围由 {@code clientTrackingRange} 决定，因此量程之内、
-     * 同步范围之外的实体不会出现 —— 这是服务器的自然上限。
+     * 服务端实体的同步范围由 {@code clientTrackingRange} 决定，因此量程之内、同步范围之外的实体不会出现，这是服务器的自然上限。
      */
     public static final float RANGE = 160.0F;
 
@@ -88,22 +75,18 @@ public final class RadarHud {
     /**
      * 基准显示宽度（GUI 逻辑像素）。
      *
-     * <p>⚠️ 必须按视口宽度缩放后再用：{@code GuiGraphics} 的坐标是<b>GUI 缩放后</b>的
-     * 逻辑像素。同样写死 208，在 GUI Scale=2（guiWidth≈960）下占屏 21.7%，
-     * 在 Scale=4（guiWidth≈480）下就变成 43% —— 会直接糊住半个座舱。
-     * {@link #uiScale(int)} 以 960 为基准把占比拉回稳定区间。
+     * 必须按视口宽度缩放后再用：{@code GuiGraphics} 的坐标是GUI 缩放后的逻辑像素。同样写死 208，在 GUI Scale=2（guiWidth≈960）下占屏 21.7%，在 Scale=4（guiWidth≈480）下就
+     * 变成 43%，会直接糊住半个座舱。{@link #uiScale(int)} 以 960 为基准把占比拉回稳定区间。
      */
     private static final int BASE_W = 208;
     /** 基准视口宽度（guiWidth），对应 1920 物理宽 + GUI Scale 2。 */
     private static final float BASE_VIEW_W = 960.0F;
     private static final int MARGIN_X = 10;
     /**
-     * 距屏幕<b>顶部</b>的边距。
+     * 距屏幕顶部的边距。
      *
-     * <p>雷达盘固定在左上角（2026-11-15 从左下角迁移）：左下角在 J-20 / F-14 的
-     * 机炮 HUD 里紧邻滚转刻度弧与底部武器行，而左上角除了 J-20 的罗盘带
-     * （半宽 ≥96，右端远在 x≈330 之后）之外没有其它元素，视觉上也更贴近
-     * 真实 MFD 的落位习惯。
+     * 雷达盘固定在左上角：左下角在 J-20 / F-14 的机炮 HUD 里紧邻滚转刻度弧与底部武器行，而左上角除了 J-20 的罗盘带（半宽 ≥96，右端远在 x≈330 之后）之外没有其它元素，视觉上也
+     * 更贴近真实 MFD 的落位习惯。
      */
     private static final int MARGIN_TOP = 10;
 
@@ -114,11 +97,10 @@ public final class RadarHud {
     private static final float SWEEP_PERIOD = 3.6F;
 
     /**
-     * 原版生物的<b>显示</b>距离上限（方块）。
+     * 原版生物的显示距离上限（方块）。
      *
-     * <p>识别逻辑不因此改变（{@link #classify} 仍把范围内所有非玩家生物归为
-     * {@link #BLIP_MOB}），这里只收敛"画不画"：牧场/村庄的动物会把扇形盘面
-     * 刷成一片灰绿点，反而盖住真正的威胁。威胁类目标（红）不受此限制。
+     * 识别逻辑不因此改变（{@link #classify} 仍把范围内所有非玩家生物归为 {@link #BLIP_MOB}），这里只收敛"画不画"：牧场/村庄的动物会把扇形盘面刷成一片灰绿点，反而盖住真正的威胁
+     * 。威胁类目标（红）不受此限制。
      */
     private static final float MOB_BLIP_DIST = 80.0F;
 
@@ -145,10 +127,7 @@ public final class RadarHud {
     private static final int LABEL_H = 9;
     /** 标签与方点之间的水平间隙（逻辑像素）。 */
     private static final int LABEL_GAP = 3;
-    /**
-     * 单帧最多记录的距离标签数。超出只画方点不标数字 —— 实体再多，
-     * 盘面也只有 208 逻辑像素宽，再多标签必然叠成一片。
-     */
+    /** 单帧最多记录的距离标签数。超出只画方点不标数字，实体再多，盘面也只有 208 逻辑像素宽，再多标签必然叠成一片。 */
     private static final int MAX_LABELS = 48;
 
     // 标签缓冲：render() 每帧复用，避免每帧分配数组（HUD 每帧都会走这里）。
@@ -295,11 +274,11 @@ public final class RadarHud {
             gg.fill(ix, iy, ix + size, iy + size, color);
 
             // ---- 距离标签：只给威胁目标（敌机 / 导弹 / 防空）----
-            // 玩家与原版生物不标数字 —— 红色只表示威胁，盘面不能被数字填满。
+            // 玩家与原版生物不标数字，红色只表示威胁，盘面不能被数字填满。
             if (kind == BLIP_PLAYER || kind == BLIP_MOB || labelCount >= MAX_LABELS) {
                 continue;
             }
-            // 三维直线距离（含高度差）。⚠️ 与上面画点用的水平 dist 是两个量：
+            // 三维直线距离（含高度差）。与上面画点用的水平 dist 是两个量：
             // 盘面位置保持水平投影不变，只有标签数值用三维。
             double ddx = e.getX() - sx;
             double ddy = e.getY() - sy;
@@ -348,12 +327,10 @@ public final class RadarHud {
     /**
      * 绘制本帧收集到的距离标签（{@code count} 个，已在目标循环里定好位置与颜色）。
      *
-     * <h2>为什么要先排序再画</h2>
-     * 多个威胁目标挨在一起时标签会互相压住。这里按<b>距离由近到远</b>处理，
-     * 近的优先占位，与已占位标签相交的一律<b>只留方点不标数字</b> ——
-     * 近处的威胁信息价值更高，且盘面只有 208 逻辑像素宽，叠字必然读不出。
+     * 多个威胁目标挨在一起时标签会互相压住。这里按距离由近到远处理，近的优先占位，与已占位标签相交的一律只留方点不标数字，近处的威胁信息价值更高，且盘面只有 208 逻辑像素宽，叠字必
+     * 然读不出。
      *
-     * <p>排序用插入排序（n ≤ {@value #MAX_LABELS}，且几乎有序），不分配任何对象。
+     * 排序用插入排序（n ≤ {@value #MAX_LABELS}，且几乎有序），不分配任何对象。
      */
     private static void drawDistanceLabels(GuiGraphics gg, Minecraft mc, int count) {
         if (count <= 0) {
@@ -397,11 +374,9 @@ public final class RadarHud {
     }
 
     /**
-     * HUD 缩放系数：以 {@value #BASE_VIEW_W} 逻辑宽为基准，把雷达的<b>占屏比例</b>
-     * 稳定在 20% 左右，而不是固定像素。
+     * HUD 缩放系数：以 {@value #BASE_VIEW_W} 逻辑宽为基准，把雷达的占屏比例稳定在 20% 左右，而不是固定像素。
      *
-     * <p>下限 0.70 / 上限 1.15 是实测取舍：低于 0.70 时扇形里的目标点会挤在一起
-     * （2px 方点在 1px 间距内无法分辨）；高于 1.15 时面板开始侵入中央视野。
+     * 下限 0.70 / 上限 1.15 是实测取舍：低于 0.70 时扇形里的目标点会挤在一起（2px 方点在 1px 间距内无法分辨）；高于 1.15 时面板开始侵入中央视野。
      */
     private static float uiScale(int guiW) {
         return Mth.clamp(guiW / BASE_VIEW_W, 0.70F, 1.15F);
@@ -415,7 +390,7 @@ public final class RadarHud {
     /**
      * 雷达面板底边 y（GUI 逻辑像素）：供下方叠加的速度/高度读数定位。
      *
-     * <p>与 {@link #render} 使用同一套缩放/纹理比例，改这里不会与盘面错位。
+     * 与 {@link #render} 使用同一套缩放/纹理比例，改这里不会与盘面错位。
      */
     static int panelBottom(int guiW) {
         float k = BASE_W * uiScale(guiW) / TEX_W;
@@ -427,8 +402,7 @@ public final class RadarHud {
     /**
      * 本模组的航空器（雷达上按「敌机」着色，与源项目的 F16bEntity 同义）。
      *
-     * <p>与 {@code RwrModel} 共用：RWR 的"被机载雷达照射"也认这个集合，
-     * 两处若各写一份，加机型时必然漏改一处。
+     * 与 {@code RwrModel} 共用：RWR 的"被机载雷达照射"也认这个集合，两处若各写一份，加机型时必然漏改一处。
      */
     public static boolean isAircraft(Entity e) {
         return e instanceof J20Entity || e instanceof F14Entity || e instanceof F22Entity
@@ -438,12 +412,10 @@ public final class RadarHud {
     /**
      * 机头朝向（度，MC 约定：0 = +Z、90 = −X）。
      *
-     * <p>取 {@code noseHorizontal()}（机体四元数前向投影到水平面）而不是
-     * {@code getYRot()}：大迎角/侧滑时实体 yaw 与真实机头相差可达十几度，
-     * 而雷达方位、RWR 方位、{@code RadarSignature} 的 RCS 方位角都以机头为准。
+     * 取 {@code noseHorizontal()}（机体四元数前向投影到水平面）而不是 {@code getYRot()}：大迎角/侧滑时实体 yaw 与真实机头相差可达十几度，而雷达方位、RWR 方位、
+     * {@code RadarSignature} 的 RCS 方位角都以机头为准。
      *
-     * <p>⚠️ 这是雷达与 RWR <b>共用的唯一方位基准</b>。两套仪表各算一份会把
-     * 「同一架敌机在雷达上偏左、在 RWR 上偏右」这种幻觉带进座舱。
+     * 这是雷达与 RWR 共用的唯一方位基准。两套仪表各算一份会把「同一架敌机在雷达上偏左、在 RWR 上偏右」这种幻觉带进座舱。
      */
     public static float noseYaw(Entity ship) {
         Vec3 nose = null;
@@ -464,7 +436,6 @@ public final class RadarHud {
 
     /**
      * 目标分类（识别逻辑本体）。
-     *
      * @return 分类常量；{@code -1} 表示"不标注"（自机发射的导弹、无关实体）
      */
     private static int classify(Entity e, LocalPlayer player, Entity ship) {

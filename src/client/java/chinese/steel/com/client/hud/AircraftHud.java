@@ -25,26 +25,20 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * 航空器 HUD —— 版式参照《卓越前线 / SuperbWarfare》的
- * {@code HelicopterHud} / {@code AircraftHud}。
+ * 航空器 HUD，版式参照《卓越前线 / SuperbWarfare》的 {@code HelicopterHud} / {@code AircraftHud}。
  *
- * <h2>与旧版（左下角面板）的差别</h2>
- * 旧版是「载具状态卡」（标题 + 进度条 + 提示），适合发射车这种地面装备。飞行器需要的是
- * <b>抬头显示</b>：视线不离准星就能读姿态与速度。参考实现的元素是：
- * <ol>
- *   <li><b>顶部罗盘带</b>：随航向滚动，整 90° 显示方位字母 S/W/N/E（MC 的 yaw 0 = 南）；</li>
- *   <li><b>俯仰梯</b>：每 10° 一条横线，随俯仰上下滑动、随滚转整体旋转，负角虚线；</li>
- *   <li><b>滚转弧 + 指针</b>：准星上方的 ±70° 弧，指针指向当前坡度；</li>
- *   <li><b>功率/总距条</b>：直升机是旋翼转速，轰炸机是油门；</li>
- *   <li><b>速度 / 高度框、垂直速度标尺</b>：贴着准星两侧，单位跟在数字后；</li>
- *   <li><b>投影准星</b>：AH-64 是机炮指向的落点、B-2 是投弹预测落点 —— 第三人称下
- *       按相机基向量把世界坐标投到屏幕，而不是画死在屏幕中心。</li>
- * </ol>
+ * 与旧版（左下角面板）的差别
+ * 旧版是「载具状态卡」（标题 + 进度条 + 提示），适合发射车这种地面装备。飞行器需要的是抬头显示：视线不离准星就能读姿态与速度。参考实现的元素是：
+ * - 顶部罗盘带：随航向滚动，整 90° 显示方位字母 S/W/N/E（MC 的 yaw 0 = 南）；
+ * - 俯仰梯：每 10° 一条横线，随俯仰上下滑动、随滚转整体旋转，负角虚线；
+ * - 滚转弧 + 指针：准星上方的 ±70° 弧，指针指向当前坡度；
+ * - 功率/总距条：直升机是旋翼转速，轰炸机是油门；
+ * - 速度 / 高度框、垂直速度标尺：贴着准星两侧，单位跟在数字后；
+ * - 投影准星：AH-64 是机炮指向的落点、B-2 是投弹预测落点，第三人称下按相机基向量把世界坐标投到屏幕，而不是画死在屏幕中心。
  *
- * <h2>第一/第三人称两套版式</h2>
- * 第一人称（仅 AH-64）用屏幕中心的完整版；第三人称把整套元素锚定在「机头前方投影点」上，
- * 规模缩到 0.78，数值贴在准星两侧 —— 与参考实现的三代目 HUD 一致。B-2 因为禁止第一人称，
- * 实际总是用第三人称版式。
+ * 第一/第三人称两套版式
+ * 第一人称（仅 AH-64）用屏幕中心的完整版；第三人称把整套元素锚定在「机头前方投影点」上，规模缩到 0.78，数值贴在准星两侧，与参考实现的三代目 HUD 一致。B-2 因为禁止第一人称，实际总是用
+ * 第三人称版式。
  */
 public final class AircraftHud {
 
@@ -84,7 +78,7 @@ public final class AircraftHud {
             renderThirdPersonJetReadout(gg, mc, player);
             return;
         }
-        // J-20 已改为独立实体（对齐主包架构），须在 AbstractAircraftEntity 分支之前分发
+        // J-20 已改为独立实体，须在 AbstractAircraftEntity 分支之前分发
         if (player.getVehicle() instanceof J20Entity fighter) {
             renderFighter(gg, mc, player, fighter, hudFirstPerson(mc), tickDelta);
             return;
@@ -117,10 +111,9 @@ public final class AircraftHud {
     }
 
     /**
-     * HUD 的「第一人称」判定：原版相机是第一人称<b>且</b>没有在环绕观察。
+     * HUD 的「第一人称」判定：原版相机是第一人称且没有在环绕观察。
      *
-     * <p>环绕观察时相机在机体外（{@link chinese.steel.com.client.camera.OrbitCamera}），
-     * 此时必须走第三人称版式：俯仰梯/滚转弧/座舱准星在机外视角下既无意义又遮挡机体。
+     * 环绕观察时相机在机体外（{@link chinese.steel.com.client.camera.OrbitCamera}），此时必须走第三人称版式：俯仰梯/滚转弧/座舱准星在机外视角下既无意义又遮挡机体。
      */
     private static boolean hudFirstPerson(Minecraft mc) {
         return mc.options.getCameraType().isFirstPerson()
@@ -128,15 +121,12 @@ public final class AircraftHud {
     }
 
     /**
-     * 本地玩家是否正以<b>第三人称驾驶 J-20 / F-14</b>。
+     * 本地玩家是否正以第三人称驾驶 J-20 / F-14。
      *
-     * <p>该视角下按用户要求只保留 RDR（{@link RadarHud}）与 RWR（{@link RwrHud}）：
-     * 飞行平显、HULL / FUEL / PWR 状态条、第三人称来袭导弹告警全部隐藏。
-     * 环绕观察（{@link chinese.steel.com.client.camera.OrbitCamera}）相机在机体外，
-     * 同样按第三人称处理。
+     * 该视角下按用户要求只保留 RDR（{@link RadarHud}）与 RWR（{@link RwrHud}）：飞行平显、HULL / FUEL / PWR 状态条、第三人称来袭导弹告警全部隐藏。环绕观察（
+     * {@link chinese.steel.com.client.camera.OrbitCamera}）相机在机体外，同样按第三人称处理。
      *
-     * <p>只认<b>驾驶位</b>（{@link JetCockpit#pilotedBy}）：F-14 后座武器官不是
-     * 驾驶视角，保持原有完整 HUD。
+     * 只认驾驶位（{@link JetCockpit#pilotedBy}）：F-14 后座武器官不是驾驶视角，保持原有完整 HUD。
      */
     static boolean thirdPersonFighterPilot() {
         Minecraft mc = Minecraft.getInstance();
@@ -156,12 +146,10 @@ public final class AircraftHud {
     }
 
     /**
-     * 第三人称喷气机的轻量读数：<b>雷达盘下方两行纯文本</b>（速度 / 高度）。
+     * 第三人称喷气机的轻量读数：雷达盘下方两行纯文本（速度 / 高度）。
      *
-     * <p>第三人称下整套飞行平显被刻意隐藏（见 {@link #thirdPersonFighterPilot()}），
-     * 但速度与高度是判断能量/着陆的唯一两个数，不能一起丢掉。这里不画框、不画条，
-     * 只用与雷达角标同色的文字，位置由 {@link RadarHud#panelBottom(int)} 绑定，
-     * 任何 GUI 缩放下都贴在雷达盘正下方。
+     * 第三人称下整套飞行平显被刻意隐藏（见 {@link #thirdPersonFighterPilot()}），但速度与高度是判断能量/着陆的唯一两个数，不能一起丢掉。这里不画框、不画条，只用与雷达角标同色的
+     * 文字，位置由 {@link RadarHud#panelBottom(int)} 绑定，任何 GUI 缩放下都贴在雷达盘正下方。
      */
     private static void renderThirdPersonJetReadout(GuiGraphics gg, Minecraft mc, Player player) {
         Entity vehicle = player.getVehicle();
@@ -278,9 +266,8 @@ public final class AircraftHud {
     /**
      * 弹药行文本。
      *
-     * <p>{@code 30MM / RKT} 归武器官：有武器官时驾驶位不再显示（避免两人抢同一门炮
-     * 却各自看到不同读数）。<b>FLR（热诱弹）两个座位都能投，所以始终显示</b>——
-     * 只显示「武器官专属」会把驾驶位的投放能力藏起来。
+     * {@code 30MM / RKT} 归武器官：有武器官时驾驶位不再显示（避免两人抢同一门炮却各自看到不同读数）。FLR（热诱弹）两个座位都能投，所以始终显示，只显示「武器官专属」会把驾驶位的
+     * 投放能力藏起来。
      */
     private static String ammoLine(Ah64Entity air) {
         String flare = "FLR " + air.flareCount() + "/" + Ah64Entity.FLARE_COUNT;
@@ -295,21 +282,18 @@ public final class AircraftHud {
     private static int gunnerTargetStamp = Integer.MIN_VALUE;
 
     /**
-     * <b>武器官 HUD</b>：只呈现武器相关状态与操作反馈。
+     * 武器官 HUD：只呈现武器相关状态与操作反馈。
      *
-     * <p>刻意<b>不画</b>罗盘带、俯仰梯、滚转弧、空速/高度/升降率和旋翼功率条——
-     * 那些是驾驶位的职责，武器官看它们只会挤占瞄准视野。反过来驾驶位在有武器官时
-     * 也不再显示弹药与机炮落点圈（见 {@link #renderHelicopter}）。
+     * 刻意不画罗盘带、俯仰梯、滚转弧、空速/高度/升降率和旋翼功率条，那些是驾驶位的职责，武器官看它们只会挤占瞄准视野。反过来驾驶位在有武器官时也不再显示弹药与机炮落点圈（见
+     * {@link #renderHelicopter}）。
      *
-     * <p>保留的六个元素：
-     * <ol>
-     *   <li>机炮准星（随炮口真实指向投影，第一人称即屏幕中心）；</li>
-     *   <li>射击线上最近目标的名称与距离；</li>
-     *   <li>30MM 剩余弹药与火箭巢数量；</li>
-     *   <li>射击状态（就绪 / 点射剩余 / 冷却倒计时 / 弹药耗尽 / 转速不足）；</li>
-     *   <li>角色标识，避免与驾驶位 HUD 混淆；</li>
-     *   <li>超出射程提示。</li>
-     * </ol>
+     * 保留的六个元素：
+     * - 机炮准星（随炮口真实指向投影，第一人称即屏幕中心）；
+     * - 射击线上最近目标的名称与距离；
+     * - 30MM 剩余弹药与火箭巢数量；
+     * - 射击状态（就绪 / 点射剩余 / 冷却倒计时 / 弹药耗尽 / 转速不足）；
+     * - 角色标识，避免与驾驶位 HUD 混淆；
+     * - 超出射程提示。
      */
     private static void renderGunner(GuiGraphics gg, Minecraft mc, Ah64Entity air,
                                      boolean firstPerson) {
@@ -474,18 +458,16 @@ public final class AircraftHud {
     /**
      * B-2 隐身读数（左下角）：RCS / 涂层 / 弹舱暴露 / EMCON。
      *
-     * <p>四项都是<b>态势量</b>而不是仪表盘装饰：RCS 决定「敌人多远能看到我」，
-     * 涂层决定 RCS 还能不能压住，弹舱暴露是整机唯一的强反射窗口，EMCON 影响米波
-     * 被动通道。摆在一起，飞行员才能在「要不要现在开舱」这一秒里做出判断。
+     * 四项都是态势量而不是仪表盘装饰：RCS 决定「敌人多远能看到我」，涂层决定 RCS 还能不能压住，弹舱暴露是整机唯一的强反射窗口，EMCON 影响米波被动通道。摆在一起，飞行员才能在「要
+     * 不要现在开舱」这一秒里做出判断。
      *
-     * <p>配色只表达一件事件：<b>暴露</b>。开舱 / 涂层见底 / EMCON 关闭时转琥珀或红，
-     * 其余一律绿系，避免整块 HUD 都在闪。
+     * 配色只表达一件事件：暴露。开舱 / 涂层见底 / EMCON 关闭时转琥珀或红，其余一律绿系，避免整块 HUD 都在闪。
      */
     private static void stealthPanel(GuiGraphics gg, Minecraft mc, B2BomberEntity air) {
         int w = 152;
         int h = 32;
         // 左上角：与 J-20 的小地图同位（B-2 没有雷达，这块区域原本空着）。
-        // 刻意不放下方 —— 那里是聊天栏与快捷栏，起飞时正在打字会撞在一起。
+        // 刻意不放下方，那里是聊天栏与快捷栏，起飞时正在打字会撞在一起。
         int x = 6;
         int y = 6;
         // 黑色半透明底（alpha 0xC0 ≈ 75% 不透明度），与彩色文字形成对比
@@ -507,22 +489,17 @@ public final class AircraftHud {
 
     // ---------------------------------------------------------------- J-20
 
-    /** J-20 战斗机 HUD：与轰炸机同版式，姿态取自四元数（对齐主包架构）。 */
+    /** J-20 战斗机 HUD：与轰炸机同版式，姿态取自四元数。 */
     // ---------------------------------------------------------------- F-14
 
     /**
-     * F-14 HUD 分发：第一人称走「机炮版式」（卓越前线 A-10 机炮 HUD 的线稿重绘，
-     * 见 {@link #renderTomcatGunHud}），第三人称保留信息条版式。
+     * F-14 HUD 分发：第一人称走「机炮版式」（卓越前线 A-10 机炮 HUD 的线稿重绘，见 {@link #renderTomcatGunHud}），第三人称保留信息条版式。
      *
-     * <h2>与 J-20 面板的差异</h2>
-     * F-14 没有隐身 / 雷达频段，但多了<b>后掠角</b>这条构型读数 ——
-     * 它是本机型唯一「同一架飞机可以有两种气动」的状态量，必须常显：
-     * <ul>
-     *   <li>后掠角 + 当前档位语义（&lt;57° 扰流板联动 / &gt;57° 仅差动平尾 / 75° 甲板位）；</li>
-     *   <li>气动参数随构型变化 —— spec 每 tick 由 {@code FlightSpec.f14(sweep)} 重建，
-     *       升力/滚转权限天然跟着后掠角走（2026-11-22 起不再有失速门限读数）；</li>
-     *   <li>过载显示值 = 物理值 × 2.17（方案 6.5G 告警线，见 {@code F14_G_DISPLAY_SCALE}）。</li>
-     * </ul>
+     * 与 J-20 面板的差异
+     * F-14 没有隐身 / 雷达频段，但多了后掠角这条构型读数，它是本机型唯一「同一架飞机可以有两种气动」的状态量，必须常显：
+     * - 后掠角 + 当前档位语义（&lt;57° 扰流板联动 / &gt;57° 仅差动平尾 / 75° 甲板位）；
+     * - 气动参数随构型变化，spec 每 tick 由 {@code FlightSpec.f14(sweep)} 重建，升力/滚转权限天然跟着后掠角走；
+     * - 过载显示值 = 物理值 × 2.17（方案 6.5G 告警线，见 {@code F14_G_DISPLAY_SCALE}）。
      */
     private static void renderTomcat(GuiGraphics gg, Minecraft mc,
                                      chinese.steel.com.entity.F14Entity air, boolean firstPerson,
@@ -543,27 +520,21 @@ public final class AircraftHud {
     private static float tomcatLerpVy = 1.0F;
 
     /**
-     * F-14 第一人称<b>机炮版式</b> —— 对齐《卓越前线》A-10 机炮模式的第一人称 HUD
-     * （AircraftHud 的 HUD_BASE 底图 / HUD_LINE 俯仰梯 / HUD_BASE2 大圆准星三层）。
+     * F-14 第一人称机炮版式，对齐《卓越前线》A-10 机炮模式的第一人称 HUD （AircraftHud 的 HUD_BASE 底图 / HUD_LINE 俯仰梯 / HUD_BASE2 大圆准星三层）。
      *
-     * <h2>版式（自上而下）</h2>
-     * <ol>
-     *   <li>顶部罗盘带：滚动刻度 + 整 90° 方位字母；</li>
-     *   <li>左速度框 / 右高度框：数字框贴 HUD 上沿两角；</li>
-     *   <li>左侧油门标尺：竖尺 + 每 10% 刻度 + 填充条（加力转红）；</li>
-     *   <li>俯仰梯：左右成对横线 + <b>双侧角度数字</b>，正角实线 / 负角虚线；</li>
-     *   <li>大圆机炮准星：外圈 + 内圈 + 圆内左右刻度 + 水平横杆 + 中心点；</li>
-     *   <li>准星正下方滚转刻度弧：指针随机体滚转扫过 ±60°；</li>
-     *   <li>左下读数：垂直速度 / 马赫 / 过载；</li>
-     *   <li>右中热诱弹读数，耗尽转红字「无可可用干扰弹」；</li>
-     *   <li>底部武器行：「20毫米M61机炮 + 弹量」，弹尽红字提示；</li>
-     *   <li>右下后掠角读数（F-14 特有状态，占参考版式 TGT 标签位）。</li>
-     * </ol>
-     *
-     * <p>与参考实现的差异：参考用整张美术贴图（版权资产，不可复用），此处全部
-     * {@code GuiGraphics.fill} 线稿重绘；参考的准星随炮塔指向滞后偏移
-     * （HUD_BASE2 + diffY/diffX），F-14 的 M61 固定朝机头、弹道即机头方向，
-     * 准星恒在屏幕中心，不做偏移。
+     * 版式（自上而下）
+     * - 顶部罗盘带：滚动刻度 + 整 90° 方位字母；
+     * - 左速度框 / 右高度框：数字框贴 HUD 上沿两角；
+     * - 左侧油门标尺：竖尺 + 每 10% 刻度 + 填充条（加力转红）；
+     * - 俯仰梯：左右成对横线 + 双侧角度数字，正角实线 / 负角虚线；
+     * - 大圆机炮准星：外圈 + 内圈 + 圆内左右刻度 + 水平横杆 + 中心点；
+     * - 准星正下方滚转刻度弧：指针随机体滚转扫过 ±60°；
+     * - 左下读数：垂直速度 / 马赫 / 过载；
+     * - 右中热诱弹读数，耗尽转红字「无可可用干扰弹」；
+     * - 底部武器行：「20毫米M61机炮 + 弹量」，弹尽红字提示；
+     * - 右下后掠角读数（F-14 特有状态，占参考版式 TGT 标签位）。
+     * 与参考实现的差异：参考用整张美术贴图（版权资产，不可复用），此处全部 {@code GuiGraphics.fill} 线稿重绘；参考的准星随炮塔指向滞后偏移（HUD_BASE2 + diffY/diffX），F-14 的
+     * M61 固定朝机头、弹道即机头方向，准星恒在屏幕中心，不做偏移。
      */
     private static void renderTomcatGunHud(GuiGraphics gg, Minecraft mc,
                                            chinese.steel.com.entity.F14Entity air, float tickDelta) {
@@ -672,9 +643,8 @@ public final class AircraftHud {
     }
 
     /**
-     * F-14 机炮罗盘带（参考版式 COMPASS 贴条的线稿）：与 {@link HudGfx#compass}
-     * 同一滚动模型，刻度加密到 5° 一根 —— 参考贴图的刻度密度明显更高，
-     * 30° 一个标签、15° 中刻度、5° 小刻度三层。
+     * F-14 机炮罗盘带（参考版式 COMPASS 贴条的线稿）：与 {@link HudGfx#compass} 同一滚动模型，刻度加密到 5° 一根，参考贴图的刻度密度明显更高，30° 一个标签、15° 中刻度、5°
+     * 小刻度三层。
      */
     private static void f14Compass(GuiGraphics gg, Minecraft mc, int cx, int y, float yaw,
                                    int halfWidth) {
@@ -699,8 +669,7 @@ public final class AircraftHud {
     }
 
     /**
-     * 大圆机炮准星（参考版式 HUD_BASE2 的线稿）：外圈 + 内圈 + 圆内左右刻度
-     * + 水平横杆（0° 俯仰基准，roll=0 时与俯仰梯地平线连成一条）+ 中心点。
+     * 大圆机炮准星（参考版式 HUD_BASE2 的线稿）：外圈 + 内圈 + 圆内左右刻度 + 水平横杆（0° 俯仰基准，roll=0 时与俯仰梯地平线连成一条）+ 中心点。
      */
     private static void gunReticle(GuiGraphics gg, int cx, int cy) {
         HudGfx.circleSeg(gg, cx, cy, 27, 36, 1, HudGfx.GREEN);
@@ -716,10 +685,7 @@ public final class AircraftHud {
         HudGfx.vline(gg, cx, cy + 29, 6, HudGfx.GREEN);
     }
 
-    /**
-     * 俯仰梯（参考版式 HUD_LINE 的线稿）：左右成对横线、端点外侧各标角度数字；
-     * 正角实线、负角虚线、地平线（0°）亮色长线，端刺指向地平线一侧。
-     */
+    /** 俯仰梯（参考版式 HUD_LINE 的线稿）：左右成对横线、端点外侧各标角度数字；正角实线、负角虚线、地平线（0°）亮色长线，端刺指向地平线一侧。 */
     private static void tomcatLadder(GuiGraphics gg, Minecraft mc, int cx, int cy,
                                      float pitch, float roll) {
         gg.pose().pushPose();
@@ -759,8 +725,7 @@ public final class AircraftHud {
     }
 
     /**
-     * 准星正下方滚转刻度弧 + 指针（参考版式 HELICOPTER_ROLL_IND 的布局：
-     * 指针绕准星下方旋转中心扫过 ±60° 弧，roll=0 时停在弧底正中）。
+     * 准星正下方滚转刻度弧 + 指针（参考版式 HELICOPTER_ROLL_IND 的布局：指针绕准星下方旋转中心扫过 ±60° 弧，roll=0 时停在弧底正中）。
      */
     private static void rollScale(GuiGraphics gg, int cx, int cy, float roll) {
         int pivotY = cy + 48;
@@ -785,10 +750,7 @@ public final class AircraftHud {
         gg.fill(px - 2, py - 2, px + 3, py + 3, HudGfx.TEXT);
     }
 
-    /**
-     * 左侧油门标尺（参考版式 POWER_RULER 的线稿）：竖基线 + 每 10% 刻度
-     * + 右侧填充条；加力时填充条转红、标题换 AB。
-     */
+    /** 左侧油门标尺（参考版式 POWER_RULER 的线稿）：竖基线 + 每 10% 刻度 + 右侧填充条；加力时填充条转红、标题换 AB。 */
     private static void thrustRuler(GuiGraphics gg, Minecraft mc, int x, int top, int height,
                                     float throttle, boolean ab) {
         HudGfx.textCentered(gg, mc, ab ? "AB" : "THR", x + 2, top - 11,
@@ -954,7 +916,7 @@ public final class AircraftHud {
         ammo = ammo + "  ·  " + stealthText;
 
         // 侧滑角（机头航向 − 航迹航向）：协调转弯的正常值 <3°，超过 2° 就打读数。
-        // 这是「机头转了、飞机没转」唯一的客观指标 —— 出现该体感时先看这个数：
+        // 这是「机头转了、飞机没转」唯一的客观指标，出现该体感时先看这个数：
         // β 大 → 航迹没跟上（飞控问题）；β≈0 而观感仍在滑 → 问题在相机/渲染。
         Vec3 vm = air.getDeltaMovement();
         if (Math.hypot(vm.x, vm.z) > 0.2D) {
@@ -975,7 +937,7 @@ public final class AircraftHud {
         // RadarHud 扇形雷达盘接管（与 chinese-steel 扩展包 F16bRadar 对齐）：
         // 小地图是「方块地图」，雷达盘是「量程/方位/威胁分级」，后者才是座舱仪表。
         // J20Minimap 类保留在仓库中，恢复时把这一行换回：
-        //   J20Minimap.render(gg, mc, air, 6, 6, partialTicks);
+        // J20Minimap.render(gg, mc, air, 6, 6, partialTicks);
 
         // 导弹锁定框：锁定目标存在时画在目标投影点上
         drawMissileLock(gg, mc, air.lockTargetId(), scale);
@@ -1011,12 +973,10 @@ public final class AircraftHud {
     // ---------------------------------------------------------------- F-22
 
     /**
-     * F-22 座舱 HUD：与 {@link #renderFighter} 同版式（罗盘 / 俯仰梯 / 准星 /
-     * 空速高度 / 垂直速度 / 导弹锁定框 / 右下武器面板 / PULL UP 告警）。
+     * F-22 座舱 HUD：与 {@link #renderFighter} 同版式（罗盘 / 俯仰梯 / 准星 / 空速高度 / 垂直速度 / 导弹锁定框 / 右下武器面板 / PULL UP 告警）。
      *
-     * <p>单独一份而不是抽接口：J-20 与 F-22 是两条独立实体链，HUD 读的型号标签与
-     * 容量常量都是各自的静态成员；抽公共接口属于独立重构任务（见
-     * {@code docs/F-14-接入与方案适配.md} 第四章「架构债务」）。
+     * 单独一份而不是抽接口：J-20 与 F-22 是两条独立实体链，HUD 读的型号标签与容量常量都是各自的静态成员；抽公共接口属于独立重构任务（见 {@code docs/F-14-接入与方案适配.md} 第四
+     * 章「架构债务」）。
      */
     private static void renderRaptor(GuiGraphics gg, Minecraft mc, Player player,
                                      F22Entity air, boolean firstPerson, float tickDelta) {
@@ -1135,10 +1095,8 @@ public final class AircraftHud {
     /**
      * J-20 右下角武器面板（与 {@code F14WeaponPanel} 同一版式）。
      *
-     * <p>J-20 没有机炮、也没有「机炮 / 导弹」模式切换：左键格斗弹、右键中距弹
-     * 始终并存，因此两格都是常亮状态，只用颜色区分弹种，弹尽转红。
-     * 图标下的型号标签跟随挂载界面所选型号（PL-10/AIM-9、PL-15/AIM-120）。
-     * 第一/第三人称都绘制 —— 面板是「飞机状态」而不是视野 HUD。
+     * J-20 没有机炮、也没有「机炮 / 导弹」模式切换：左键格斗弹、右键中距弹始终并存，因此两格都是常亮状态，只用颜色区分弹种，弹尽转红。图标下的型号标签跟随挂载界面所选型号（
+     * PL-10/AIM-9、PL-15/AIM-120）。第一/第三人称都绘制，面板是「飞机状态」而不是视野 HUD。
      */
     private static void renderJ20WeaponPanel(GuiGraphics gg, Minecraft mc, J20Entity air) {
         int x0 = gg.guiWidth() - WEAPON_MARGIN - WEAPON_TILE * 2 - WEAPON_GAP;
@@ -1183,30 +1141,21 @@ public final class AircraftHud {
     /**
      * 座舱导弹锁定框（移植《卓越前线》第一人称锁定交互，线稿重绘）。
      *
-     * <h2>三段状态</h2>
-     * 2026-11-14 起样式统一为 {@link TargetDesignator}（白字 + 四角括号），状态靠
-     * <b>几何、文案与括号颜色</b>三层表达：
-     * <ol>
-     *   <li><b>候选</b>（视线锥内最近的合法目标）：<b>白色</b>括号停在
-     *       {@code half + CONVERGE} 外圈，读数照常，框下无状态字；</li>
-     *   <li><b>索敌中</b>（按住锁定键）：括号保持<b>白色</b>，从外圈<b>向框心收拢</b>，
-     *       框下白色进度条填充，收满即锁定；</li>
-     *   <li><b>已锁定</b>：括号转为<b>威胁红</b>、闪烁 LOCK，并按目标速度画一个
-     *       预测拦截菱形与虚线（导弹会朝这个点拐）。</li>
-     * </ol>
+     * 三段状态
+     * 2026-11-14 起样式统一为 {@link TargetDesignator}（白字 + 四角括号），状态靠几何、文案与括号颜色三层表达：
+     * - 候选（视线锥内最近的合法目标）：白色括号停在 {@code half + CONVERGE} 外圈，读数照常，框下无状态字；
+     * - 索敌中（按住锁定键）：括号保持白色，从外圈向框心收拢，框下白色进度条填充，收满即锁定；
+     * - 已锁定：括号转为威胁红、闪烁 LOCK，并按目标速度画一个预测拦截菱形与虚线（导弹会朝这个点拐）。
      *
-     * <p>⚠️ 颜色语义只有一条：<b>红 = 已锁定</b>。候选与索敌中都保持白 —— 若候选就
-     * 给红，锁定瞬间「变色」这一最廉价、最快被认出的信号就没了，飞行员只能靠
-     * 收拢动画去猜。这也与来袭导弹告警区分开：那个恒红，因为它不是「我要打的」，
-     * 而是「正在冲我来的」。
+     * 颜色语义只有一条：红 = 已锁定。候选与索敌中都保持白，若候选就给红，锁定瞬间「变色」这一最廉价、最快被认出的信号就没了，飞行员只能靠收拢动画去猜。这也与来袭导弹告警区分开：那
+     * 个恒红，因为它不是「我要打的」，而是「正在冲我来的」。
      *
-     * <p>注意：目标 id 优先取客户端锁定（{@link MissileSeek}），没有锁定才回落到
-     * 服务端回传的「刚打出去那发锁的是谁」，所以发射前后框不会突然跳一下。
+     * 注意：目标 id 优先取客户端锁定（{@link MissileSeek}），没有锁定才回落到服务端回传的「刚打出去那发锁的是谁」，所以发射前后框不会突然跳一下。
      */
     private static void drawMissileLock(GuiGraphics gg, Minecraft mc, int serverLockId,
                                         float scale) {
         // 目标来源参数化：J-20 与 F-14 都走这里，避免复制一份锁定框绘制。
-        // 客户端锁定优先，没有才回落到服务端「刚打出去那发锁的是谁」——
+        // 客户端锁定优先，没有才回落到服务端「刚打出去那发锁的是谁」，
         // 所以发射前后框不会突然跳一下。
         int lockId = MissileSeek.lockedId() >= 0 ? MissileSeek.lockedId() : serverLockId;
         int candId = MissileSeek.candidateId();
@@ -1280,7 +1229,7 @@ public final class AircraftHud {
         }
         int half = Math.round(20 * scale);
         // 括号半径：索敌中从 half+CONVERGE 收到 half（与参考实现的 IND_1..4 收拢同构）。
-        // 读数锚点固定在 half 上，不跟着括号收缩 —— 否则数字会看起来在「呼吸」。
+        // 读数锚点固定在 half 上，不跟着括号收缩，否则数字会看起来在「呼吸」。
         int r = half + Math.round((1.0F - Mth.clamp(prog, 0.0F, 1.0F))
                 * MissileSeek.CONVERGE_PX * scale);
         // 未锁定 = 白括号（锁定成功那一刻才转红，见 drawLockedBox）
@@ -1338,10 +1287,7 @@ public final class AircraftHud {
         HudGfx.vline(gg, cx, cy + gap, len, HudGfx.GREEN);
     }
 
-    /**
-     * 导弹投影准星（AH-64 座舱锁定）：菱形 + MSL 标签。
-     * 用菱形与机炮的四向刻线准星区分，避免飞行员混淆两种武器的指向。
-     */
+    /** 导弹投影准星（AH-64 座舱锁定）：菱形 + MSL 标签。用菱形与机炮的四向刻线准星区分，避免飞行员混淆两种武器的指向。 */
     private static void missileReticle(GuiGraphics gg, Minecraft mc, int x, int y,
                                        float scale, int color) {
         int r = Math.max(3, Math.round(5 * scale));
@@ -1428,10 +1374,8 @@ public final class AircraftHud {
     /**
      * 第一人称准星锚点：相机位置 + 机头方向 × {@link #ANCHOR_RANGE}。
      *
-     * <p>与卓越前线 {@code AircraftHud.render} 的
-     * {@code cameraPos.add(vehicle.getViewVector(partialTick).scale(512.0))} 同一做法：
-     * 锚点跟着武器（机头）方向走 —— 自由环视时视线偏离机头，HUD 在屏幕上平移，
-     * 而不是粘死在屏幕中心导致准星与实际开火方向脱节。
+     * 与卓越前线 {@code AircraftHud.render} 的 {@code cameraPos.add(vehicle.getViewVector(partialTick).scale(512.0))} 同一做法：锚点跟着武器（机头）方向走，自由环视时视线
+     * 偏离机头，HUD 在屏幕上平移，而不是粘死在屏幕中心导致准星与实际开火方向脱节。
      */
     private static Vec3 noseAnchor(org.joml.Vector3f nose) {
         Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();

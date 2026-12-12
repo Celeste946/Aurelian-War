@@ -26,9 +26,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * 燃油泵 / 供电方块共用的补给界面（熔炉版式）。
  *
- * <p>槽 0 输入（罐/电池放进来自动回抽）、槽 1 输出（空罐/空电池放进来自动加注/充电）。
- * 数据槽：0 储量、1 容量、2 目标飞机 id+1、3 目标血量、4 目标上限、5 锁定、
- * 6 距离×10、7 运行中。
+ * 槽 0 输入（罐/电池放进来自动回抽）、槽 1 输出（空罐/空电池放进来自动加注/充电）。数据槽：0 储量、1 容量、2 目标飞机 id+1、3 目标血量、4 目标上限、5 锁定、6 距离×10、7 运行中。
  */
 public class MachineMenu extends AbstractContainerMenu {
 
@@ -114,8 +112,7 @@ public class MachineMenu extends AbstractContainerMenu {
     }
 
     /**
-     * GUI 按钮回调（走原版的 {@code handleInventoryButtonClick} → {@code ServerboundContainerButtonClickPacket}，
-     * 不需要自建网络包）。目前只有「输送」开关一个按钮。
+     * GUI 按钮回调（走原版的 {@code handleInventoryButtonClick} → {@code ServerboundContainerButtonClickPacket}，不需要自建网络包）。目前只有「输送」开关一个按钮。
      */
     @Override
     public boolean clickMenuButton(Player player, int id) {

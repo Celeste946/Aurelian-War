@@ -11,37 +11,23 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * <b>第三人称机位（ywzj「永无止境」几何）</b>：锚点悬在机身上方、只随航向移动，
- * 相机从锚点<b>沿视线方向后撤</b>；距离随视线俯仰自适应，右键缩放平滑拉近。
- * （2026-11-29 对齐 {@code .workbuddy/tmp/ywzj_vehicle} 的
- * {@code AbstractVehicle#thirdPersonPosition / thirdPersonDistance} +
- * {@code CameraMixin#zoomThirdPerson} 三件套。）
+ * 第三人称机位（ywzj「永无止境」几何）：锚点悬在机身上方、只随航向移动，相机从锚点沿视线方向后撤；距离随视线俯仰自适应，右键缩放平滑拉近。
  *
- * <h2>与旧「机体坐标系机后机位」的差别</h2>
- * <ul>
- *   <li><b>锚点仅绕航向</b>：旧实现把 (0, up, back) 乘进完整姿态四元数，俯仰/滚转
- *       会把机位甩到机身下方/侧后；ywzj 的锚点是「机体中心上方固定高度」，
- *       姿态只通过视线方向影响机位 —— 大俯仰时机位不再「钻地」或「绕机公转」；</li>
- *   <li><b>沿视线后撤</b>：机位 = 锚点 − 视线 × 距离（等价 ywzj 的
- *       {@code setPosition(anchor); move(-dist)}），鼠标环视即绕机公转；</li>
- *   <li><b>俯仰自适应距离</b>：{@code max(0, 基准 − 俯仰/90° × 锚高)} ——
- *       低头时拉近（地面不再糊满画面）、抬头时拉远（机身不被自己挡住）；</li>
- *   <li><b>缩放拉近</b>：F-14 机炮模式右键缩放时，距离平滑收到 1/4、锚高 +1
- *       （ywzj rafale 的 16→4 / 6→7 比例），由 {@link ZoomController} 自身的
- *       非对称时间常数驱动，无需第二套平滑器。J-20 无机炮缩放，恒为原始距离。</li>
- * </ul>
+ * 与旧「机体坐标系机后机位」的差别
+ * - 锚点仅绕航向：旧实现把 (0, up, back) 乘进完整姿态四元数，俯仰/滚转会把机位甩到机身下方/侧后；ywzj 的锚点是「机体中心上方固定高度」，姿态只通过视线方向影响机位，大俯仰时机位不再
+ * 「钻地」或「绕机公转」；
+ * - 沿视线后撤：机位 = 锚点 − 视线 × 距离（等价 ywzj 的 {@code setPosition(anchor); move(-dist)}），鼠标环视即绕机公转；
+ * - 俯仰自适应距离：{@code max(0, 基准 − 俯仰/90° × 锚高)}，低头时拉近（地面不再糊满画面）、抬头时拉远（机身不被自己挡住）；
+ * - 缩放拉近：F-14 机炮模式右键缩放时，距离平滑收到 1/4、锚高 +1 （ywzj rafale 的 16→4 / 6→7 比例），由 {@link ZoomController} 自身的非对称时间常数驱动，无需第二套平滑器。J-20
+ * 无机炮缩放，恒为原始距离。
  *
- * <h2>⭐ 与视角滚转的同源契约（C5 附加）</h2>
- * {@link JetCockpitView} 与 {@code GameRendererMixin} 读取
- * {@link #currentRollCoupling()} 给第三人称视角横滚做缩放。机位几何改为
- * 视线系后<b>不再使用</b>滚转系数（锚点天然无滚转，旧「机位公转+视角滚转=桶滚」
- * 的互扰从根上消失），但耦合值必须继续在本类每帧推进 —— 视角侧的平滑语义
- * 依赖它，删除推进会让视角横滚跳变。
+ * 与视角滚转的同源契约（C5 附加）
+ * {@link JetCockpitView} 与 {@code GameRendererMixin} 读取 {@link #currentRollCoupling()} 给第三人称视角横滚做缩放。机位几何改为视线系后不再使用滚转系数（锚点天然无滚转，旧「
+ * 机位公转+视角滚转=桶滚」的互扰从根上消失），但耦合值必须继续在本类每帧推进，视角侧的平滑语义依赖它，删除推进会让视角横滚跳变。
  *
- * <h2>防穿墙</h2>
- * 从锚点沿后撤方向发 {@code VISUAL} 射线（等价原版 {@code getMaxZoom}），
- * 命中则按命中点拉近并夹 {@code minDistance}；命中/未命中走同一条
- * {@link ChaseDistanceSmoother} 路径，避免贴地时机位在两点间逐帧弹跳。
+ * 防穿墙
+ * 从锚点沿后撤方向发 {@code VISUAL} 射线（等价原版 {@code getMaxZoom}），命中则按命中点拉近并夹 {@code minDistance}；命中/未命中走同一条 {@link ChaseDistanceSmoother} 路径，避
+ * 免贴地时机位在两点间逐帧弹跳。
  */
 public final class JetCameraController {
 
@@ -76,9 +62,7 @@ public final class JetCameraController {
     }
 
     /**
-     * 本帧滚转跟随系数（已平滑）。<b>只影响视角横滚</b>（{@link JetCockpitView} /
-     * {@code GameRendererMixin} 消费）；机位几何已不含滚转自由度，此处保持推进
-     * 仅为满足视角侧同源契约。
+     * 本帧滚转跟随系数（已平滑）。只影响视角横滚（{@link JetCockpitView} / {@code GameRendererMixin} 消费）；机位几何已不含滚转自由度，此处保持推进仅为满足视角侧同源契约。
      */
     public static float currentRollCoupling() {
         return smoothCoupling >= 0.0F
@@ -87,14 +71,13 @@ public final class JetCameraController {
 
     /**
      * 计算第三人称机位（世界坐标）。1.20.1 的 {@link Vec3} 不可变，返回新实例。
-     *
-     * @param aircraft     目标载具（位置从这里读）
-     * @param jet          机型视角端口（机位档案）
+     * @param aircraft 目标载具（位置从这里读）
+     * @param jet 机型视角端口（机位档案）
      * @param partialTicks 帧间插值系数
-     * @param reverse      F5 反向视角（true = 机位取视线前方）
-     * @param level        防穿墙射线检测
-     * @param look         相机视线单位向量（由 {@code CameraMixin} 传入）
-     * @param cameraXRot   相机俯仰（度，正 = 低头；俯仰自适应距离用）
+     * @param reverse F5 反向视角（true = 机位取视线前方）
+     * @param level 防穿墙射线检测
+     * @param look 相机视线单位向量（由 {@code CameraMixin} 传入）
+     * @param cameraXRot 相机俯仰（度，正 = 低头；俯仰自适应距离用）
      */
     public static Vec3 chasePos(Entity aircraft, JetCockpit jet, float partialTicks,
                                 boolean reverse, BlockGetter level, Vec3 look,
@@ -142,8 +125,7 @@ public final class JetCameraController {
     }
 
     /**
-     * 右键缩放进度 0..1：直接由 {@link ZoomController} 的平滑倍率反推
-     * （factor 1.0→0.45 对应 0→1），与 FOV 缩放严格同步，不引入第二套时间常数。
+     * 右键缩放进度 0..1：直接由 {@link ZoomController} 的平滑倍率反推（factor 1.0→0.45 对应 0→1），与 FOV 缩放严格同步，不引入第二套时间常数。
      */
     private static float zoomProgress() {
         final float span = 1.0F - ZoomController.ZOOM_FACTOR;
@@ -153,8 +135,7 @@ public final class JetCameraController {
     /**
      * 设置滑块距离的帧率无关平滑：拖动设置滑块/切换机型时，机位不会瞬跳。
      *
-     * <p>只平滑“基准距离”，防穿墙允许距离仍由 {@link ChaseDistanceSmoother} 单独平滑，
-     * 两者互不干扰。
+     * 只平滑“基准距离”，防穿墙允许距离仍由 {@link ChaseDistanceSmoother} 单独平滑，两者互不干扰。
      */
     private static float smoothedCameraDistance() {
         float target = AircraftCameraConfig.cameraDistance();
@@ -176,8 +157,7 @@ public final class JetCameraController {
     /**
      * 滚转跟随系数的平滑推进（仅供视角侧消费，见类注释的同源契约）。
      *
-     * <p>取配置值（默认 0 = 第三人称地平线锁定，2026-11-28 用户要求移除滚筒视觉）。
-     * 旧实现会在驾驶员按 A/D 滚转时强制抬到 1.0，该逻辑已随滚筒视觉一并删除。
+     * 取配置值（默认 0 = 第三人称地平线锁定，2026-11-28 用户要求移除滚筒视觉）。旧实现会在驾驶员按 A/D 滚转时强制抬到 1.0，该逻辑已随滚筒视觉一并删除。
      */
     private static float smoothedCoupling(JetCockpit jet) {
         long now = System.nanoTime();

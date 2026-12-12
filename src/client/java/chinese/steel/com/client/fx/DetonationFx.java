@@ -15,30 +15,24 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * <b>常规弹爆炸演出</b>（纯客户端，服务端只发一条 {@code WeaponFxPayload} 记录）。
+ * 常规弹爆炸演出（纯客户端，服务端只发一条 {@code WeaponFxPayload} 记录）。
  *
- * <h2>为什么以前「什么都没有」</h2>
- * 旧实现是 {@code sl.explode(...)} + 2 个 {@code EXPLOSION} 粒子：粒子只发给 32 格内的玩家，
- * 爆炸包只发给 64 格内的玩家 —— 空空弹/火箭/RAM 在几百格外触地时画面上<b>只有导弹消失</b>。
+ * 旧实现是 {@code sl.explode(...)} + 2 个 {@code EXPLOSION} 粒子：粒子只发给 32 格内的玩家，爆炸包只发给 64 格内的玩家，空空弹/火箭/RAM 在几百格外触地时画面上只有导弹消失。
  *
- * <h2>分层</h2>
- * <table border="1">
- *   <tr><th>层</th><th>tick</th><th>内容</th></tr>
- *   <tr><td>白热闪光</td><td>0~3</td><td>一枚大号加色光盘，3 tick 内熄灭</td></tr>
- *   <tr><td>火球核心</td><td>0~10</td><td>加色火团持续喷发，白黄 → 橙红</td></tr>
- *   <tr><td>火花</td><td>0</td><td>带重力的拉伸光点（沿速度方向拉长）</td></tr>
- *   <tr><td>冲击尘环</td><td>0~26</td><td>贴地向外翻滚的尘土（地爆）/ 球壳尘环（空爆）</td></tr>
- *   <tr><td>上升烟团</td><td>2~40</td><td>深灰烟团上浮扩散，寿命 45~75 tick</td></tr>
- *   <tr><td>土柱碎块</td><td>0~5</td><td>地爆专属：真实方块状态的碎块抛物线（客户端本地粒子，无 32 格限制）</td></tr>
- * </table>
+ * 分层
  *
- * <h2>地爆 vs 空爆</h2>
- * 服务端在 {@code detonate} 里就知道撞的是方块还是实体：地爆有贴地尘环 + 土柱 + 焦痕，
- * 空爆只有火球 + 球壳 + 烟。两者共用同一套火球/烟参数，力度按爆炸 power 缩放。
+ * - 白热闪光，0~3，一枚大号加色光盘，3 tick 内熄灭
+ * - 火球核心，0~10，加色火团持续喷发，白黄 → 橙红
+ * - 火花，0，带重力的拉伸光点（沿速度方向拉长）
+ * - 冲击尘环，0~26，贴地向外翻滚的尘土（地爆）/ 球壳尘环（空爆）
+ * - 上升烟团，2~40，深灰烟团上浮扩散，寿命 45~75 tick
+ * - 土柱碎块，0~5，地爆专属：真实方块状态的碎块抛物线（客户端本地粒子，无 32 格限制）
  *
- * <h2>性能</h2>
- * 单场约 90~140 个自绘粒子 + ≤60 个原版碎块粒子；同屏最多 6 场；
- * 距玩家 &gt;192 格降到 1/3 密度，&gt;420 格整场跳过（那里只看得到一个亮点）。
+ * 地爆 vs 空爆
+ * 服务端在 {@code detonate} 里就知道撞的是方块还是实体：地爆有贴地尘环 + 土柱 + 焦痕，空爆只有火球 + 球壳 + 烟。两者共用同一套火球/烟参数，力度按爆炸 power 缩放。
+ *
+ * 性能
+ * 单场约 90~140 个自绘粒子 + ≤60 个原版碎块粒子；同屏最多 6 场；距玩家 &gt;192 格降到 1/3 密度，&gt;420 格整场跳过（那里只看得到一个亮点）。
  */
 public final class DetonationFx {
 
@@ -55,9 +49,8 @@ public final class DetonationFx {
 
     /**
      * 一次爆炸。
-     *
      * @param ground true = 地爆（撞方块），false = 空爆（命中实体 / 近炸）
-     * @param power  爆炸威力（与 {@code sl.explode} 同值），决定整体缩放
+     * @param power 爆炸威力（与 {@code sl.explode} 同值），决定整体缩放
      * @param dx,dy,dz 弹道来向（单位向量），用于让碎块/火花带一点前冲
      */
     public static void spawn(double x, double y, double z, boolean ground, float power,
@@ -118,8 +111,8 @@ public final class DetonationFx {
         double cy = b.y + (b.ground ? 0.35D : 0.0D);
 
         // ---------------- t=0：白热闪光 + 火球核心 + 火花 ----------------
-        // ⚠️ 加色层的尺寸按 flare_glow 的实际衰减放大：该贴图 alpha 均值只有 33/255，
-        //    约 24% 半径处才到半亮 —— 贴图半径当可见半径用，实际只有 1/4 大。
+        // 加色层的尺寸按 flare_glow 的实际衰减放大：该贴图 alpha 均值只有 33/255，
+        // 约 24% 半径处才到半亮，贴图半径当可见半径用，实际只有 1/4 大。
         if (t == 0) {
             FxParticles.add(FxParticles.glow(b.x, cy, b.z, 0.0D, 0.0D, 0.0D,
                     3.0F, 3.4F * s, 6.0F * s, 0xFFFFFF, 0xFFD9A0, 0.85F));

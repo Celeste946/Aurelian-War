@@ -12,22 +12,18 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 
 /**
- * <b>B-2 弹舱挂载界面</b>（无边框半透明黑底）。
+ * B-2 弹舱挂载界面（无边框半透明黑底）。
  *
- * <p>由「蹲下右键机体」触发：服务端下发 {@code B2LoadoutOpenPayload} 后客户端打开。
- * 界面只是「读同步字段 + 发包」的薄壳，不持有服务端状态。
+ * 由「蹲下右键机体」触发：服务端下发 {@code B2LoadoutOpenPayload} 后客户端打开。界面只是「读同步字段 + 发包」的薄壳，不持有服务端状态。
  *
- * <h2>弹舱版式</h2>
+ * 弹舱版式
  * 不再用两行文字列表，而是按轰炸机弹舱画两组挂架：
- * <ul>
- *   <li><b>核航弹挂架</b>：6 个弹位，1×6；</li>
- *   <li><b>GBU-57 挂架</b>：16 个弹位，2×8；</li>
- *   <li>实心弹位 = 还有弹，暗格 = 已打空；两组独立计数，可随时切换；</li>
- *   <li>当前挂架高亮；点击挂架切换弹种，点击下方按钮地勤补给。</li>
- * </ul>
+ * - 核航弹挂架：6 个弹位，1×6；
+ * - GBU-57 挂架：16 个弹位，2×8；
+ * - 实心弹位 = 还有弹，暗格 = 已打空；两组独立计数，可随时切换；
+ * - 当前挂架高亮；点击挂架切换弹种，点击下方按钮地勤补给。
  *
- * <p>视觉仍沿用本项目的扁平半透明风格：单层 {@code 0xB4000000} 黑底、无斜面边框；
- * 选中/悬停只用低透明度白块区分。刻意不调用 {@code renderBackground}。
+ * 视觉仍沿用本项目的扁平半透明风格：单层 {@code 0xB4000000} 黑底、无斜面边框；选中/悬停只用低透明度白块区分。刻意不调用 {@code renderBackground}。
  */
 public class B2LoadoutScreen extends Screen {
 
@@ -142,7 +138,6 @@ public class B2LoadoutScreen extends Screen {
 
     /**
      * 画一组挂架：标题 + 容量 + 弹位格。
-     *
      * @param type 0 = GBU，1 = 核航弹（与 {@link B2LoadoutSelectPayload} 一致）
      */
     private void drawRack(GuiGraphics gg, String name, int count, int capacity,

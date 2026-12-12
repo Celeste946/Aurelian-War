@@ -10,23 +10,17 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * 本机 <b>HULL 血条</b> —— 主包 {@code chinese-steel} {@code F16bHud.drawDataBlocks}
- * 中「本机血条」的 1:1 复刻（2026-11-06）。
+ * 本机 HULL 血条，主包 {@code chinese-steel} {@code F16bHud.drawDataBlocks} 中「本机血条」的 1:1 复刻。
  *
- * <h2>逐位对齐项</h2>
- * <ul>
- *   <li>锚点 {@code bx=8, by=guiHeight-14, bw=70}，条高 6px；</li>
- *   <li>底色 {@code 0x66000000}（半透明黑）+ 按血量比例从左填充；</li>
- *   <li>1px 绿色描边（主包用 4 条 {@code F16bUiRenderer.line}，等价于 1px 外框）；</li>
- *   <li>颜色阈值：{@code >0.6} 绿 / {@code >0.3} 琥珀 / 其余红；</li>
- *   <li>标签 {@code HULL %d/%d} 位于条上方 11px。</li>
- * </ul>
+ * 逐位对齐项
+ * - 锚点 {@code bx=8, by=guiHeight-14, bw=70}，条高 6px；
+ * - 底色 {@code 0x66000000}（半透明黑）+ 按血量比例从左填充；
+ * - 1px 绿色描边（主包用 4 条 {@code F16bUiRenderer.line}，等价于 1px 外框）；
+ * - 颜色阈值：{@code >0.6} 绿 / {@code >0.3} 琥珀 / 其余红；
+ * - 标签 {@code HULL %d/%d} 位于条上方 11px。
+ * 主包同区域上方还有一条 FUEL（燃油）条，它属于燃油显示而非血条，且扩展包载具没有燃油系统，故不在本次「血条」复刻范围内。
  *
- * <p>主包同区域上方还有一条 <b>FUEL</b>（燃油）条，它属于燃油显示而非血条，
- * 且扩展包载具没有燃油系统，故不在本次「血条」复刻范围内。
- *
- * <p>绘制改用 {@link GuiGraphics#fill} 与 {@link HudGfx#frame}（扩展包 HUD 原语），
- * 不引入主包的自研 GL 2.0 管线；几何与配色保持逐位一致。
+ * 绘制改用 {@link GuiGraphics#fill} 与 {@link HudGfx#frame}（扩展包 HUD 原语），不引入主包的自研 GL 2.0 管线；几何与配色保持逐位一致。
  */
 public final class VehicleStatusBarHud {
 

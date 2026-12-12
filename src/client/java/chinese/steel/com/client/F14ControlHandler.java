@@ -21,8 +21,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * F-14 驾驶员操控采集与客户端预测（与 {@link J20ControlHandler} 同构）。
  *
- * <h2>操纵方案（永无止境式增量杆量 + 鼠标瞄准 + 自动改平）</h2>
- * <pre>
+ * 操纵方案（永无止境式增量杆量 + 鼠标瞄准 + 自动改平）
+ *
  *   鼠标          控制飞机指向（上下 = 俯仰，左右 = 航向/滚转；视线回地平线自动改平）
  *   W / S        油门加 / 减（每 tick ±5%；满油门继续按 W 自动点加力）
  *   空格          抬头（按住累加俯仰杆量；覆盖鼠标俯仰）
@@ -42,16 +42,10 @@ import net.minecraft.world.phys.Vec3;
  *   （后座有玩家时，以上武器键与索敌全部归后座 RIO，前座武器键失效；后座空着时前座照旧）
  *   Tab           换座（驾驶位 ↔ RIO）
  *   Shift        离机（地面单击；空中需再按确认；双击 Shift 弹射）
- * </pre>
+ * 两个类的输入语义不同（F-14 多一条后掠翼通道、少隐身/雷达/热诱弹），但物理共用同一份 {@code FlightModel.step()}。合在一个类里会让每条通道都要写「如果是 F-14 则…」的分支，而分开后
+ * 各自只声明自己有的轴，与 {@code FlightSpec} 拆分机型数据的动机一致。
  *
- * <h2>为什么与 J20ControlHandler 分成两个类</h2>
- * 两个类的<b>输入语义</b>不同（F-14 多一条后掠翼通道、少隐身/雷达/热诱弹），
- * 但<b>物理</b>共用同一份 {@code FlightModel.step()}。合在一个类里会让每条通道
- * 都要写「如果是 F-14 则…」的分支，而分开后各自只声明自己有的轴 —— 与
- * {@code FlightSpec} 拆分机型数据的动机一致。
- *
- * <p>后掠翼走<b>按住连续</b>而不是「按一次切换」：12°/秒的机构速率本身就是
- * 连续量，离散档位会让「57° 分界」这类中间构型不可达。
+ * 后掠翼走按住连续而不是「按一次切换」：12°/秒的机构速率本身就是连续量，离散档位会让「57° 分界」这类中间构型不可达。
  */
 public final class F14ControlHandler {
 
@@ -130,8 +124,8 @@ public final class F14ControlHandler {
         float turn = 0.0F;
 
         // ywzj 原键位：空格/左 Ctrl = 俯仰，W/S = 油门，A/D = 滚转
-        // ⛔ 方向舵键（Q/E）已移除：in.yaw 恒 0，空中不再有手动方向舵；
-        //    地面滑跑的前轮转向由 A/D 承担（FlightModel 的 groundSteer 分支）。
+        // 方向舵键（Q/E）已移除：in.yaw 恒 0，空中不再有手动方向舵；
+        // 地面滑跑的前轮转向由 A/D 承担（FlightModel 的 groundSteer 分支）。
         if (VehicleInputMode.isDown(VehicleKey.ASCEND)) {
             pitch += 1.0F;            // 空格 = 抬头
         }
@@ -217,8 +211,8 @@ public final class F14ControlHandler {
         // ---- 武器：按当前模式分派 ----
         // 机炮模式：左键 = 机炮连射、右键 = 缩放（纯客户端，不写 FlightInput）；
         // 导弹模式：左 = AIM-9、右 = AIM-54、中 = AIM-7（沿用边沿触发 + 复位锁）。
-        // ⚠️ 后座有玩家（RIO）时武器权归后座：前座这里一律不上报武器位，
-        //    否则「按了没反应」和「本地多画一条曳光」会同时出现（服务端会丢弃前座位）。
+        // 后座有玩家（RIO）时武器权归后座：前座这里一律不上报武器位，
+        // 否则「按了没反应」和「本地多画一条曳光」会同时出现（服务端会丢弃前座位）。
         final boolean pilotHasWeaponControl = !jet.hasRio();
         final boolean gunMode = F14WeaponMode.isGun();
         boolean left = VehicleInputMode.isDown(VehicleKey.PRIMARY);
@@ -261,13 +255,13 @@ public final class F14ControlHandler {
         if (!jet.isPredicting()) {
             jet.setPredicting(true);
         }
-        // ⛔ 必须回写 predictedPlane：它是上面「换载具/下机时调 setPredicting(false)」的
-        //    唯一判据。2026-11-08 之前这里漏了赋值，predictedPlane 恒为 null ⇒ 那条
-        //    清理分支是<b>死代码</b> ⇒ predicting 一旦置 true 永不复位。
-        //    后果：下机/换机后客户端仍在替这架飞机跑 step()（用上一帧的陈旧输入），
-        //    机体在客户端继续飞、服务端却按驻车处理 —— 正是「服务端和客户端位置不一样」。
-        //    再上机时 `!isPredicting()` 为假，连 alignForPrediction 都不跑，姿态/油门
-        //    会带着上一位驾驶员留下的瞬态直接续算（表现为上机瞬间抽一下）。
+        // 必须回写 predictedPlane：它是上面「换载具/下机时调 setPredicting(false)」的
+        // 唯一判据。2026-11-08 之前这里漏了赋值，predictedPlane 恒为 null ⇒ 那条
+        // 清理分支是死代码 ⇒ predicting 一旦置 true 永不复位。
+        // 后果：下机/换机后客户端仍在替这架飞机跑 step()（用上一帧的陈旧输入），
+        // 机体在客户端继续飞、服务端却按驻车处理，正是「服务端和客户端位置不一样」。
+        // 再上机时 `!isPredicting()` 为假，连 alignForPrediction 都不跑，姿态/油门
+        // 会带着上一位驾驶员留下的瞬态直接续算（表现为上机瞬间抽一下）。
         predictedPlane = jet;
         if (NET_GATE.shouldSend(in.actions,
                 Math.round(in.pitch * 100.0F),
@@ -282,29 +276,19 @@ public final class F14ControlHandler {
     }
 
     /**
-     * <b>机炮本地预测曳光</b> —— 修复「第一人称看不到弹道」。
+     * 机炮本地预测曳光，修复「第一人称看不到弹道」。
      *
-     * <h2>为什么必须本地生成</h2>
-     * 服务端弹丸从「服务端 tick 生成 → 发包 → 客户端收到」有 1~2 tick 延迟，
-     * 而弹速是 24 格/tick：客户端第一帧看到的弹丸已经在 <b>24~48 格外</b>，
-     * 出膛段（炮口 → 24 格）永远是空的 —— 所以不管曳光画多长，驾驶员都看不到
-     * 「子弹从机头射出」的过程。本地曳光用同一出膛点/初速/重力/散布公式
-     * （{@link F14Entity#gunMuzzleWorld()} 等），零延迟，视觉即所打。
+     * 服务端弹丸从「服务端 tick 生成 → 发包 → 客户端收到」有 1~2 tick 延迟，而弹速是 24 格/tick：客户端第一帧看到的弹丸已经在 24~48 格外，出膛段（炮口 → 24 格）永远是空的，
+     * 所以不管曳光画多长，驾驶员都看不到「子弹从机头射出」的过程。本地曳光用同一出膛点/初速/重力/散布公式（{@link F14Entity#gunMuzzleWorld()} 等），零延迟，视觉即所打。
      *
-     * <p>服务端那颗照常生成（权威结算），但<b>任何客户端都不画它</b>：24 格/tick
-     * 的弹丸跟原版位置同步画会每 2 tick 被传送包拽回 48 格（空中颠簸）。
-     * 附近的其他玩家由服务端逐发广播 {@code F14GunFirePayload}，
-     * 收到后用 {@code F14GunBulletFx.spawn} 复制一颗同样的曳光。
+     * 服务端那颗照常生成（权威结算），但任何客户端都不画它：24 格/tick 的弹丸跟原版位置同步画会每 2 tick 被传送包拽回 48 格（空中颠簸）。附近的其他玩家由服务端逐发广播
+     * {@code F14GunFirePayload}，收到后用 {@code F14GunBulletFx.spawn} 复制一颗同样的曳光。
      *
-     * <p>与真实开火的偏差：本地只看输入（左键机炮模式）与弹药余量，
-     * 不知道服务端冷却 —— 多预测出几颗的代价是「看起来多打了一发」，
-     * 远小于「完全看不到弹道」。
+     * 与真实开火的偏差：本地只看输入（左键机炮模式）与弹药余量，不知道服务端冷却，多预测出几颗的代价是「看起来多打了一发」，远小于「完全看不到弹道」。
      *
-     * <h2>⚠️ 曳光状态不能交给实体（2026-11-15 第二次根因）</h2>
-     * 曾经用 {@code ClientLevel.addEntity} 生成本地实体弹，但实体飞出发射区块的
-     * entity-ticking 范围（渲染距离边界）后就不再 tick —— 寿命/重力/消失全部停摆，
-     * 曳光永久钉在天空里。现在弹道状态只存在 {@link F14GunBulletFx} 的客户端列表里，
-     * 与区块加载和实体同步彻底解耦。
+     * 曳光状态不能交给实体
+     * 曾经用 {@code ClientLevel.addEntity} 生成本地实体弹，但实体飞出发射区块的 entity-ticking 范围（渲染距离边界）后就不再 tick，寿命/重力/消失全部停摆，曳光永久钉在天空里。
+     * 现在弹道状态只存在 {@link F14GunBulletFx} 的客户端列表里，与区块加载和实体同步彻底解耦。
      */
     private static void tickPredictedGun(F14Entity jet, Minecraft mc) {
         if (mc.screen != null || jet.gunAmmo() <= 0) {

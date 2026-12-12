@@ -92,8 +92,7 @@ public class RefineryBlock extends Block implements EntityBlock {
     /**
      * 破块掉落容器内容：3 个槽里的煤 / 岩浆桶 / 成品原先随方块一起蒸发。
      *
-     * <p>客户端判断是防御性写法（{@code LevelChunk#setBlockState} 只在服务端调
-     * {@code onRemove}），理由见 {@code MachineBlock#onRemove}。
+     * 客户端判断是防御性写法（{@code LevelChunk#setBlockState} 只在服务端调 {@code onRemove}），理由见 {@code MachineBlock#onRemove}。
      */
     @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState,

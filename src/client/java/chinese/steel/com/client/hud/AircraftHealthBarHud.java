@@ -20,23 +20,16 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * <b>实体头顶血条 HUD</b> —— 主包 {@code chinese-steel}
- * {@code EntityHealthBarHud} 的 1:1 复刻（2026-11-06）。
+ * 实体头顶血条 HUD，主包 {@code chinese-steel} {@code EntityHealthBarHud} 的 1:1 复刻。
  *
- * <p>逐位对齐：显示半径 64 格、锚点上提 12px、距离参考 512 格、局部几何
- * （40.5/2.0/41.5/3.0/40.0/1.5）、底色 {@code 0x80000000}、白色边框与填充、
- * 距离缩放 {@code (30/fov)*0.9*clamp((512-d)/512, 0.4, 1)}、指数平滑
- * τ=0.06s、逐实体弱引用状态与 id 复用防护、远先近后排序、6 次矩形绘制顺序。
+ * 逐位对齐：显示半径 64 格、锚点上提 12px、距离参考 512 格、局部几何（40.5/2.0/41.5/3.0/40.0/1.5）、底色 {@code 0x80000000}、白色边框与填充、距离缩放
+ * {@code (30/fov)*0.9*clamp((512-d)/512, 0.4, 1)}、指数平滑 τ=0.06s、逐实体弱引用状态与 id 复用防护、远先近后排序、6 次矩形绘制顺序。
  *
- * <p><b>架构适配</b>（扩展包无主包自研 GL 管线）：
- * <ul>
- *   <li>投影 {@code F16bHudProjection.worldToScreen} → {@link HudGfx#project}
- *       （同一套「相机基向量 + 垂直 FOV」算法，返回屏幕像素坐标）；</li>
- *   <li>{@code F16bUiRenderer.rect} → {@link GuiGraphics#fill}（坐标四舍五入到整数像素）；</li>
- *   <li>显示对象换成扩展包载具：J-20 / AH-64 / B-2 / TEL / 1130 近防炮；
- *       血量来自各实体的 {@code health()} / {@code getHealth()} 与 {@code MAX_HEALTH}；</li>
- *   <li>「驾驶飞机时不显示」保持同一语义（扩展包两类航空器基类）。</li>
- * </ul>
+ * 架构适配（扩展包无主包自研 GL 管线）：
+ * - 投影 {@code F16bHudProjection.worldToScreen} → {@link HudGfx#project} （同一套「相机基向量 + 垂直 FOV」算法，返回屏幕像素坐标）；
+ * - {@code F16bUiRenderer.rect} → {@link GuiGraphics#fill}（坐标四舍五入到整数像素）；
+ * - 显示对象换成扩展包载具：J-20 / AH-64 / B-2 / TEL / 1130 近防炮；血量来自各实体的 {@code health()} / {@code getHealth()} 与 {@code MAX_HEALTH}；
+ * - 「驾驶飞机时不显示」保持同一语义（扩展包两类航空器基类）。
  */
 public final class AircraftHealthBarHud {
 
@@ -202,10 +195,7 @@ public final class AircraftHealthBarHud {
         return Mth.clamp(aa.health() / Type1130Entity.MAX_HEALTH, 0.0F, 1.0F);
     }
 
-    /**
-     * 与主包 {@code drawBar} 的 6 次矩形一一对应：
-     * 底色 → 左端帽 → 上边 → 下边 → 右端帽 → 按比例的白色填充。
-     */
+    /** 与主包 {@code drawBar} 的 6 次矩形一一对应：底色 → 左端帽 → 上边 → 下边 → 右端帽 → 按比例的白色填充。 */
     private static void drawBar(GuiGraphics gg, float cx, float cy, float s, float ratio) {
         int bgL = Math.round(cx - BG_HALF_W * s);
         int bgR = Math.round(cx + BG_HALF_W * s);

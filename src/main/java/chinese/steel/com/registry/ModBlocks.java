@@ -21,8 +21,7 @@ import java.util.function.Supplier;
 /**
  * 方块注册：2 种矿物 × 石头/深板岩 + 2 个功能方块。
  *
- * <p>注册顺序必须是「先 BLOCK 后 ITEM」：BlockItem 构造时要拿 block 的注册名。
- * 所有方块同时注册 BlockItem，创造栏直接接受 Block（ItemLike）。
+ * 注册顺序必须是「先 BLOCK 后 ITEM」：BlockItem 构造时要拿 block 的注册名。所有方块同时注册 BlockItem，创造栏直接接受 Block（ItemLike）。
  */
 public final class ModBlocks {
 
@@ -60,8 +59,7 @@ public final class ModBlocks {
     /**
      * RAM Mk 49 二十一联装防空导弹发射装置。
      *
-     * <p>渲染走 GeckoLib（{@code ENTITYBLOCK_ANIMATED}），方块模型只留空壳；
-     * 右键打开 21 槽弹药 / 模式界面。
+     * 渲染走 GeckoLib（{@code ENTITYBLOCK_ANIMATED}），方块模型只留空壳；右键打开 21 槽弹药 / 模式界面。
      */
     public static final Block RAM_MK49 = register("ram_mk49",
             () -> new RamMk49Block(BlockBehaviour.Properties.of()

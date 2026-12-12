@@ -10,14 +10,12 @@ import org.jetbrains.annotations.Nullable;
 /**
  * 核爆蘑菇云的自研核心着色器注册。
  *
- * <p>程序资源：
- * <pre>
+ * 程序资源：
+ *
  *   assets/chinas-heavy-duty-steel-vehicles/shaders/core/nuke_cloud.json
  *   assets/chinas-heavy-duty-steel-vehicles/shaders/core/nuke_cloud.vsh/.fsh
- * </pre>
  *
- * <p>资源重载会重新回调并替换实例；渲染侧每帧通过 {@link #cloudShader()} 读取。
- * 光影包启用时 {@link NukeCloudRenderTypes#active()} 不会走这个程序。
+ * 资源重载会重新回调并替换实例；渲染侧每帧通过 {@link #cloudShader()} 读取。光影包启用时 {@link NukeCloudRenderTypes#active()} 不会走这个程序。
  */
 public final class NukeCloudShaders {
 

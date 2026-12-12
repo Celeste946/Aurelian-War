@@ -20,44 +20,30 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * <b>F-14 的 M61A1 20mm 实体弹丸</b> —— 弹道与命中参照卓越前线
- * {@code SmallCannonShellEntity}（{@code FastThrowableProjectile} /
- * {@code ProjectileEntity} 家族）。
+ * F-14 的 M61A1 20mm 实体弹丸，弹道与命中参照卓越前线 {@code SmallCannonShellEntity}（{@code FastThrowableProjectile} / {@code ProjectileEntity} 家族）。
  *
- * <h2>为什么从 hitscan 改成实体弹</h2>
- * 旧实现每 tick 打一条瞬时射线：伤害立即到账，但空中<b>什么都没有</b> ——
- * 玩家看不到曳光、读不出提前量，脱靶和命中在画面上没有区别。实体弹让弹道
- * 可见（{@code F14GunBulletFx} 画曳光），也让「打提前量」成为真实操作要求。
+ * 旧实现每 tick 打一条瞬时射线：伤害立即到账，但空中什么都没有，玩家看不到曳光、读不出提前量，脱靶和命中在画面上没有区别。实体弹让弹道可见（{@code F14GunBulletFx} 画曳光），也让「打
+ * 提前量」成为真实操作要求。
  *
- * <h2>物理（与卓越前线同式，刻意不带空气阻力）</h2>
+ * 物理（与卓越前线同式，刻意不带空气阻力）
  * 参考实现的 {@code ProjectileEntity.tick()} 只有两行运动学：
- * <pre>
+ *
  *   pos += v;          // 每 tick 直线位移一步
  *   v.y -= 0.05        // tick 末尾统一施加重力（格/tick²）
- * </pre>
- * ⚠️ 下坠是<b>累计</b>的：{@code y = -g·n(n-1)/2}。40 tick 共掉 39 格、飞 960 格，
- * 等效 2.3° 下坠角 —— 这就是「激光加一点下坠」的手感（近距 100 格只掉 0.3 格）。
- * 不要按「每 tick 掉 g」的直觉估小一个量级。
- * ⛔ 也不要照搬 {@link CiwsBulletEntity} 的二次阻力（{@code -k|v|v}）：那是 30mm
- * 近防炮短距高抛的模型，与本类要复现的参考弹道不是同一条曲线。
  *
- * <h2>命中（扫掠碰撞）</h2>
- * 24 格/tick 的步长下逐 tick 点检必然穿过 0.7 格宽的目标，所以用「上一位置 →
- * 本位置」整 tick 线段对候选包围盒做 {@code AABB.clip} 求交（与
- * {@link CiwsBulletEntity} 同一条管线）。结算分四类：
- * <ul>
- *   <li><b>活体</b>：{@code hurt(damage)} + 会心火花；</li>
- *   <li><b>导弹</b>：{@code hitByInterceptor}（结构削减，不打爆、不触发核爆）；</li>
- *   <li><b>航空器</b>（{@link AbstractAircraftEntity}，含 F-14 / J-20 / AH-64 / B-2）：
- *       {@code hurt(damage)} —— 空战里机炮要能真的打伤对方飞机；</li>
- *   <li><b>方块</b>：碎屑沿命中面法向喷出 + 烟团，金属面加火花与金属声
- *       （20 发/秒的射速下音效按概率节流，否则糊成噪音墙 —— 与近防炮同一教训）。</li>
- * </ul>
+ * 下坠是累计的：{@code y = -g·n(n-1)/2}。40 tick 共掉 39 格、飞 960 格，等效 2.3° 下坠角，这就是「激光加一点下坠」的手感（近距 100 格只掉 0.3 格）。不要按「每 tick 掉 g」的直
+ * 觉估小一个量级。也不要照搬 {@link CiwsBulletEntity} 的二次阻力（{@code -k|v|v}）：那是 30mm 近防炮短距高抛的模型，与本类要复现的参考弹道不是同一条曲线。
  *
- * <p>物理两端各算一份，但只有<b>服务端那份参与结算</b>。客户端的曳光既不走本实体的
- * 位置同步（24 格/tick 下每 2 tick 会被传送包拽回 48 格），也不生成本地实体
- * （飞出发射区块的 ticking 范围后就不再 tick，会永久钉在天空里）——
- * 曳光状态全部放在 {@code F14GunBulletFx} 的客户端列表里，本类只负责权威弹道。
+ * 命中（扫掠碰撞）
+ * 24 格/tick 的步长下逐 tick 点检必然穿过 0.7 格宽的目标，所以用「上一位置 → 本位置」整 tick 线段对候选包围盒做 {@code AABB.clip} 求交（与 {@link CiwsBulletEntity} 同一条管线
+ * ）。结算分四类：
+ * - 活体：{@code hurt(damage)} + 会心火花；
+ * - 导弹：{@code hitByInterceptor}（结构削减，不打爆、不触发核爆）；
+ * - 航空器（{@link AbstractAircraftEntity}，含 F-14 / J-20 / AH-64 / B-2）：{@code hurt(damage)}，空战里机炮要能真的打伤对方飞机；
+ * - 方块：碎屑沿命中面法向喷出 + 烟团，金属面加火花与金属声（20 发/秒的射速下音效按概率节流，否则糊成噪音墙，与近防炮同一教训）。
+ *
+ * 物理两端各算一份，但只有服务端那份参与结算。客户端的曳光既不走本实体的位置同步（24 格/tick 下每 2 tick 会被传送包拽回 48 格），也不生成本地实体（飞出发射区块的 ticking 范围后就不
+ * 再 tick，会永久钉在天空里），曳光状态全部放在 {@code F14GunBulletFx} 的客户端列表里，本类只负责权威弹道。
  */
 public class F14GunBulletEntity extends Entity {
 
@@ -72,8 +58,7 @@ public class F14GunBulletEntity extends Entity {
     /**
      * 渲染半径（格）²：与注册处 {@code clientTrackingRange(16)} = 256 格一致。
      *
-     * <p>客户端不再渲染本实体（曳光在 {@code F14GunBulletFx}），这里只影响
-     * 网络追踪范围；保留该重写是为了与 {@code F14GunBulletFx.RENDER_DIST} 保持一致。
+     * 客户端不再渲染本实体（曳光在 {@code F14GunBulletFx}），这里只影响网络追踪范围；保留该重写是为了与 {@code F14GunBulletFx.RENDER_DIST} 保持一致。
      */
     private static final double RENDER_DIST_SQR = 256.0D * 256.0D;
 
@@ -96,9 +81,7 @@ public class F14GunBulletEntity extends Entity {
 
     /**
      * 出膛：位置 = 炮口，速度 = 方向 × 初速（方向已含散布）。
-     *
-     * @param muzzleSpeed 出膛初速（格/tick），由 {@code F14Entity} 注入 ——
-     *                    与卓越前线 GAU-8 的 {@code Velocity: 24} 同量级
+     * @param muzzleSpeed 出膛初速（格/tick），由 {@code F14Entity} 注入， 与卓越前线 GAU-8 的 {@code Velocity: 24} 同量级
      */
     public F14GunBulletEntity(Level level, Entity owner, Vec3 origin, Vec3 dirArg,
                               double muzzleSpeed, float damage) {
@@ -109,7 +92,7 @@ public class F14GunBulletEntity extends Entity {
         this.setPos(origin.x, origin.y, origin.z);
         this.setDeltaMovement(dir.scale(muzzleSpeed));
         // 出生帧插值基准：Entity 的 xo/yo/zo 构造默认是 (0,0,0)，baseTick 要到第一次
-        // tick 才回填 —— 不设的话出生帧 lerp(partial, xo, pos) 会把弹头从「世界原点」
+        // tick 才回填，不设的话出生帧 lerp(partial, xo, pos) 会把弹头从「世界原点」
         // 插到炮口（服务端弹经 spawn 包构造的路径同样中招）。
         this.xo = origin.x;
         this.yo = origin.y;
@@ -186,13 +169,10 @@ public class F14GunBulletEntity extends Entity {
     }
 
     /**
-     * 机炮弹可命中的目标：活体 / 导弹 / 航空器 / 地面载具；排除自己、发射者、
-     * 同机乘客与其他弹丸。
+     * 机炮弹可命中的目标：活体 / 导弹 / 航空器 / 地面载具；排除自己、发射者、同机乘客与其他弹丸。
      *
-     * <p>⛔ 地面载具（{@link TelLauncherEntity}、{@link Type1130Entity}）不是
-     * {@link AbstractAircraftEntity} 子类：只写航空器判据时，机炮扫射 TEL / 近防炮
-     * 会<b>直接穿过去</b>（无伤害、无弹着），表现为「命中目标处理不完善」。
-     * 它们各自实现了 {@code hurt}，与航空器用同一条结算路径。
+     * 地面载具（{@link TelLauncherEntity}、{@link Type1130Entity}）不是 {@link AbstractAircraftEntity} 子类：只写航空器判据时，机炮扫射 TEL / 近防炮会直接穿过去（无伤害、
+     * 无弹着），表现为「命中目标处理不完善」。它们各自实现了 {@code hurt}，与航空器用同一条结算路径。
      */
     public static boolean isBulletTarget(Entity e, @Nullable Entity owner) {
         if (e == null || e == owner || !e.isAlive() || e.isSpectator()) {
@@ -242,13 +222,10 @@ public class F14GunBulletEntity extends Entity {
     }
 
     /**
-     * 弹着实体：命中火花改走事件总线（载具/导弹按金属面出火花雨，生物按未知表面）+ 扣血；
-     * 导弹走结构削减。
+     * 弹着实体：命中火花改走事件总线（载具/导弹按金属面出火花雨，生物按未知表面）+ 扣血；导弹走结构削减。
      *
-     * <p>扣血统一走 {@code Entity#hurt}（{@link LivingEntity} / 航空器 / TEL / 1130
-     * 各自覆写了伤害规则：护盾、去重、撞击坠毁等），不再按类型分叉 ——
-     * 否则新增载具类型时要记得同时改这里，漏了就是「打上去没反应」。
-     *
+     * 扣血统一走 {@code Entity#hurt}（{@link LivingEntity} / 航空器 / TEL / 1130 各自覆写了伤害规则：护盾、去重、撞击坠毁等），不再按类型分叉，否则新增载具类型时要记得同时改
+     * 这里，漏了就是「打上去没反应」。
      * @param back 弹道反方向（命中实体时当作「法线」，让火花朝来弹一侧反弹）
      */
     public static void impactEntity(ServerLevel sl, Entity target, Vec3 at, float damage,
@@ -273,12 +250,9 @@ public class F14GunBulletEntity extends Entity {
     }
 
     /**
-     * 弹着方块：<b>表现改走事件总线</b>（碎屑 / 尘土 / 火花 / 焦痕由客户端按表面分档生成），
-     * 服务端只保留金属弹着音（20 发/s 下按概率节流）。
+     * 弹着方块：表现改走事件总线（碎屑 / 尘土 / 火花 / 焦痕由客户端按表面分档生成），服务端只保留金属弹着音（20 发/s 下按概率节流）。
      *
-     * <p>旧实现是 3 个 BLOCK 碎屑 + 1 缕 SMOKE + 金属面 2 个 CRIT，全部走
-     * {@code sendParticles} —— 它只发给 32 格内的玩家，而机炮交战 100~960 格，
-     * 所以弹着点在画面上几乎不存在。
+     * 旧实现是 3 个 BLOCK 碎屑 + 1 缕 SMOKE + 金属面 2 个 CRIT，全部走 {@code sendParticles}，它只发给 32 格内的玩家，而机炮交战 100~960 格，所以弹着点在画面上几乎不存在。
      */
     public static void impactBlock(ServerLevel sl, BlockHitResult hit,
                                    net.minecraft.util.RandomSource random) {
@@ -304,9 +278,8 @@ public class F14GunBulletEntity extends Entity {
     /**
      * 渲染半径放宽到与实体追踪范围一致（16 区块 = 256 格）。
      *
-     * <p>0.10³ 的 AABB 按原版「包围盒 × 64」只有 ~7 格渲染半径，追踪范围也必须
-     * 覆盖机炮交战距离 —— 与注册处 {@code clientTrackingRange(16)} 保持一致，
-     * 改一处记得同步另一处（近防炮同款教训）。
+     * 0.10³ 的 AABB 按原版「包围盒 × 64」只有 ~7 格渲染半径，追踪范围也必须覆盖机炮交战距离，与注册处 {@code clientTrackingRange(16)} 保持一致，改一处记得同步另一处（近防炮
+     * 同款教训）。
      */
     @Override
     public boolean shouldRenderAtSqrDistance(double distance) {
@@ -319,13 +292,10 @@ public class F14GunBulletEntity extends Entity {
     }
 
     /**
-     * 始终 tick —— 机炮射程 960 格远大于服务端的实体 tick 半径（约 10 区块）。
+     * 始终 tick，机炮射程 960 格远大于服务端的实体 tick 半径（约 10 区块）。
      *
-     * <p>⛔ 不覆写的话，弹丸飞出 entity-ticking 边界后就不再 {@code tick()}：
-     * 寿命不再走、命中不再判，弹丸会<b>永远停在半空</b>（要等所在区块卸载才被
-     * 清掉），160 格外的目标也永远打不中 —— 与 {@link #MAX_LIFE} 的全射程设计
-     * 直接冲突。客户端那个不可见的同步副本同样适用（不影响曳光：曳光在
-     * {@code F14GunBulletFx} 的本地列表里）。
+     * 不覆写的话，弹丸飞出 entity-ticking 边界后就不再 {@code tick()}：寿命不再走、命中不再判，弹丸会永远停在半空（要等所在区块卸载才被清掉），160 格外的目标也永远打不中，与
+     * {@link #MAX_LIFE} 的全射程设计直接冲突。客户端那个不可见的同步副本同样适用（不影响曳光：曳光在 {@code F14GunBulletFx} 的本地列表里）。
      */
     @Override
     public boolean isAlwaysTicking() {

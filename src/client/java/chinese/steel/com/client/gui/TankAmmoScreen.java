@@ -9,14 +9,12 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 
 /**
- * <b>坦克弹药架界面</b>：原版箱子版式（3 行 + 玩家背包）。
+ * 坦克弹药架界面：原版箱子版式（3 行 + 玩家背包）。
  *
- * <p>背景<b>不新增任何贴图</b>：直接用原版 {@code textures/gui/container/generic_54.png}
- * 拼两段 —— 上半取「标题栏 + 3 行格子」（{@code rows * 18 + 17} 高），下半取原版
- * 玩家背包那一段（源 v=126、高 96）。这与原版 {@code ContainerScreen} 对任意行数
- * 箱子的画法完全一致，所以 3 行箱子看起来就是「原版箱子」。
+ * 背景不新增任何贴图：直接用原版 {@code textures/gui/container/generic_54.png} 拼两段，上半取「标题栏 + 3 行格子」（{@code rows * 18 + 17} 高），下半取原版玩家背包那一段（源
+ * v=126、高 96）。这与原版 {@code ContainerScreen} 对任意行数箱子的画法完全一致，所以 3 行箱子看起来就是「原版箱子」。
  *
- * <p>槽位坐标与 {@link TankAmmoMenu} 一一对应（原版 {@code ChestMenu(rows=3)} 的排布）。
+ * 槽位坐标与 {@link TankAmmoMenu} 一一对应（原版 {@code ChestMenu(rows=3)} 的排布）。
  */
 public class TankAmmoScreen extends AbstractContainerScreen<TankAmmoMenu> {
 

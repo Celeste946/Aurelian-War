@@ -24,18 +24,14 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * <b>机炮曳光</b>（AH-64 直射弹道，按开火序号增量触发）。
- * 「一条曳光长什么样」在 {@link TracerStrip}（纯几何，可离线出图验证）。
+ * 机炮曳光（AH-64 直射弹道，按开火序号增量触发）。「一条曳光长什么样」在 {@link TracerStrip}（纯几何，可离线出图验证）。
  *
- * <h2>1130 近防炮已改为实体弹</h2>
- * Type-1130 现在出膛真实弹丸（{@code CiwsBulletEntity}，物理与解算器同式），
- * 曳光由 {@code CiwsBulletFx} 直接跟着弹画，画面与命中结算严格一致 ——
- * 旧的「按 {@code shotSeq} 重建抛物线 + 慢放 + 定格」管线已退役。
+ * 1130 近防炮已改为实体弹
+ * Type-1130 现在出膛真实弹丸（{@code CiwsBulletEntity}，物理与解算器同式），曳光由 {@code CiwsBulletFx} 直接跟着弹画，画面与命中结算严格一致，旧的「按 {@code shotSeq} 重建抛物
+ * 线 + 慢放 + 定格」管线已退役。
  *
- * <h2>为什么不用粒子</h2>
- * 原版粒子是贴图广告牌、寿命固定、无法做「一根逐渐变细的光束」。这里用自拼的
- * 顶点色条带（{@link RenderType#debugQuads}，POSITION_COLOR，无贴图、无深度写、
- * 半透明混合，深度测试仍在 —— 光束会被地形挡住，不会穿墙）。
+ * 原版粒子是贴图广告牌、寿命固定、无法做「一根逐渐变细的光束」。这里用自拼的顶点色条带（{@link RenderType#debugQuads}，POSITION_COLOR，无贴图、无深度写、半透明混合，深度测试仍在，
+ * 光束会被地形挡住，不会穿墙）。
  */
 public final class IcbmTracerFx {
 
@@ -73,8 +69,7 @@ public final class IcbmTracerFx {
     /**
      * 直升机机炮：靠 {@code DATA_SHOT} 序号增量触发，不额外发包。
      *
-     * <p>首次见到某台机体只记录基线（否则一进场就会补画一串历史弹道）；
-     * 单 tick 增量上限 3 发，避免卡顿后一次性刷满屏。
+     * 首次见到某台机体只记录基线（否则一进场就会补画一串历史弹道）；单 tick 增量上限 3 发，避免卡顿后一次性刷满屏。
      */
     private static void tickAircraftGuns(Minecraft mc, Level level, AABB area) {
         if (mc.player == null) {
@@ -151,9 +146,8 @@ public final class IcbmTracerFx {
     /**
      * 每像素在 1 格距离上对应的世界尺寸（= 1 / 屏幕焦距像素）。
      *
-     * <p>曳光线宽是<b>屏幕空间</b>定的（3 px）：世界宽度 = 像素 × 距离 / 焦距，
-     * 这样 8 格和 48 格看起来一样粗。焦距用「垂直 FOV + 帧缓冲高度」算，
-     * FOV 特效（冲刺/望远镜）会让它略有偏差，线宽上完全看不出来。
+     * 曳光线宽是屏幕空间定的（3 px）：世界宽度 = 像素 × 距离 / 焦距，这样 8 格和 48 格看起来一样粗。焦距用「垂直 FOV + 帧缓冲高度」算，FOV 特效（冲刺/望远镜）会让它略有偏差，
+     * 线宽上完全看不出来。
      */
     private static float pxToWorldScale() {
         Minecraft mc = Minecraft.getInstance();

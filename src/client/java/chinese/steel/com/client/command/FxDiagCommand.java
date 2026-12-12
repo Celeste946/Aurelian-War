@@ -10,15 +10,13 @@ import net.minecraft.network.chat.Component;
 import java.util.Map;
 
 /**
- * {@code /icbmfx} —— 特效渲染路径诊断（客户端命令）。
+ * {@code /icbmfx}，特效渲染路径诊断（客户端命令）。
  *
- * <p>光影兼容的状态在运行期会变化（游戏内开关光影包、资源重载失败、程序编译被拒），
- * 单看日志容易漏。这条命令把三件事一次说清：
- * <ol>
- *   <li>Iris / OptiFine 是否存在，光影包当前是否生效；</li>
- *   <li>每个特效本帧解析出的路径（{@code custom} 自研程序 / {@code compat} 原版层）与原因；</li>
- *   <li>哪些特效接入了阴影代理、哪些属于已知不投影的边界。</li>
- * </ol>
+ * 光影兼容的状态在运行期会变化（游戏内开关光影包、资源重载失败、程序编译被拒），单看日志容易漏。这条命令把三件事一次说清：
+ * - Iris / OptiFine 是否存在，光影包当前是否生效；
+ * - 每个特效本帧解析出的路径（{@code custom} 自研程序 / {@code compat} 原版层）与原因；
+ * - 哪些特效接入了阴影代理、哪些属于已知不投影的边界。
+ *
  * 条目只在特效渲染过至少一帧后才出现：路径是按需解析的，没渲染就没有判定。
  */
 public final class FxDiagCommand {
@@ -50,8 +48,8 @@ public final class FxDiagCommand {
                     state.startsWith("compat") ? ChatFormatting.AQUA : ChatFormatting.GREEN)));
         }
 
-        // ⛔ 不要在这里读 isRenderingShadowPass()：命令执行时永远不在 shadow pass 内，
-        //    打印出来的 false 没有信息量。这里只报「谁接入了投影」。
+        // 不要在这里读 isRenderingShadowPass()：命令执行时永远不在 shadow pass 内，
+        // 打印出来的 false 没有信息量。这里只报「谁接入了投影」。
         src.sendFeedback(line("  阴影代理: J-20 / F-14 加力羽流（仅在 shadow pass 提交）",
                 ChatFormatting.GRAY));
         src.sendFeedback(line("  已知边界: 蘑菇云 / 导弹烟柱无实体锚点，不投影",

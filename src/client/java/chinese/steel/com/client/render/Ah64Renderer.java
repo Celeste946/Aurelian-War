@@ -16,20 +16,15 @@ import net.minecraft.resources.ResourceLocation;
 /**
  * AH-64 渲染器：机体 / 主旋翼 / 尾桨 / 机炮四段。第一人称不隐藏任何部件。
  *
- * <pre>
  *   机体     随实体 yaw（模型 −Z = 机头 → 旋转 180° − yaw），再叠俯仰与滚转
  *   主旋翼   绕桨毂（模型实测 0, 2.8714, −1.854）绕 Y 自转
  *   尾桨     绕 (−0.548, 2.2493, 4.5284) 绕 X 自转，转速 ×2.2
  *   机炮     绕机鼻枢轴先偏航再俯仰（与实体层级的 yaw→pitch 顺序一致）
- * </pre>
  *
- * <p>旋转一律 {@code translate(p) → rotate → translate(−p)}：网格顶点已经在模型空间
- * 摆好，只 translate(p) 再旋转等于「绕原点转完再平移 p」，部件会整体飘走。
+ * 旋转一律 {@code translate(p) → rotate → translate(−p)}：网格顶点已经在模型空间摆好，只 translate(p) 再旋转等于「绕原点转完再平移 p」，部件会整体飘走。
  *
- * <p><b>第一人称相机位置</b>：座舱盖是整块不透明蒙皮，相机若放在盖内只会看到
- * 内壁。因此驾驶员落座高度取「眼睛 ≈ 盖顶」（整机放大 1.20 后：seatY 1.04 →
- * 眼睛 2.66，盖顶 2.69，桨叶下沿 ≈3.36）—— 低头能看到机鼻与短翼，
- * 抬头能看到头顶桨叶，机身 / 机炮全程渲染。
+ * 第一人称相机位置：座舱盖是整块不透明蒙皮，相机若放在盖内只会看到内壁。因此驾驶员落座高度取「眼睛 ≈ 盖顶」（整机放大 1.20 后：seatY 1.04 → 眼睛 2.66，盖顶 2.69，桨叶下沿 ≈3.36
+ * ），低头能看到机鼻与短翼，抬头能看到头顶桨叶，机身 / 机炮全程渲染。
  */
 public class Ah64Renderer extends EntityRenderer<Ah64Entity> {
 
@@ -50,9 +45,7 @@ public class Ah64Renderer extends EntityRenderer<Ah64Entity> {
     /**
      * 绕部件枢轴 + 部件自转轴旋转（调用方负责 pushPose，这里只压入旋转）。
      *
-     * <p>轴来自烘焙文件的 {@code axis} 字段（节点的世界矩阵列向量）。主旋翼盘面
-     * 在源模型里是倾斜的（整机 5° 抬头被烘焙进顶点），绕网格 Y 旋转会让盘面进动，
-     * 表现为「桨叶东倒西歪」。
+     * 轴来自烘焙文件的 {@code axis} 字段（节点的世界矩阵列向量）。主旋翼盘面在源模型里是倾斜的（整机 5° 抬头被烘焙进顶点），绕网格 Y 旋转会让盘面进动，表现为「桨叶东倒西歪」。
      */
     private static void spin(PoseStack pose, IcbmMesh.Part part, float degrees) {
         pose.pushPose();
@@ -91,7 +84,7 @@ public class Ah64Renderer extends EntityRenderer<Ah64Entity> {
         }
 
         // ---- 解体碎片：旋翼盘被打飞后由这里画成飞出的刚体（rotor 从主体剔除）----
-        // ⚠️ 紧跟 body：后面切贴图/切半透明都会 endBatch，旧 vc 复位后写入无效。
+        // 紧跟 body：后面切贴图/切半透明都会 endBatch，旧 vc 复位后写入无效。
         chinese.steel.com.client.fx.WreckShell.draw(entity, mesh, pose, vc, packedLight, partialTicks);
 
         IcbmMesh.Part rotor = mesh.part("rotor");

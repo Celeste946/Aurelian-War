@@ -14,10 +14,10 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 
 /**
- * F-22 驾驶员操控采集与客户端预测（对齐主包 {@code F16bControlHandler} 架构）。
+ * F-22 驾驶员操控采集与客户端预测。
  *
- * <h2>操纵方案（永无止境式增量杆量 + 鼠标瞄准 + 自动改平）</h2>
- * <pre>
+ * 操纵方案（永无止境式增量杆量 + 鼠标瞄准 + 自动改平）
+ *
  *   鼠标          控制飞机指向（上下 = 俯仰，左右 = 航向/滚转；视线回地平线自动改平）
  *   W / S        油门加 / 减（每 tick ±5%；满油门继续按 W 自动点加力）
  *   空格          抬头（按住累加俯仰杆量；覆盖鼠标俯仰）
@@ -34,30 +34,20 @@ import net.minecraft.util.Mth;
  *   鼠标左键      AIM-9 格斗弹
  *   鼠标右键      AIM-120 中距弹
  *   Shift        离机（地面单击；空中需再按确认；双击 Shift 弹射）
- * </pre>
+ * 本类只负责采集原始按住状态（-1/0/+1）与鼠标视线角并上报；杆量累积、三轴角速率、鼠标指向 → 俯仰/坡度/方向舵、松杆自动改平全部在 {@code FlightModel.step()} 内完成。机动脚本（
+ * {@code maneuverMode!= 0}）直接写杆量，不走累加也不追鼠标。
  *
- * <p>本类只负责采集<b>原始按住状态</b>（-1/0/+1）与<b>鼠标视线角</b>并上报；
- * 杆量累积、三轴角速率、鼠标指向 → 俯仰/坡度/方向舵、松杆自动改平全部在
- * {@code FlightModel.step()} 内完成。机动脚本（{@code maneuverMode != 0}）
- * 直接写杆量，不走累加也不追鼠标。
- *
- * <h2>过失速 / 钟摆机动（2026-11-07 已移除）</h2>
+ * 过失速 / 钟摆机动
  * 原「高速拉杆自动进入 POST-STALL → 顶点推力衰减 → 钟锤低头顶」整条链路已停用：
- * <ul>
- *   <li>按住 S 只会按指令式 FBW 继续抬头，机头不会被飞控自动压下来；</li>
- *   <li>推力全程可用（不再有 79° 以上归零），因此可以稳定保持 <b>90° 垂直爬升</b>
- *       （推重比 ≈2.6，阻力平衡点约 2.7 格/t）；</li>
- *   <li>W/S 全程使用世界语义（倒飞自动翻转），不再有「过失速机体速率」段。</li>
- * </ul>
+ * - 按住 S 只会按指令式 FBW 继续抬头，机头不会被飞控自动压下来；
+ * - 推力全程可用（不再有 79° 以上归零），因此可以稳定保持 90° 垂直爬升 （推重比 ≈2.6，阻力平衡点约 2.7 格/t）；
+ * - W/S 全程使用世界语义（倒飞自动翻转），不再有「过失速机体速率」段。
+ *
  * 眼镜蛇、筋斗等仍由 {@code ManeuverController} 脚本驱动，与过失速系统无关。
  *
- * <h2>两阶段设计</h2>
- * <ul>
- *   <li><b>START_CLIENT_TICK</b>：采集输入 → 写入实体（{@code setLocalInput}）→
- *       开启本地预测 → 上报服务端。必须在实体 tick 之前执行，本地预测才能用上
- *       本 tick 的输入；</li>
- *   <li>位置由原版 {@code ServerboundMoveVehiclePacket} 转发（客户端权威）。</li>
- * </ul>
+ * 两阶段设计
+ * - START_CLIENT_TICK：采集输入 → 写入实体（{@code setLocalInput}）→ 开启本地预测 → 上报服务端。必须在实体 tick 之前执行，本地预测才能用上本 tick 的输入；
+ * - 位置由原版 {@code ServerboundMoveVehiclePacket} 转发（客户端权威）。
  */
 public final class F22ControlHandler {
 
@@ -127,8 +117,8 @@ public final class F22ControlHandler {
         float turn = 0.0F;
 
         // ywzj 原键位：空格/左 Ctrl = 俯仰，W/S = 油门，A/D = 滚转
-        // ⛔ 方向舵键（Q/E）已移除：in.yaw 恒 0，空中不再有手动方向舵；
-        //    地面滑跑的前轮转向由 A/D 承担（FlightModel 的 groundSteer 分支）。
+        // 方向舵键（Q/E）已移除：in.yaw 恒 0，空中不再有手动方向舵；
+        // 地面滑跑的前轮转向由 A/D 承担（FlightModel 的 groundSteer 分支）。
         if (VehicleInputMode.isDown(VehicleKey.ASCEND)) {
             pitch += 1.0F;            // 空格 = 抬头
         }
@@ -149,14 +139,14 @@ public final class F22ControlHandler {
 
         // ---- 发送原始按住状态（-1/0/+1）----
         // 永无止境口径：杆量累加、松杆自动改平全部在 FlightModel 内完成。
-        // 客户端不再做输入低通——否则「按住 0.2 s 到满杆」的增量语义会被平滑层
+        // 客户端不再做输入低通，否则「按住 0.2 s 到满杆」的增量语义会被平滑层
         // 提前拉满，且松杆后残留的平滑尾巴会把自动改平的目标带偏。
         in.pitch = Mth.clamp(pitch, -1.0F, 1.0F);
         in.turn = Mth.clamp(turn, -1.0F, 1.0F);
         in.yaw = 0.0F;                 // 方向舵键已移除：恒 0（服务端仍接受脚本/鼠标瞄准通道）
         // ywzj 鼠标瞄准：客户端把玩家视线角随输入上报，服务端按机体轴点积
         // 生成「鼠标指向 → 俯仰杆 / 目标坡度」。第一/第三人称都取原始视线，
-        // 不做相机向上偏置——本项目第三人称相机本身就跟随机体。
+        // 不做相机向上偏置，本项目第三人称相机本身就跟随机体。
         // 自由视角（左 Alt）按住时冻结瞄准：环视只动相机，不把机头拽向身后。
         if (VehicleInputMode.isDown(VehicleKey.FREE_LOOK)) {
             if (!aimInitialized) {
@@ -240,10 +230,10 @@ public final class F22ControlHandler {
         if (!jet.isPredicting()) {
             jet.setPredicting(true);
         }
-        // ⛔ 必须回写 predictedPlane：它是上面「换乘/下机时调 setPredicting(false)」的
-        //    唯一判据。这里漏赋值 ⇒ 该清理分支是死代码 ⇒ predicting 一旦置 true 永不复位，
-        //    下机后客户端仍在替这架无人机跑 step()（服务端却已收油 + 减速），两端分叉
-        //    超过 12 格就被强制传送拽回 —— 实机表现为「离机后飞机先定住再被拉回」。
+        // 必须回写 predictedPlane：它是上面「换乘/下机时调 setPredicting(false)」的
+        // 唯一判据。这里漏赋值 ⇒ 该清理分支是死代码 ⇒ predicting 一旦置 true 永不复位，
+        // 下机后客户端仍在替这架无人机跑 step()（服务端却已收油 + 减速），两端分叉
+        // 超过 12 格就被强制传送拽回，实机表现为「离机后飞机先定住再被拉回」。
         predictedPlane = jet;
         if (NET_GATE.shouldSend(in.actions,
                 Math.round(in.pitch * 100.0F),

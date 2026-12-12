@@ -41,32 +41,25 @@ import software.bernie.geckolib.core.object.PlayState;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 /**
- * <b>RAM Mk 49 二十一联装发射装置</b> —— 方块实体：弹药容器 + 敌我识别 + 两种发射模式。
+ * RAM Mk 49 二十一联装发射装置，方块实体：弹药容器 + 敌我识别 + 两种发射模式。
  *
- * <h2>发射模式</h2>
- * <ul>
- *   <li>{@link #MODE_AUTO}：识别到敌目标且弹仓有弹，按<b>轮次齐射</b>——每轮 16 发
- *       （轮内 0.4 秒/发），打完进入 3 秒轮间冷却，然后自动开始下一轮；</li>
- *   <li>{@link #MODE_MANUAL}：识别到敌目标只在聊天栏提示（带可点击的「允许发射」），
- *       玩家授权后 {@link #CONFIRM_TICKS} 内有效，过期需重新授权（授权后同样按轮齐射）。</li>
- * </ul>
+ * 发射模式
+ * - {@link #MODE_AUTO}：识别到敌目标且弹仓有弹，按轮次齐射，每轮 16 发（轮内 0.4 秒/发），打完进入 3 秒轮间冷却，然后自动开始下一轮；
+ * - {@link #MODE_MANUAL}：识别到敌目标只在聊天栏提示（带可点击的「允许发射」），玩家授权后 {@link #CONFIRM_TICKS} 内有效，过期需重新授权（授权后同样按轮齐射）。
  *
- * <h2>弹药</h2>
- * 60 个弹槽（界面 10 列 × 6 行），每槽只接受 {@link ModItems#RAM_MISSILE} 且只能放 1 发
- * （物品本身 {@code stacksTo(1)}）。模型仍是 21 根发射管，弹药储量与管数解耦：
- * 每次发射消耗 1 发，可从任意已装填的槽位取弹。
+ * 弹药
+ * 60 个弹槽（界面 10 列 × 6 行），每槽只接受 {@link ModItems#RAM_MISSILE} 且只能放 1 发（物品本身 {@code stacksTo(1)}）。模型仍是 21 根发射管，弹药储量与管数解耦：每次发射消耗
+ * 1 发，可从任意已装填的槽位取弹。
  *
- * <h2>炮塔瞄准</h2>
- * 有目标时：{@code targetId} 同步到客户端，渲染器每帧按目标实时位置驱动
- * {@code Traverse}（偏航）与 {@code Elevation}（俯仰）两根骨骼，炮口始终指向目标。
- * 目标被摧毁或消失后：不再覆盖骨骼，恢复 {@code traverse} 循环扫描动画。
+ * 炮塔瞄准
+ * 有目标时：{@code targetId} 同步到客户端，渲染器每帧按目标实时位置驱动 {@code Traverse}（偏航）与 {@code Elevation}（俯仰）两根骨骼，炮口始终指向目标。目标被摧毁或消失后：不再覆
+ * 盖骨骼，恢复 {@code traverse} 循环扫描动画。
  */
 public class RamMk49BlockEntity extends BlockEntity implements GeoBlockEntity, Container {
 
     /** 弹槽数量（储量，与模型的 21 根发射管解耦）。 */
     public static final int BAYS = 60;
-    /** 索敌半径（格）：球形范围（含高度，高空目标也覆盖）。巡航 2.60 格/tick、
-     * 追击加力上限 4.20，寿命 240 tick，450 格内目标均在包线内。 */
+    /** 索敌半径（格）：球形范围（含高度，高空目标也覆盖）。巡航 2.60 格/tick、追击加力上限 4.20，寿命 240 tick，450 格内目标均在包线内。 */
     public static final double RANGE = 450.0D;
     public static final int MODE_AUTO = 0;
     public static final int MODE_MANUAL = 1;
@@ -77,7 +70,7 @@ public class RamMk49BlockEntity extends BlockEntity implements GeoBlockEntity, C
     /** 轮间冷却（tick）：3 秒后可开始下一轮。 */
     private static final int VOLLEY_COOLDOWN = 60;
 
-    // ---- 弹道平衡（2026-11-28 用户确认）：只在 RAM 上生效 ----
+    // ---- 弹道平衡：只在 RAM 上生效 ----
     /** 冷发射初速（格/tick）：出筒有明显助推段，不再瞬间高速。 */
     private static final double MISSILE_LAUNCH_SPEED = 0.60D;
     /** 每 tick 加速度（格/tick²）：0.60 → 2.60 约需 34 tick（1.7 s）。 */
@@ -89,10 +82,8 @@ public class RamMk49BlockEntity extends BlockEntity implements GeoBlockEntity, C
     /** 寿命（tick）：2.6 巡速下 450 格约需 180 tick，仍有余量。 */
     private static final int MISSILE_MAX_LIFE = 240;
     /**
-     * 热诱弹导引头敏感度（每 tick 改锁概率）：RIM-116A 是红外制导点防空弹，
-     * 与 PL-10 格斗弹同级（0.25，见 {@code J20Entity#spawnMissile}）。
-     * ⚠️ 必须显式注入 —— {@code AircraftMissileEntity.decoyChance} 默认 0 = 完全免疫，
-     * 不注入时目标抛的热诱弹对 RAM 导弹毫无作用（2026-11-29 用户报告根因）。
+     * 热诱弹导引头敏感度（每 tick 改锁概率）：RIM-116A 是红外制导点防空弹，与 PL-10 格斗弹同级（0.25，见 {@code J20Entity#spawnMissile}）。必须显式注入，
+     * {@code AircraftMissileEntity.decoyChance} 默认 0 = 完全免疫，不注入时目标抛的热诱弹对 RAM 导弹毫无作用。
      */
     private static final float MISSILE_DECOY_CHANCE = 0.25F;
     /** 手动模式授权有效期（tick）。 */
@@ -106,10 +97,8 @@ public class RamMk49BlockEntity extends BlockEntity implements GeoBlockEntity, C
     /**
      * 发射动画：21 根发射管按行列顺序依次出管（7.6 s 单次）。
      *
-     * <p>此前只注册了 {@link #TRAVERSE}，模型自带的 {@code fire} 动画从未播放 ——
-     * 实机表现为「弹打出去了、发射架完全没有开火动作」。现在每发导弹触发一次：
-     * GeckoLib 的触发式动画在播放期间重复触发<b>不会重新开始</b>，所以一轮 16 发
-     * 只会从头播一次，形成连续的出管波浪。
+     * 此前只注册了 {@link #TRAVERSE}，模型自带的 {@code fire} 动画从未播放，实机表现为「弹打出去了、发射架完全没有开火动作」。现在每发导弹触发一次：GeckoLib 的触发式动画在播放
+     * 期间重复触发不会重新开始，所以一轮 16 发只会从头播一次，形成连续的出管波浪。
      */
     private static final RawAnimation FIRE =
             RawAnimation.begin().thenPlay("animation.ram_mk49.fire");
@@ -173,8 +162,8 @@ public class RamMk49BlockEntity extends BlockEntity implements GeoBlockEntity, C
         // 每 10 tick 重扫一次目标（20Hz 下不必每 tick 全量扫描）。
         // 弹仓空时不再扫：450 格实体表遍历是本方块唯一的大开销，
         // 没弹时（自动/手动）既不能发射也无需提示；清掉残留目标让炮塔回扫描动画。
-        // ⚠️ 原来是 `& 9L`（只清除 bit0/bit3，命中 1/4 的 tick），与注释的「每 10 tick」
-        //    不符 —— findTarget 会多跑 2.5 倍。这里统一成 % 10。
+        // 原来是 `& 9L`（只清除 bit0/bit3，命中 1/4 的 tick），与注释的「每 10 tick」
+        // 不符，findTarget 会多跑 2.5 倍。这里统一成 % 10。
         if ((serverLevel.getGameTime() + pos.asLong()) % 10L == 0L) {
             be.setTarget(serverLevel, pos, state,
                     be.ammoCount() > 0 ? be.findTarget(serverLevel) : -1);
@@ -236,11 +225,8 @@ public class RamMk49BlockEntity extends BlockEntity implements GeoBlockEntity, C
     /**
      * 最近的有效目标（仅本模组载具，见 {@link #isEnemy(Entity)}）。
      *
-     * <p><b>遍历服务端实体表而不是分区盒查询</b>：450 格半径的
-     * {@code getEntitiesOfClass} 要遍历数万个实体分区（~75k 次分区查表），
-     * 而实体表只有百级数量——大范围索敌必须走实体表 + 逐个距离判定
-     * （{@link ServerLevel#getAllEntities()} 只含正在 tick 的实体，
-     * 区块必然已加载，原 hasChunkAt 检查可省）。
+     * 遍历服务端实体表而不是分区盒查询：450 格半径的 {@code getEntitiesOfClass} 要遍历数万个实体分区（~75k 次分区查表），而实体表只有百级数量，大范围索敌必须走实体表 + 逐个距离
+     * 判定（{@link ServerLevel#getAllEntities()} 只含正在 tick 的实体，区块必然已加载，原 hasChunkAt 检查可省）。
      */
     private int findTarget(ServerLevel level) {
         if (!this.scanCached) {
@@ -269,20 +255,17 @@ public class RamMk49BlockEntity extends BlockEntity implements GeoBlockEntity, C
     }
 
     /**
-     * 目标判定：<b>只识别本模组的载具/装备</b>（J-20、F-14、AH-64、B-2、TEL 发射车、
-     * Type 1130 近防炮），不再把原版怪物、玩家或其他实体当作目标。
+     * 目标判定：只识别本模组的载具/装备（J-20、F-14、AH-64、B-2、TEL 发射车、Type 1130 近防炮），不再把原版怪物、玩家或其他实体当作目标。
      *
-     * <p><b>残骸不算目标</b>：载具被击毁后不立即移除，而是进入 WreckFx 残骸燃烧
-     * 15 s 后才爆炸移除——期间实体仍然存活（{@code isRemoved()} 为 false），
-     * 不在此排除的话 RAM 会对着燃烧残骸继续开火（2026-11-28 用户反馈）。
+     * 残骸不算目标：载具被击毁后不立即移除，而是进入 WreckFx 残骸燃烧 15 s 后才爆炸移除，期间实体仍然存活（{@code isRemoved()} 为 false），不在此排除的话 RAM 会对着燃烧残骸继
+     * 续开火。
      *
-     * <p>注意 {@link J20Entity} / {@link F14Entity} 直接继承 {@code Entity}，
-     * 不是 {@link AbstractAircraftEntity} 的子类，必须单独列出。
+     * 注意 {@link J20Entity} / {@link F14Entity} 直接继承 {@code Entity}，不是 {@link AbstractAircraftEntity} 的子类，必须单独列出。
      */
     private boolean isEnemy(Entity e) {
-        // ⚠️ F-22 与 J-20 / F-14 一样是纯 Entity（不是 AbstractAircraftEntity 子类）。
-        //    2026-11-28 补过 J-20 / F-14，2026-12-11 补上 F-22 —— 这类清单已收进
-        //    CombatTargets，以后加机型只改那一处。
+        // F-22 与 J-20 / F-14 一样是纯 Entity（不是 AbstractAircraftEntity 子类）。
+        // 2026-11-28 补过 J-20 / F-14，2026-12-11 补上 F-22，这类清单已收进
+        // CombatTargets，以后加机型只改那一处。
         if (!(e instanceof J20Entity || e instanceof F14Entity || e instanceof F22Entity
                 || e instanceof AbstractAircraftEntity
                 || e instanceof TelLauncherEntity || e instanceof Type1130Entity)) {
@@ -294,8 +277,8 @@ public class RamMk49BlockEntity extends BlockEntity implements GeoBlockEntity, C
     /** 手动模式：向附近玩家发可点击的授权提示。 */
     private void noticePlayers(ServerLevel level, Entity target) {
         BlockPos pos = this.worldPosition;
-        // ⛔ 必须传三个整数坐标，不能传 BlockPos.asLong()：/ram confirm 的参数是
-        //    BlockPosArgument（x y z），打包后的 long 会被当成单个非法整数。
+        // 必须传三个整数坐标，不能传 BlockPos.asLong()：/ram confirm 的参数是
+        // BlockPosArgument（x y z），打包后的 long 会被当成单个非法整数。
         String command = "/ram confirm " + pos.getX() + " " + pos.getY() + " " + pos.getZ();
         Component message = Component.literal("[RAM Mk 49] 发现敌目标：")
                 .append(target.getDisplayName())
@@ -314,8 +297,10 @@ public class RamMk49BlockEntity extends BlockEntity implements GeoBlockEntity, C
         }
     }
 
-    /** 发射一发：消耗一个弹槽，生成带制导的机载导弹实体。
-     *  @return {@code false} = 弹仓已空（调用方据此中止当前齐射轮次） */
+    /**
+     * 发射一发：消耗一个弹槽，生成带制导的机载导弹实体。
+     * @return {@code false} = 弹仓已空（调用方据此中止当前齐射轮次）
+     */
     private boolean fire(ServerLevel level, Entity target) {
         int slot = firstAmmoSlot();
         if (slot < 0) {
@@ -385,9 +370,7 @@ public class RamMk49BlockEntity extends BlockEntity implements GeoBlockEntity, C
 
     /**
      * 每渲染帧按当前目标的实时位置更新炮塔瞄准角（弧度）。
-     *
-     * @return {@code true} = 正在瞄准目标（渲染器应覆盖 {@code Traverse} 骨骼）；
-     *         {@code false} = 没有目标（渲染器不覆盖，让 {@code traverse} 动画继续扫描）
+     * @return {@code true} = 正在瞄准目标（渲染器应覆盖 {@code Traverse} 骨骼）； {@code false} = 没有目标（渲染器不覆盖，让 {@code traverse} 动画继续扫描）
      */
     public boolean updateRenderAim(float partialTick) {
         Entity target = this.level != null && this.targetId >= 0
@@ -533,12 +516,12 @@ public class RamMk49BlockEntity extends BlockEntity implements GeoBlockEntity, C
         if (tag.contains("Target")) {
             this.targetId = tag.getInt("Target");
         }
-        // ⚠️ 以下三项只在**落盘标签**里出现（{@link #getUpdateTag()} 只写 Target）。
+        // 以下三项只在落盘标签里出现（{@link #getUpdateTag()} 只写 Target）。
         // 无条件执行会把客户端状态清掉：
-        //   · items：方块更新包每来一次就把界面上 60 个弹槽清空，且 menu 的
-        //     broadcastChanges 认为「服务端没变」不会补发 → 开着界面索敌成功后
-        //     弹仓全空、只有关掉重开才恢复（2026-12-06 复查）；
-        //   · mode / confirmTicks：同理被重置成自动模式。
+        // · items：方块更新包每来一次就把界面上 60 个弹槽清空，且 menu 的
+        // broadcastChanges 认为「服务端没变」不会补发 → 开着界面索敌成功后
+        // 弹仓全空、只有关掉重开才恢复；
+        // · mode / confirmTicks：同理被重置成自动模式。
         if (tag.contains("Items")) {
             this.items.clear();
             ContainerHelper.loadAllItems(tag, this.items);

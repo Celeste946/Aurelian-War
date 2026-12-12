@@ -12,21 +12,14 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * <b>武器表现事件总线</b>（服务端）：弹着 / 常规弹爆炸 / 炮口焰统一从这里入队，
- * 每 tick 末按玩家距离过滤后<b>合成一个</b> {@link WeaponFxPayload} 发出。
+ * 武器表现事件总线（服务端）：弹着 / 常规弹爆炸 / 炮口焰统一从这里入队，每 tick 末按玩家距离过滤后合成一个 {@link WeaponFxPayload} 发出。
  *
- * <h2>为什么需要它</h2>
- * 服务端粒子有两个硬限：{@code sendParticles} 只发给 32 格内的玩家，
- * {@code explode} 的爆炸包只发给 64 格内的玩家。机炮射程 960 格、近防炮 180 格、
- * 空空弹常在几百格外命中 —— 旧实现里这些事件在画面上根本不存在。
- * 事件包不受这两个半径限制（范围由本类按特效类型自行门控），且每 tick 只发一个包。
+ * 服务端粒子有两个硬限：{@code sendParticles} 只发给 32 格内的玩家，{@code explode} 的爆炸包只发给 64 格内的玩家。机炮射程 960 格、近防炮 180 格、空空弹常在几百格外命中，旧实现里
+ * 这些事件在画面上根本不存在。事件包不受这两个半径限制（范围由本类按特效类型自行门控），且每 tick 只发一个包。
  *
- * <h2>为什么按玩家过滤而不是全局广播</h2>
- * 机炮 20 发/秒 × 40 tick 寿命 = 同时 800 发在飞，全局广播会把包量放大到每个玩家。
- * 这里对每条事件只发给「在该类型可见范围内」的玩家，客户端再按距离做 LOD。
+ * 机炮 20 发/秒 × 40 tick 寿命 = 同时 800 发在飞，全局广播会把包量放大到每个玩家。这里对每条事件只发给「在该类型可见范围内」的玩家，客户端再按距离做 LOD。
  *
- * <p>⛔ 只在服务端主线程调用（{@code queue*} 由实体 tick / 弹道列表调用，
- * {@code flush} 由 {@code END_WORLD_TICK} 调用）。
+ * 只在服务端主线程调用（{@code queue*} 由实体 tick / 弹道列表调用，{@code flush} 由 {@code END_WORLD_TICK} 调用）。
  */
 public final class WeaponFxBus {
 
@@ -60,9 +53,8 @@ public final class WeaponFxBus {
 
     /**
      * 子弹弹着。
-     *
-     * @param at      命中点（世界坐标）
-     * @param normal  命中面法线（单位向量）
+     * @param at 命中点（世界坐标）
+     * @param normal 命中面法线（单位向量）
      * @param surface 表面类 id（{@code ImpactSurface} 的 byte 值）
      * @param caliber 口径系数（1.0 = 20mm，1.5 = 30mm）
      */
@@ -76,11 +68,10 @@ public final class WeaponFxBus {
 
     /**
      * 常规弹爆炸。
-     *
-     * @param at     爆心
-     * @param dir    弹道来向（单位向量；未知时传 {@link Vec3#UP}）
+     * @param at 爆心
+     * @param dir 弹道来向（单位向量；未知时传 {@link Vec3#UP}）
      * @param ground true = 地爆（撞方块/地面），false = 空爆（命中实体 / 近炸）
-     * @param power  爆炸威力（与 {@code sl.explode} 的 power 同值）
+     * @param power 爆炸威力（与 {@code sl.explode} 的 power 同值）
      */
     public static void queueDetonation(ServerLevel level, Vec3 at, Vec3 dir,
                                        boolean ground, float power) {
@@ -94,9 +85,8 @@ public final class WeaponFxBus {
 
     /**
      * 炮口焰。
-     *
-     * @param muzzle  炮口世界坐标
-     * @param dir     炮管指向（单位向量）
+     * @param muzzle 炮口世界坐标
+     * @param dir 炮管指向（单位向量）
      * @param caliber 口径系数（1.0 = 20mm，1.5 = 30mm）
      */
     public static void queueMuzzle(ServerLevel level, Vec3 muzzle, Vec3 dir, float caliber) {
@@ -108,9 +98,8 @@ public final class WeaponFxBus {
 
     /**
      * 载具残骸事件（击毁瞬间 / 二次爆燃 / 收尾爆炸）。
-     *
-     * @param at    爆心（世界坐标）
-     * @param dir   撞击来向（单位向量；{@link Vec3#ZERO} 表示无方向，客户端自行兜底）
+     * @param at 爆心（世界坐标）
+     * @param dir 撞击来向（单位向量；{@link Vec3#ZERO} 表示无方向，客户端自行兜底）
      * @param phase {@link #WRECK_BURST} / {@link #WRECK_POP} / {@link #WRECK_FINALE}
      * @param scale 机体半翼展（格）：客户端按它缩放火球、冲击环与焦痕
      */

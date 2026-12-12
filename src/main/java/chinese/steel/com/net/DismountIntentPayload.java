@@ -6,24 +6,19 @@ import net.fabricmc.fabric.api.networking.v1.PacketType;
 import net.minecraft.network.FriendlyByteBuf;
 
 /**
- * 客户端 → 服务端：<b>飞机离机意图</b>（DismountIntent）。
+ * 客户端 → 服务端：飞机离机意图（DismountIntent）。
  *
- * <p>客户端只表达「我要离机 / 我要弹射」以及自己看到的机体末态，
- * <b>不计算也不提交下机落点</b>。落点由服务端 {@code AircraftDismount}
- * 按机体四元数姿态搜索、做碰撞与安全性检查后决定。
+ * 客户端只表达「我要离机 / 我要弹射」以及自己看到的机体末态，不计算也不提交下机落点。落点由服务端 {@code AircraftDismount} 按机体四元数姿态搜索、做碰撞与安全性检查后决定。
  *
- * <p>携带机体位置/速度/姿态是为了消除「服务端副本慢 1 tick」：
- * 服务端先按校验距离采纳这份末态，再从玩家看到的最后一帧与同一姿态开始无人物理，
- * 避免下机瞬间机体回弹或带着旧姿态翻筋斗。
+ * 携带机体位置/速度/姿态是为了消除「服务端副本慢 1 tick」：服务端先按校验距离采纳这份末态，再从玩家看到的最后一帧与同一姿态开始无人物理，避免下机瞬间机体回弹或带着旧姿态翻筋斗。
  *
- * <p>报文体：
- * <pre>
+ * 报文体：
+ *
  *   varint entityId
  *   boolean eject       true = 弹射（沿机体局部 UP 抛出）
  *   double x, y, z      客户端看到的机体当前位置
  *   double vx, vy, vz   客户端看到的机体当前速度
  *   float qx, qy, qz, qw 客户端看到的机体姿态四元数
- * </pre>
  */
 public record DismountIntentPayload(int entityId, boolean eject,
                                     double x, double y, double z,

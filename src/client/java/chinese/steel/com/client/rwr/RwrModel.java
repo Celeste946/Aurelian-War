@@ -15,21 +15,16 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * RWR 的客户端门面：扫描实体 → 组装 {@link RwrContact} → 喂给 {@link RwrTracker}
- * → 对外暴露 {@link RwrState}，并在"威胁解除"那一 tick 播一次解除音。
+ * RWR 的客户端门面：扫描实体 → 组装 {@link RwrContact} → 喂给 {@link RwrTracker} → 对外暴露 {@link RwrState}，并在"威胁解除"那一 tick 播一次解除音。
  *
- * <h2>为什么在客户端推导，而不是等服务端下发</h2>
- * 辐射源信息（谁在照射、什么类型、多远）全部来自客户端已经同步的实体状态，
- * 服务端再发一遍只是重复带宽。
+ * 辐射源信息（谁在照射、什么类型、多远）全部来自客户端已经同步的实体状态，服务端再发一遍只是重复带宽。
  *
- * <p>2026-11-14：原先并存的「服务端推送 {@code RadarWarningPayload} → RadarWarningHud」
- * 那条链已整体退役（只服务 J-20、且不含等级判定）。现在 RWR 只有这一条链路，
- * 显示与声音同源，避免两套系统各说一套。
+ * 2026-11-14：原先并存的「服务端推送 {@code RadarWarningPayload} → RadarWarningHud」那条链已整体退役（只服务 J-20、且不含等级判定）。现在 RWR 只有这一条链路，显示与声音同源，避
+ * 免两套系统各说一套。
  *
- * <h2>每 tick 更新一次，HUD 每帧只读</h2>
- * HUD 每秒渲染 60~150 帧，但威胁等级是 tick 级状态。若在渲染回调里推进状态机，
- * 帧率越高去抖计时越快，同一个雷达在不同机器上会有不同的告警节奏。
- * 因此这里挂在 {@code END_CLIENT_TICK}（实体位置已更新完），HUD 只读快照。
+ * 每 tick 更新一次，HUD 每帧只读
+ * HUD 每秒渲染 60~150 帧，但威胁等级是 tick 级状态。若在渲染回调里推进状态机，帧率越高去抖计时越快，同一个雷达在不同机器上会有不同的告警节奏。因此这里挂在 {@code END_CLIENT_TICK}
+ * （实体位置已更新完），HUD 只读快照。
  */
 public final class RwrModel {
 
@@ -39,8 +34,7 @@ public final class RwrModel {
     /**
      * 各类源的等效发射功率（不是目标 RCS）。
      *
-     * <p>地面火控雷达 > 机载雷达 > 导弹导引头 —— 这个排序决定了同一距离下
-     * 谁先越过 LOCK 门槛。
+     * 地面火控雷达 > 机载雷达 > 导弹导引头，这个排序决定了同一距离下谁先越过 LOCK 门槛。
      */
     private static final float SIG_AIRCRAFT_RADAR = 0.85F;
     private static final float SIG_GROUND_FIRE_CONTROL = 1.00F;
@@ -140,7 +134,6 @@ public final class RwrModel {
 
     /**
      * 判级：这个实体对本机是否构成照射，以及属于哪一类。
-     *
      * @return {@code null} 表示不构成威胁（自己打出去的弹、无人驾驶的飞机等）
      */
     private static RwrContact.Kind kindOf(Entity e, LocalPlayer player, Entity ship) {
@@ -165,7 +158,7 @@ public final class RwrModel {
                 return null;
             }
             // 机载雷达只照机头前方：偏出 ±30° 照不到本机，不该上报。
-            // 在锥内且波束钉得很紧（±8°）时视为火控跟踪 —— 能否进一步升到 LOCK
+            // 在锥内且波束钉得很紧（±8°）时视为火控跟踪，能否进一步升到 LOCK
             // 交给 RwrTracker 的强度门槛（0.40 ≈ 190 格）+ dwell，不在这里判。
             //
             // 为什么用几何推断而不是读对方的锁定目标：对方的 lock 状态在服务端，
@@ -183,8 +176,7 @@ public final class RwrModel {
     /**
      * 该弹是否正在朝 {@code player} 导引。
      *
-     * <p>客户端看不到 {@code targetId}（服务端专用，避免两侧制导分叉），因此用
-     * 弹速方向与"弹→本机"视线的夹角判定。夹角 &lt; 20° 认为已进入比例导引。
+     * 客户端看不到 {@code targetId}（服务端专用，避免两侧制导分叉），因此用弹速方向与"弹→本机"视线的夹角判定。夹角 &lt; 20° 认为已进入比例导引。
      */
     private static boolean guidingOn(AircraftMissileEntity missile, LocalPlayer player) {
         Vec3 to = player.position().subtract(missile.position());

@@ -7,16 +7,13 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * <b>实体命中判定入口</b>：OBB 目标走有向盒，其它目标继续走原版 AABB。
+ * 实体命中判定入口：OBB 目标走有向盒，其它目标继续走原版 AABB。
  *
- * <p>所有本模组的弹丸（机炮实体弹、近防炮实体弹、空空导弹、航空火箭弹、
- * AH-64 机炮）都调这里，保证「打飞机用 OBB、打生物/导弹用 AABB」只有一套实现。
+ * 所有本模组的弹丸（机炮实体弹、近防炮实体弹、空空导弹、航空火箭弹、AH-64 机炮）都调这里，保证「打飞机用 OBB、打生物/导弹用 AABB」只有一套实现。
  *
- * <h2>查询盒为什么必须外扩 {@link #QUERY_MARGIN}</h2>
- * 飞机实体的原版 AABB 只有 5×2.8×5，而 OBB 的翼尖/机头在原点 7 格外。
- * 如果弹丸只用 {@code new AABB(from,to).inflate(0.5)} 去 {@code getEntities}，
- * 从翼尖旁边擦过的弹丸根本不会把飞机列进候选 —— OBB 再准也没机会参与判定。
- * 8 格 = F-14 翼尖/机尾到实体原点的最大半径（≈7.6）+ 余量。
+ * 查询盒为什么必须外扩 {@link #QUERY_MARGIN}
+ * 飞机实体的原版 AABB 只有 5×2.8×5，而 OBB 的翼尖/机头在原点 7 格外。如果弹丸只用 {@code new AABB(from,to).inflate(0.5)} 去 {@code getEntities}，从翼尖旁边擦过的弹丸根本不会
+ * 把飞机列进候选，OBB 再准也没机会参与判定。8 格 = F-14 翼尖/机尾到实体原点的最大半径（≈7.6）+ 余量。
  */
 public final class ObbHitbox {
 
@@ -25,7 +22,6 @@ public final class ObbHitbox {
 
     /**
      * 线段 {@code [from, to]} 是否命中目标，返回最近命中点。
-     *
      * @param inflate 命中面外扩（格）：弹径/引信余量；对 OBB 与 AABB 一致处理
      * @return 世界命中点；未命中返回 {@code null}
      */

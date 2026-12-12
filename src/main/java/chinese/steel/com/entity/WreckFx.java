@@ -14,35 +14,22 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * <b>载具残骸燃烧演出（服务端计时 + 事件驱动）</b> —— 被摧毁后不立即移除模型，
- * 而是原地燃烧一段时间，末段爆炸收尾并移除。
+ * 载具残骸燃烧演出（服务端计时 + 事件驱动），被摧毁后不立即移除模型，而是原地燃烧一段时间，末段爆炸收尾并移除。
  *
- * <h2>四段式时间轴（2026-12-11 重构）</h2>
- * <table border="1">
- *   <tr><th>段</th><th>进度</th><th>服务端动作</th><th>客户端表现</th></tr>
- *   <tr><td>① 撞击瞬间</td><td>t=0</td><td>弹射乘员、清零速度、关重力、无敌；发
- *       {@code CRASH_BURST} 事件 + 定距爆炸声</td><td>火球 / 冲击尘环 / 烧红金属碎块 /
- *       焦痕 / 镜头震动</td></tr>
- *   <tr><td>② 火势蔓延</td><td>0~2 s</td><td>无（客户端按本地首帧推进）</td>
- *       <td>火焰从撞击点向外铺满机体、焦黑与破洞从机身中部扩散</td></tr>
- *   <tr><td>③ 稳定燃烧</td><td>2 s ~ 75%</td><td>每 25 tick 火焰环境音；进度 22%/42%/62%
- *       各触发一次 {@code CRASH_POP} 二次爆燃</td><td>分区火床 + 烟柱 + 余烬</td></tr>
- *   <tr><td>④ 衰减收尾</td><td>75% ~ 100%</td><td>末刻发 {@code CRASH_FINALE} + 爆炸声，
- *       随后 {@code discard()}</td><td>火势收小、烟变浓、终爆火球 + 焦痕</td></tr>
- * </table>
+ * 四段式时间轴
  *
- * <h2>燃烧时长按机型缩放</h2>
- * 战斗机 20 s、直升机 15 s、B-2 30 s、地面载具 20 s（{@link #burnTicks(Entity)}）。
- * 大机体烧得久，收尾爆炸也更晚 —— 这是「被击毁」的叙事节奏，不是纯装饰。
+ * - ① 撞击瞬间，t=0，弹射乘员、清零速度、关重力、无敌；发 {@code CRASH_BURST} 事件 + 定距爆炸声，火球 / 冲击尘环 / 烧红金属碎块 / 焦痕 / 镜头震动
+ * - ② 火势蔓延，0~2 s，无（客户端按本地首帧推进），火焰从撞击点向外铺满机体、焦黑与破洞从机身中部扩散
+ * - ③ 稳定燃烧，2 s ~ 75%，每 25 tick 火焰环境音；进度 22%/42%/62% 各触发一次 {@code CRASH_POP} 二次爆燃，分区火床 + 烟柱 + 余烬
+ * - ④ 衰减收尾，75% ~ 100%，末刻发 {@code CRASH_FINALE} + 爆炸声，随后 {@code discard()}，火势收小、烟变浓、终爆火球 + 焦痕
  *
- * <h2>为什么表现走事件包</h2>
- * {@code ServerLevel.sendParticles} 只发给 32 格内的玩家，{@code explode} 的爆炸包只发给
- * 64 格内 —— 而玩家常在几百格外目击坠机。{@link WeaponFxBus} 按 512 格广播「发生了什么」，
+ * 燃烧时长按机型缩放
+ * 战斗机 20 s、直升机 15 s、B-2 30 s、地面载具 20 s（{@link #burnTicks(Entity)}）。大机体烧得久，收尾爆炸也更晚，这是「被击毁」的叙事节奏，不是纯装饰。
+ *
+ * {@code ServerLevel.sendParticles} 只发给 32 格内的玩家，{@code explode} 的爆炸包只发给 64 格内，而玩家常在几百格外目击坠机。{@link WeaponFxBus} 按 512 格广播「发生了什么」，
  * 客户端自行决定演出等级（见 {@code AircraftCrashFx}）。
  *
- * <h2>为什么残骸状态表是服务端私有的</h2>
- * 计时与二次爆燃由服务端权威推进；客户端只看同步血量（{@link #isWrecked}）与本地首帧时刻，
- * 不需要新同步槽，也不会破坏现有协议。
+ * 计时与二次爆燃由服务端权威推进；客户端只看同步血量（{@link #isWrecked}）与本地首帧时刻，不需要新同步槽，也不会破坏现有协议。
  */
 public final class WreckFx {
 
@@ -53,10 +40,8 @@ public final class WreckFx {
     private static final float[] POP_AT = {0.22F, 0.42F, 0.62F};
 
     /**
-     * 定距爆炸声：{@code getRange(volume)} 对 {@code createVariableRangeEvent} 返回
-     * {@code 16×volume}，{@code ServerLevel.playSound} 用它决定广播半径 —— 原版
-     * {@code GENERIC_EXPLODE} 即使用 volume 4.0 也只广播 64 格，几百格外的目击者听不到。
-     * 这里用同一个 sound id 建一个定距事件，广播半径与射程对齐。
+     * 定距爆炸声：{@code getRange(volume)} 对 {@code createVariableRangeEvent} 返回 {@code 16×volume}，{@code ServerLevel.playSound} 用它决定广播半径，原版
+     * {@code GENERIC_EXPLODE} 即使用 volume 4.0 也只广播 64 格，几百格外的目击者听不到。这里用同一个 sound id 建一个定距事件，广播半径与射程对齐。
      */
     private static final SoundEvent BOOM =
             SoundEvent.createFixedRangeEvent(
@@ -78,7 +63,7 @@ public final class WreckFx {
 
     /** 载具是否已经进入残骸状态（服务端残骸计时中，或同步血量 ≤ 0）。 */
     public static boolean isWrecked(Entity vehicle) {
-        // 服务端：以残骸计时表为准 —— 即使中途被维修回血，也必须烧完再爆炸。
+        // 服务端：以残骸计时表为准，即使中途被维修回血，也必须烧完再爆炸。
         // 客户端用不到这张表（服务端/客户端实体不是同一对象），只看同步血量。
         if (!vehicle.level().isClientSide && WRECKS.containsKey(vehicle)) {
             return true;
@@ -110,9 +95,7 @@ public final class WreckFx {
     /**
      * 开始残骸燃烧（服务端调用；幂等）。
      *
-     * <p>调用方负责把血量打到 0 / 弹射提示；这里统一兜底：
-     * J-20 / F-14 / F-22 的致命撞击路径可能还没扣血，由
-     * {@code markWreckedForFx()} 同步归零并熄油门/加力。
+     * 调用方负责把血量打到 0 / 弹射提示；这里统一兜底：J-20 / F-14 / F-22 的致命撞击路径可能还没扣血，由 {@code markWreckedForFx()} 同步归零并熄油门/加力。
      */
     public static void begin(Entity vehicle) {
         if (vehicle == null || vehicle.level().isClientSide || vehicle.isRemoved()) {
@@ -130,8 +113,8 @@ public final class WreckFx {
         }
         // 弹射所有乘员（各机型 crash() 已带速度弹射，这里是空操作）
         vehicle.ejectPassengers();
-        // ⚠️ 撞击来向必须在清零速度<b>之前</b>取：清零后再读只会得到 (0,0,0)，
-        //    碎块就永远朝正上方飞（2026-12-11 自查发现）。
+        // 撞击来向必须在清零速度之前取：清零后再读只会得到 (0,0,0)，
+        // 碎块就永远朝正上方飞。
         Vec3 dir = impactDir(vehicle);
         vehicle.setDeltaMovement(Vec3.ZERO);
         vehicle.setNoGravity(true);
@@ -242,12 +225,10 @@ public final class WreckFx {
     }
 
     /**
-     * 燃烧范围半径（格）：<b>机体半翼展</b>，不是半宽。
+     * 燃烧范围半径（格）：机体半翼展，不是半宽。
      *
-     * <p>2026-12-11 校正：旧值里 F-22 走 {@code getBbWidth()*0.5} 兜底，而实体 hitbox
-     * 只有 5.5 宽、真实翼展 14 —— 火焰只覆盖机身中线 2.75 格，机翼外侧 4 格不着火；
-     * B-2 的 8 格也不到 11 格半翼展。下面的常量直接来自烘焙网格包围盒
-     * （{@code entity/*_mesh.json} 的顶点统计），改模型时必须同步。
+     * 2026-12-11 校正：旧值里 F-22 走 {@code getBbWidth()*0.5} 兜底，而实体 hitbox 只有 5.5 宽、真实翼展 14，火焰只覆盖机身中线 2.75 格，机翼外侧 4 格不着火；B-2 的 8 格也
+     * 不到 11 格半翼展。下面的常量直接来自烘焙网格包围盒（{@code entity/*_mesh.json} 的顶点统计），改模型时必须同步。
      */
     public static float burnRadius(Entity vehicle) {
         if (vehicle instanceof F22Entity) {
@@ -280,7 +261,7 @@ public final class WreckFx {
     /**
      * 燃烧高度（格）：从载具原点到机体上缘（含垂尾）。
      *
-     * <p>旧值统一 2.2 格，而 F-22 网格高 5.35、AH-64 3.76 —— 垂尾与旋翼根本不在火里。
+     * 旧值统一 2.2 格，而 F-22 网格高 5.35、AH-64 3.76，垂尾与旋翼根本不在火里。
      */
     public static float burnHeight(Entity vehicle) {
         if (vehicle instanceof F22Entity) {

@@ -10,14 +10,12 @@ import org.jetbrains.annotations.Nullable;
 /**
  * 载具残骸燃烧烟柱的自研核心着色器注册（与 {@link WreckFireShaders} 同一套路）。
  *
- * <p>程序资源：
- * <pre>
+ * 程序资源：
+ *
  *   assets/chinas-heavy-duty-steel-vehicles/shaders/core/wreck_smoke.json
  *   assets/chinas-heavy-duty-steel-vehicles/shaders/core/wreck_smoke.vsh / .fsh
- * </pre>
  *
- * <p>顶点格式 {@code NEW_ENTITY}；片元完全程序化（FBM 翻滚 + 年龄色阶 + alpha 混合）。
- * 程序未加载时 {@link WreckSmokeFx} 直接跳过绘制，不会崩渲染线程。
+ * 顶点格式 {@code NEW_ENTITY}；片元完全程序化（FBM 翻滚 + 年龄色阶 + alpha 混合）。程序未加载时 {@link WreckSmokeFx} 直接跳过绘制，不会崩渲染线程。
  */
 public final class WreckSmokeShaders {
 

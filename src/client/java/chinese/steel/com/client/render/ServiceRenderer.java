@@ -24,20 +24,14 @@ import org.joml.Matrix4f;
 /**
  * 燃油泵 / 供电方块的“工作态”渲染。
  *
- * <p>管道不再是一串悬浮小方块，而是：
- * <ul>
- *   <li>从方块<b>正面</b>（按 {@code facing}）的接口出发，先沿法线出一段再弯；</li>
- *   <li>用<b>三次贝塞尔</b>接到载具侧面（{@code servicePort()} 再沿水平方向推出
- *       {@code serviceHullRadius()}，落在蒙皮/装甲表面）；</li>
- *   <li>每一段按切线方向旋转成<b>连续的方管</b>，段间有 0.012 重叠，端头各加一个法兰，
- *       法兰一半埋进方块/机身，保证接缝贴合；</li>
- *   <li>纹理为自定义 32×32 枪灰软管（`pipe.png`），不再使用原版材质。</li>
- * </ul>
+ * 管道不再是一串悬浮小方块，而是：
+ * - 从方块正面（按 {@code facing}）的接口出发，先沿法线出一段再弯；
+ * - 用三次贝塞尔接到载具侧面（{@code servicePort()} 再沿水平方向推出 {@code serviceHullRadius()}，落在蒙皮/装甲表面）；
+ * - 每一段按切线方向旋转成连续的方管，段间有 0.012 重叠，端头各加一个法兰，法兰一半埋进方块/机身，保证接缝贴合；
+ * - 纹理为自定义 32×32 枪灰软管（`pipe.png`），不再使用原版材质。
  *
- * <p>⚠️ <b>坐标系</b>：{@code BlockEntityRenderer} 的 pose 已经平移到方块原点，
- * 所有顶点都必须是<b>相对方块</b>的坐标。目标的 {@code servicePort()} 是世界坐标，
- * 必须先减掉 {@code be.getBlockPos()} —— 漏掉这一步软管末端会落到
- * {@code (方块坐标 + 实体坐标)}，离原点越远偏得越离谱（截图里那根伸向天边的黑杆）。
+ * 坐标系：{@code BlockEntityRenderer} 的 pose 已经平移到方块原点，所有顶点都必须是相对方块的坐标。目标的 {@code servicePort()} 是世界坐标，必须先减掉 {@code be.getBlockPos()}
+ * ，漏掉这一步软管末端会落到 {@code (方块坐标 + 实体坐标)}，离原点越远偏得越离谱（截图里那根伸向天边的黑杆）。
  */
 public class ServiceRenderer<T extends BlockEntity> implements BlockEntityRenderer<T> {
 
@@ -48,8 +42,7 @@ public class ServiceRenderer<T extends BlockEntity> implements BlockEntityRender
     /**
      * 软管最长能拉多长（格）。
      *
-     * <p>目标可以由管道网络送达（管口 6 格内），所以这里给得比直连半径宽；
-     * 它的作用是<b>兜底</b>：任何坐标算错都不该再表现成一根伸向天边的黑线。
+     * 目标可以由管道网络送达（管口 6 格内），所以这里给得比直连半径宽；它的作用是兜底：任何坐标算错都不该再表现成一根伸向天边的黑线。
      */
     private static final double MAX_SPAN = 24.0D;
 
@@ -78,9 +71,9 @@ public class ServiceRenderer<T extends BlockEntity> implements BlockEntityRender
         Vec3 start = new Vec3(0.5D + facing.getStepX() * 0.45D, 0.50D,
                 0.5D + facing.getStepZ() * 0.45D);
 
-        // ⚠️ BER 的 pose 已经平移到方块原点：这里必须用「相对方块」的坐标。
-        //    直接拿实体的世界坐标当局部坐标用，末端会落在 (方块坐标 + 实体坐标) ——
-        //    离原点越远偏得越离谱，表现为一根从泵口伸向天边的黑色长杆。
+        // BER 的 pose 已经平移到方块原点：这里必须用「相对方块」的坐标。
+        // 直接拿实体的世界坐标当局部坐标用，末端会落在 (方块坐标 + 实体坐标)，
+        // 离原点越远偏得越离谱，表现为一根从泵口伸向天边的黑色长杆。
         BlockPos origin = be.getBlockPos();
         Vec3 port = service.servicePort().subtract(origin.getX(), origin.getY(), origin.getZ());
 

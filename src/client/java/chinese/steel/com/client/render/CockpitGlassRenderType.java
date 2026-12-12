@@ -10,24 +10,16 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.function.Function;
 
 /**
- * <b>座舱玻璃专用 RenderType</b>：着色/剔除与 {@code entityTranslucentCull} 完全一致，
- * 唯一区别是<b>不写深度</b>（{@code COLOR_WRITE}）。
+ * 座舱玻璃专用 RenderType：着色/剔除与 {@code entityTranslucentCull} 完全一致，唯一区别是不写深度（{@code COLOR_WRITE}）。
  *
- * <h2>为什么必须去掉深度写入</h2>
- * 原版半透明实体类型（{@code entityTranslucentCull}）默认写深度。F-14 的座舱盖是
- * 双层壳：从舱内看，<b>内层玻璃是正面</b>（背面剔除剔不掉它），投影后覆盖约 53%
- * 的前向视野。它一旦写入深度，所有在它之后渲染的东西 —— <b>其它生物实体、粒子特效</b>
- * —— 都会在玻璃覆盖的屏幕区域被深度测试挡掉；而地形在实体之前渲染，于是只剩
- * 「能看到地形、看不到实体和特效」的怪现象（2026-11-15 实机反馈）。
+ * 原版半透明实体类型（{@code entityTranslucentCull}）默认写深度。F-14 的座舱盖是双层壳：从舱内看，内层玻璃是正面（背面剔除剔不掉它），投影后覆盖约 53% 的前向视野。它一旦写入深度，
+ * 所有在它之后渲染的东西，其它生物实体、粒子特效，都会在玻璃覆盖的屏幕区域被深度测试挡掉；而地形在实体之前渲染，于是只剩「能看到地形、看不到实体和特效」的怪现象。
  *
- * <p>玻璃本来就不该遮挡任何东西：改成只写颜色后，玻璃仍然照常按 {@code LEQUAL}
- * 深度测试被地形/机体挡住，但不再往深度缓冲写值，后续实体/粒子可以透过玻璃显示。
+ * 玻璃本来就不该遮挡任何东西：改成只写颜色后，玻璃仍然照常按 {@code LEQUAL} 深度测试被地形/机体挡住，但不再往深度缓冲写值，后续实体/粒子可以透过玻璃显示。
  *
- * <p>⚠️ 采样/混合参数沿用原版：不模糊、不 mipmap、半透明混合、背面剔除、
- * 光照贴图与 overlay 均开启 —— 只换写掩码，避免玻璃观感回归（发灰/发黑）。
+ * 采样/混合参数沿用原版：不模糊、不 mipmap、半透明混合、背面剔除、光照贴图与 overlay 均开启，只换写掩码，避免玻璃观感回归（发灰/发黑）。
  *
- * <p>继承 {@link RenderType} 是访问 {@code CompositeState} / {@code TextureStateShard}
- * 等 protected 嵌套类型的唯一通道（与 {@code NukeCloudRenderTypes} 同一做法）。
+ * 继承 {@link RenderType} 是访问 {@code CompositeState} / {@code TextureStateShard} 等 protected 嵌套类型的唯一通道（与 {@code NukeCloudRenderTypes} 同一做法）。
  */
 public final class CockpitGlassRenderType extends RenderType {
 

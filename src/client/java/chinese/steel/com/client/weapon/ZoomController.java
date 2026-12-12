@@ -1,26 +1,17 @@
 package chinese.steel.com.client.weapon;
 
 /**
- * <b>机炮模式右键缩放</b>的 FOV 倍率解算器（零 Minecraft 依赖，dt 外部注入）。
+ * 机炮模式右键缩放的 FOV 倍率解算器（零 Minecraft 依赖，dt 外部注入）。
  *
- * <h2>为什么独立成类</h2>
- * 与 {@code FreeLookSolver} 同一动机：缩放曲线是「手感」问题，必须能在
- * 不启动客户端的情况下逐帧复算（{@code tools/ZoomControllerTest}），
- * 否则只能在实机里反复试「按下去是不是够快」。
+ * 与 {@code FreeLookSolver} 同一动机：缩放曲线是「手感」问题，必须能在不启动客户端的情况下逐帧复算（{@code tools/ZoomControllerTest}），否则只能在实机里反复试「按下去是不是够快」
+ * 。
  *
- * <h2>曲线</h2>
- * <ul>
- *   <li><b>倍率</b>：{@link #ZOOM_FACTOR}=0.45 —— FOV 缩到 45%，等效 2.2× 放大。
- *       机炮打 200-400 格目标时这个倍率能看清弹着点，又不至于完全丢失周边视野；</li>
- *   <li><b>非对称时间常数</b>：按下 {@link #TAU_IN}=0.045 s（1~2 帧内到位，
- *       对准按键即刻生效）、松开 {@link #TAU_OUT}=0.075 s（略缓，避免松手瞬间
- *       视野猛地弹开）。两者都远快于座舱视角平滑（0.04~0.09 s），
- *       符合用户要求的「响应快」；</li>
- *   <li><b>帧率无关</b>：{@code k = 1 - e^(-dt/τ)}，30/144 fps 同一时间后倍率一致。</li>
- * </ul>
- *
- * <p>消费方：{@code GameRendererMixin.getFov}（乘到原版 FOV 上）与
- * {@code HudGfx.project}（HUD 符号投影必须用同一个有效 FOV，否则缩放时准星错位）。
+ * 曲线
+ * - 倍率：{@link #ZOOM_FACTOR}=0.45，FOV 缩到 45%，等效 2.2× 放大。机炮打 200-400 格目标时这个倍率能看清弹着点，又不至于完全丢失周边视野；
+ * - 非对称时间常数：按下 {@link #TAU_IN}=0.045 s（1~2 帧内到位，对准按键即刻生效）、松开 {@link #TAU_OUT}=0.075 s（略缓，避免松手瞬间视野猛地弹开）。两者都远快于座舱视角平滑（
+ * 0.04~0.09 s），符合用户要求的「响应快」；
+ * - 帧率无关：{@code k = 1 - e^(-dt/τ)}，30/144 fps 同一时间后倍率一致。
+ * 消费方：{@code GameRendererMixin.getFov}（乘到原版 FOV 上）与 {@code HudGfx.project}（HUD 符号投影必须用同一个有效 FOV，否则缩放时准星错位）。
  */
 public final class ZoomController {
 

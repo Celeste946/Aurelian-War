@@ -4,27 +4,17 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * <b>J-20 开火沉浸反馈</b>（对齐主包 {@code F16bCannonFeedback} 的设计语言：
- * 座舱抖动 + 屏幕冲击，本地零延迟，纯客户端）。
+ * J-20 开火沉浸反馈。
  *
- * <h2>模型</h2>
- * <ul>
- *   <li><b>强度冲量 + 指数衰减</b>：发射瞬间叠加冲量（PL-10 轻抛 / PL-15 重砸），
- *       幅度按 {@link #TAU} 指数衰减，帧率无关；</li>
- *   <li><b>相机位置后坐</b>：沿视线反向轻推 + 少量横向/竖向振动（{@link #cameraOffset}），
- *       由 {@code CameraMixin} 在 {@code Camera.setup} TAIL 叠加。只改相机<b>位置</b>，
- *       不改 yaw/pitch —— 弹道与锁定基准（{@code getLookVector()}）不受影响；</li>
- *   <li><b>横滚微扰</b>：±1.2° 内的低频摆动，让地平线跟着"晃一下"（屏幕冲击），
- *       由 {@code JetCockpitView} 叠加到世界 PoseStack（纯渲染）。</li>
+ * 模型
+ * - 强度冲量 + 指数衰减：发射瞬间叠加冲量（PL-10 轻抛 / PL-15 重砸），幅度按 {@link #TAU} 指数衰减，帧率无关；
+ * - 相机位置后坐：沿视线反向轻推 + 少量横向/竖向振动（{@link #cameraOffset}），由 {@code CameraMixin} 在 {@code Camera.setup} TAIL 叠加。只改相机位置，不改 yaw/pitch，弹道与锁
+ * 定基准（{@code getLookVector()}）不受影响；
+ * - 横滚微扰：±1.2° 内的低频摆动，让地平线跟着"晃一下"（屏幕冲击），由 {@code JetCockpitView} 叠加到世界 PoseStack（纯渲染）。
+ * 旧实现用 24/27/31 Hz，60 fps 下分别只有 2.5/2.2/1.9 个采样点/周期，30 fps 下不足 1.3 个，采样定理直接破产：正弦被采成随机跳变，逐帧看就是高频抖动噪声（玩家描述「不平稳、发飘」）
+ * ，而不是一次可辨识的「冲击」。9~13 Hz 在 30 fps 下仍有 2.3~2.9 点/周期，读作连续的「咚」，冲击感反而更清楚。
  *
- * <h2>为什么频率必须压到 15 Hz 以下</h2>
- * 旧实现用 24/27/31 Hz——60 fps 下分别只有 2.5/2.2/1.9 个采样点/周期，30 fps
- * 下不足 1.3 个，<b>采样定理直接破产</b>：正弦被采成随机跳变，逐帧看就是高频
- * 抖动噪声（玩家描述「不平稳、发飘」），而不是一次可辨识的「冲击」。
- * 9~13 Hz 在 30 fps 下仍有 2.3~2.9 点/周期，读作连续的「咚」，冲击感反而更清楚。
- * </ul>
- *
- * <p>逐帧推进（渲染线程独占）；{@link #trigger} 由输入 tick 调用（零延迟）。
+ * 逐帧推进（渲染线程独占）；{@link #trigger} 由输入 tick 调用（零延迟）。
  */
 public final class J20CombatShake {
 
@@ -74,12 +64,10 @@ public final class J20CombatShake {
     /**
      * 相机位置后坐偏移（世界向量）：沿视线反向退 + 轻微上抬/横向。
      *
-     * <p>与主包 {@code F16bCannonFeedback#cameraOffset} 同构：由 {@code CameraMixin} 在
-     * {@code Camera.setup} TAIL 直接加到相机位置上，<b>不改 yaw/pitch</b>，
-     * 因此弹道与锁定基准仍严格沿视线。
-     *
-     * @param look      相机视线（单位向量）
-     * @param up        相机上方向（单位向量）
+     * 与主包 {@code F16bCannonFeedback#cameraOffset} 同构：由 {@code CameraMixin} 在 {@code Camera.setup} TAIL 直接加到相机位置上，不改 yaw/pitch，因此弹道与锁定基准仍严
+     * 格沿视线。
+     * @param look 相机视线（单位向量）
+     * @param up 相机上方向（单位向量）
      * @param intensity 1 = 第一人称；第三人称建议 0.55
      */
     public static Vec3 cameraOffset(Vec3 look, Vec3 up, float intensity) {

@@ -8,8 +8,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 /**
  * 相邻存储查找：把「燃料/电力传输接口」落到方块实体上。
  *
- * <p>示例：燃油泵每 20 tick 调 {@link #fuel} 扫描六向邻居，
- * 只向储量比例更低的相邻油箱推送，避免两台泵互相来回抽。
+ * 示例：燃油泵每 20 tick 调 {@link #fuel} 扫描六向邻居，只向储量比例更低的相邻油箱推送，避免两台泵互相来回抽。
  */
 public final class StorageLookup {
 

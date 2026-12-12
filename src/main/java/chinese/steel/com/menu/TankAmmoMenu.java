@@ -18,17 +18,14 @@ import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * <b>坦克弹药架</b>：3 行箱子式容器（27 格）+ 玩家背包。
+ * 坦克弹药架：3 行箱子式容器（27 格）+ 玩家背包。
  *
- * <p>容器内容<b>就是</b>备弹：主炮备弹 = 架内炮弹总数，机枪备弹 = 架内所有弹链的
- * 剩余发数之和。开火时服务端从同一个容器里扣物品，HUD 读的是同一份数据的同步槽，
- * 因此不会出现「界面里一套、实际打另一套」。
+ * 容器内容就是备弹：主炮备弹 = 架内炮弹总数，机枪备弹 = 架内所有弹链的剩余发数之和。开火时服务端从同一个容器里扣物品，HUD 读的是同一份数据的同步槽，因此不会出现「界面里一套、实际打另
+ * 一套」。
  *
- * <p>界面背景用原版箱子纹理（{@code textures/gui/container/generic_54.png}）的
- * 上半 3 行 + 玩家背包两段拼成（见 {@code TankAmmoScreen}），不新增任何 GUI 贴图。
+ * 界面背景用原版箱子纹理（{@code textures/gui/container/generic_54.png}）的上半 3 行 + 玩家背包两段拼成（见 {@code TankAmmoScreen}），不新增任何 GUI 贴图。
  *
- * <p>槽位只收两种物品：{@link IcbmRegistry#TANK_SHELL_ITEM}（通用主炮炮弹）与
- * {@link IcbmRegistry#TANK_MG_BELT_ITEM}（12.7mm 弹链）。
+ * 槽位只收两种物品：{@link IcbmRegistry#TANK_SHELL_ITEM}（通用主炮炮弹）与 {@link IcbmRegistry#TANK_MG_BELT_ITEM}（12.7mm 弹链）。
  */
 public class TankAmmoMenu extends AbstractContainerMenu {
 

@@ -11,15 +11,12 @@ import net.minecraft.world.level.Level;
 /**
  * 客户端核爆 / 点火演出入口（服务端只发一次事件包）。
  *
- * <p>职责拆分：
- * <ul>
- *   <li><b>本类</b>：全屏闪光（白闪 → 暖色余晖）与点火/分离的小特效；</li>
- *   <li>{@link IcbmBlastFx} + {@link NukeCloudFx}：B-2 核航弹的橙色地爆蘑菇云；</li>
- *   <li>{@link IcbmAirburstFx}：洲际导弹的灰褐浓烟粒子蘑菇云。</li>
- * </ul>
+ * 职责拆分：
+ * - 本类：全屏闪光（白闪 → 暖色余晖）与点火/分离的小特效；
+ * - {@link IcbmBlastFx} + {@link NukeCloudFx}：B-2 核航弹的橙色地爆蘑菇云；
+ * - {@link IcbmAirburstFx}：洲际导弹的灰褐浓烟粒子蘑菇云。
  *
- * <p>旧版本把「一把粒子 + 一根细烟柱」写在本类里，观感零碎；现已整体迁到
- * {@link IcbmBlastFx}，这里只留屏幕级表现。
+ * 旧版本把「一把粒子 + 一根细烟柱」写在本类里，观感零碎；现已整体迁到 {@link IcbmBlastFx}，这里只留屏幕级表现。
  */
 public final class IcbmFlash {
 
@@ -84,7 +81,6 @@ public final class IcbmFlash {
 
     /**
      * 核爆：触发全屏闪光 + 分层烟云演出。
-     *
      * @param radius 核爆方块破坏半径（{@code IcbmEventPayload} 携带），用于碎块散布范围
      */
     public static void onDetonate(double x, double y, double z, float radius) {
@@ -97,8 +93,7 @@ public final class IcbmFlash {
     /**
      * 洲际导弹核爆：浓烟粒子蘑菇云（火球 → 浓烟柱 → 伞盖 → 落灰）。
      *
-     * <p>与 B-2 核航弹故意分开：B-2 走自研体积云的 {@link #onDetonate}，
-     * 这里改用大量原版烟雾粒子的 {@link IcbmAirburstFx}，更接近真实核爆的灰褐浓烟。
+     * 与 B-2 核航弹故意分开：B-2 走自研体积云的 {@link #onDetonate}，这里改用大量原版烟雾粒子的 {@link IcbmAirburstFx}，更接近真实核爆的灰褐浓烟。
      */
     public static void onIcbmDetonate(double x, double y, double z, float radius) {
         flashAge = 0;
@@ -139,11 +134,9 @@ public final class IcbmFlash {
     }
 
     /**
-     * 洲际导弹核爆的<b>双闪</b>曲线（含 tickDelta 的帧内插值，60fps 下不会只剩
-     * 「一帧白、一帧暗」的台阶）。
+     * 洲际导弹核爆的双闪曲线（含 tickDelta 的帧内插值，60fps 下不会只剩「一帧白、一帧暗」的台阶）。
      *
-     * <p>三段：第一闪（白，极亮极短）→ 暗谷（冲击波壳层遮挡，亮度掉到 1/8）
-     * → 第二闪（暖白，长尾衰减）→ 最后并入余晖。
+     * 三段：第一闪（白，极亮极短）→ 暗谷（冲击波壳层遮挡，亮度掉到 1/8） → 第二闪（暖白，长尾衰减）→ 最后并入余晖。
      */
     private static void renderIcbmFlash(GuiGraphics gg, int w, int h, float tickDelta) {
         float t = flashAge + Mth.clamp(tickDelta, 0.0F, 1.0F);

@@ -24,54 +24,34 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * <b>AH-64 武装直升机</b>（双座攻击直升机，可驾驶 / 悬停 / 机炮 / 锁定制导导弹）。
+ * AH-64 武装直升机（双座攻击直升机，可驾驶 / 悬停 / 机炮 / 锁定制导导弹）。
  *
- * <h2>飞行模型（卓越前线 {@code helicopterEngine} 同构）</h2>
- * <ul>
- *   <li><b>没有「按 W 直接前进」</b>：总距只沿旋翼轴产生升力（0..0.12 × 0.66），
- *       前进靠压机头把升力矢量倾斜出去；速度是动量，松杆不会立刻停住。</li>
- *   <li><b>总距自动配平 = 定高</b>：目标是「重力 /(升力系数 × cos俯仰 × cos滚转)」，
- *       所以压机头 32° 时总距会自动补到 0.107，<b>按 W 只前进、不升降</b>
- *       （实测掉高 &lt; 0.2 格）。松杆即定高悬停。</li>
- *   <li><b>Space 上升 / Ctrl 下降</b>：Ctrl 给的是「定高总距 × 0.70」，终端下降
- *       −0.34 格/tick（−6.8 格/s），低于硬着陆阈值 0.45，可以平稳落地；
- *       旧版把总距直接打到 0（−1.14 格/tick），一落地就判硬着陆。</li>
- *   <li><b>W 低头 −32°（前飞，巡航 1.19 格/tick ≈ 85 km/h）/ S 抬头 +10°（减速）</b>：俯仰由 W/S 直接驱动，
- *       姿态与自由视角解耦 —— 视线抬回地平线不会把机头拉平，前飞得以保持。</li>
- *   <li><b>A/D</b>：尾桨转向（40°/s）；转弯按偏航速率自动压坡度（最多 32°）；
- *       <b>鼠标</b>只管自由视角与机炮瞄准，不再绑定姿态。</li>
- *   <li><b>阻力</b>：水平 0.96 − 0.02v²（二次阻力，越快越难加速），垂直 0.95 阻尼，
- *       地面另有 0.85 摩擦 —— 悬停/侧滑/俯冲的手感差异全部来自这里。</li>
- * </ul>
+ * 飞行模型（卓越前线 {@code helicopterEngine} 同构）
+ * - 没有「按 W 直接前进」：总距只沿旋翼轴产生升力（0..0.12 × 0.66），前进靠压机头把升力矢量倾斜出去；速度是动量，松杆不会立刻停住。
+ * - 总距自动配平 = 定高：目标是「重力 /(升力系数 × cos俯仰 × cos滚转)」，所以压机头 32° 时总距会自动补到 0.107，按 W 只前进、不升降 （实测掉高 &lt; 0.2 格）。松杆即定高悬停。
+ * - Space 上升 / Ctrl 下降：Ctrl 给的是「定高总距 × 0.70」，终端下降 −0.34 格/tick（−6.8 格/s），低于硬着陆阈值 0.45，可以平稳落地；旧版把总距直接打到 0（−1.14 格/tick），一
+ * 落地就判硬着陆。
+ * - W 低头 −32°（前飞，巡航 1.19 格/tick ≈ 85 km/h）/ S 抬头 +10°（减速）：俯仰由 W/S 直接驱动，姿态与自由视角解耦，视线抬回地平线不会把机头拉平，前飞得以保持。
+ * - A/D：尾桨转向（40°/s）；转弯按偏航速率自动压坡度（最多 32°）；鼠标只管自由视角与机炮瞄准，不再绑定姿态。
+ * - 阻力：水平 0.96 − 0.02v²（二次阻力，越快越难加速），垂直 0.95 阻尼，地面另有 0.85 摩擦，悬停/侧滑/俯冲的手感差异全部来自这里。
  *
- * <h2>碰撞事件</h2>
- * <ol>
- *   <li><b>水平撞击</b>：客户端本地 {@code move()} 被挡住且速度超过 0.28 → 上报
- *       {@code ACT_IMPACT}，服务端按速度结算伤害（0.28 以下只是蹭了一下）。</li>
- *   <li><b>硬着陆</b>：下沉速度 &gt; 0.45 格/tick 触地 → 服务端自行结算（不信任客户端）。</li>
- *   <li><b>旋翼打桨</b>：旋翼盘（半径 5.52 = 4.6 × MODEL_SCALE，8 点采样）扫到方块 → 掉转速 + 结构伤害。
- *       贴着山体横飞、钻进树冠都会触发，这是直升机最典型的「碰撞事件」。</li>
- * </ol>
+ * 碰撞事件
+ * - 水平撞击：客户端本地 {@code move()} 被挡住且速度超过 0.28 → 上报 {@code ACT_IMPACT}，服务端按速度结算伤害（0.28 以下只是蹭了一下）。
+ * - 硬着陆：下沉速度 &gt; 0.45 格/tick 触地 → 服务端自行结算（不信任客户端）。
+ * - 旋翼打桨：旋翼盘（半径 5.52 = 4.6 × MODEL_SCALE，8 点采样）扫到方块 → 掉转速 + 结构伤害。贴着山体横飞、钻进树冠都会触发，这是直升机最典型的「碰撞事件」。
  *
- * <h2>武器</h2>
- * <ul>
- *   <li><b>左键</b>：M230 30mm 机炮，12 发一个点射（2 tick/发），沿驾驶员视线射击，
- *       炮塔相对机体可偏转 ±110°、俯仰 −70°~+18°；命中判定走服务端射线。</li>
- *   <li><b>右键</b>：两侧短翼各 1 发制导导弹（共 2 发/次），共 2 组。按住 [Z] 座舱锁定
- *       （30° 锥 / 300 格）后导弹追踪锁定目标；无锁定则沿驾驶员视线直射。</li>
- *   <li><b>J（热诱弹）</b>：一波 3 秒、每 4 tick 左右各投 2 枚，共 15 轮（60 枚）；
- *       弹尽 5 秒后自动补满。<b>驾驶位与武器官位都能触发</b>，共用同一份波次/冷却状态。</li>
- * </ul>
+ * 武器
+ * - 左键：M230 30mm 机炮，12 发一个点射（2 tick/发），沿驾驶员视线射击，炮塔相对机体可偏转 ±110°、俯仰 −70°~+18°；命中判定走服务端射线。
+ * - 右键：两侧短翼各 1 发制导导弹（共 2 发/次），共 2 组。按住 [Z] 座舱锁定（30° 锥 / 300 格）后导弹追踪锁定目标；无锁定则沿驾驶员视线直射。
+ * - J（热诱弹）：一波 3 秒、每 4 tick 左右各投 2 枚，共 15 轮（60 枚）；弹尽 5 秒后自动补满。驾驶位与武器官位都能触发，共用同一份波次/冷却状态。
  */
 public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
 
     /**
-     * 机体整体缩放系数：渲染模型、碰撞箱、座位/眼位、机炮与火箭发射点、
-     * 旋翼打桨半径、第三人称相机距离、阴影半径全部共用这一个系数。
+     * 机体整体缩放系数：渲染模型、碰撞箱、座位/眼位、机炮与火箭发射点、旋翼打桨半径、第三人称相机距离、阴影半径全部共用这一个系数。
      *
-     * <p>2026-11-07 用户要求「在当前大小基础继续增大一些」：取 1.20 倍后
-     * 旋翼直径 13.2 格、机身长 14.9 格、高 4.5 格（原 11 / 12.4 / 3.76）。
-     * 只改这一个常量即可整体缩放，不要在别处再写魔数。
+     * 2026-11-07 用户要求「在当前大小基础继续增大一些」：取 1.20 倍后旋翼直径 13.2 格、机身长 14.9 格、高 4.5 格（原 11 / 12.4 / 3.76）。只改这一个常量即可整体缩放，不要在别
+     * 处再写魔数。
      */
     public static final double MODEL_SCALE = 1.20D;
 
@@ -91,7 +71,7 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
     private static final float DISPLAY_POWER_MAX = 0.12F;
     /** Ctrl 下降时的总距 = 定高总距 × 该系数：终端 −0.36 格/tick，低于硬着陆阈值 0.45。 */
     private static final float DESCEND_FACTOR = 0.70F;
-    /** 总距变化速率（每 tick）：增 0.006 / 减 0.005 —— 起转 1.2 秒、收油 1.4 秒。 */
+    /** 总距变化速率（每 tick）：增 0.006 / 减 0.005，起转 1.2 秒、收油 1.4 秒。 */
     private static final float POWER_RATE_UP = 0.006F;
     private static final float POWER_RATE_DOWN = 0.005F;
     private static final double LIFT_COEFF = 0.66D;
@@ -164,8 +144,7 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
     /**
      * 热诱弹发射器挂点（模型空间，机身尾段两侧）：乘 {@link #MODEL_SCALE} 后使用。
      *
-     * <p>AH-64 的 AN/ALE-47 干扰弹发射器就在尾梁两侧，从机身中部抛放会直接穿进
-     * 短翼/火箭巢里；取 z = 3.2（机头为 −z）落在尾梁前段、水平安定面之前。
+     * AH-64 的 AN/ALE-47 干扰弹发射器就在尾梁两侧，从机身中部抛放会直接穿进短翼/火箭巢里；取 z = 3.2（机头为 −z）落在尾梁前段、水平安定面之前。
      */
     private static final double FLARE_POD_X = 0.95D;
     private static final double FLARE_POD_Y = 1.15D;
@@ -254,9 +233,7 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
     /**
      * 客户端音效读取的旋翼转速 0..1。
      *
-     * <p>与 {@link #tick()} 里驱动旋翼动画用的是同一个取值口径
-     * （本地驾驶员读本地预测值，旁观者读同步值）—— 两者若不一致，
-     * 会出现"桨叶转得快但声音慢半拍"。
+     * 与 {@link #tick()} 里驱动旋翼动画用的是同一个取值口径（本地驾驶员读本地预测值，旁观者读同步值），两者若不一致，会出现"桨叶转得快但声音慢半拍"。
      */
     public float rotorRpmForSound() {
         return this.isLocalDriver() ? this.rpmLocal : this.rpm();
@@ -308,7 +285,7 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
         // 若只乘 MODEL_SCALE，眼睛会相对盖顶下沉 (1.20−1)×1.62 ≈ 0.32 格，
         // 第一人称相机就落进不透明舱盖内部、被内壁挡住。
         // 这里把这段差值补回来，保持「眼睛 ≈ 盖顶」的原关系：
-        //   脚底 1.04 → 眼睛 2.66，盖顶 2.24×1.20 = 2.69
+        // 脚底 1.04 → 眼睛 2.66，盖顶 2.24×1.20 = 2.69
         // 第三人称看玩家像坐在座椅上（脚底比舱底高 0.32），比第一人称失效好。
         return 0.60D * MODEL_SCALE + 1.62D * (MODEL_SCALE - 1.0D);
     }
@@ -318,10 +295,7 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
     /** 座位总数：0 号 = 驾驶员（控制者），1 号 = 武器官 / 副驾驶（纯乘客）。 */
     private static final int SEAT_COUNT = 2;
 
-    /**
-     * 副驾驶座位（模型 z，座舱后段）。驾驶位在 3.75，座舱后沿在 2.4 ——
-     * 取 2.70 正好落在舱盖内、驾驶位后方，两人不会穿模。
-     */
+    /** 副驾驶座位（模型 z，座舱后段）。驾驶位在 3.75，座舱后沿在 2.4，取 2.70 正好落在舱盖内、驾驶位后方，两人不会穿模。 */
     private static final double COPILOT_SEAT_FORWARD = 2.70D;
 
     /** 副驾驶座位基准高度（模型系），比驾驶位略低，与纵列座舱的前低后高一致。 */
@@ -332,8 +306,7 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
     /**
      * 武器官（副驾驶）：机上不是驾驶员的那名乘员。
      *
-     * <p>AH-64 的纵列座舱在现实中就是「前座武器官操作链炮、后座飞行员管飞行」，
-     * 这里按同一分工：机炮与火箭巢归武器官，飞行控制归驾驶员。
+     * AH-64 的纵列座舱在现实中就是「前座武器官操作链炮、后座飞行员管飞行」，这里按同一分工：机炮与火箭巢归武器官，飞行控制归驾驶员。
      */
     public Entity gunner() {
         for (Entity p : this.getPassengers()) {
@@ -357,8 +330,7 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
     /**
      * 当前持有武器操作权的人。
      *
-     * <p>有武器官就归武器官；<b>没有武器官时回落到驾驶员</b>——单人驾驶时若把武器
-     * 彻底上锁，直升机就成了没有牙齿的观光机。
+     * 有武器官就归武器官；没有武器官时回落到驾驶员，单人驾驶时若把武器彻底上锁，直升机就成了没有牙齿的观光机。
      */
     public Entity weaponOperator() {
         Entity g = this.gunner();
@@ -378,11 +350,10 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
     /**
      * 武器官上报的一帧：瞄准角 + 开火 / 热诱弹动作。
      *
-     * <p>只取瞄准、开火、热诱弹三项，飞行输入完全忽略——武器官不该能碰到总距和周期变距。
+     * 只取瞄准、开火、热诱弹三项，飞行输入完全忽略，武器官不该能碰到总距和周期变距。
      *
-     * <p><b>热诱弹不区分座位</b>：驾驶员与武器官都能投，所以这里与
-     * {@link AbstractAircraftEntity#applyControl} 走同一个 {@link #releaseFlare()}。
-     * 波次开启本身有「进行中/冷却中/无弹」三重闸门，两人同 tick 按键也只会开一波。
+     * 热诱弹不区分座位：驾驶员与武器官都能投，所以这里与 {@link AbstractAircraftEntity#applyControl} 走同一个 {@link #releaseFlare()}。波次开启本身有「进行中/冷却中/无弹」
+     * 三重闸门，两人同 tick 按键也只会开一波。
      */
     public void applyGunControl(float aimYaw, float aimPitch, byte action) {
         if (this.level().isClientSide) {
@@ -411,20 +382,14 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
     /**
      * 换座请求（鼠标滚轮，服务端权威）。
      *
-     * <p>只允许换到<b>空座位</b>，不做两人对调：
-     * <ul>
-     *   <li>对调意味着一个人就能强行把另一个人从驾驶位挪走、并夺走飞控——
-     *       多人服里这是抢机，不是换座；</li>
-     *   <li>驾驶位的同伴离机/掉线后座位变空，剩下的人滚一下就能接管，
-     *       需要接管的场景本来就已被覆盖。</li>
-     * </ul>
+     * 只允许换到空座位，不做两人对调：
+     * - 对调意味着一个人就能强行把另一个人从驾驶位挪走、并夺走飞控，多人服里这是抢机，不是换座；
+     * - 驾驶位的同伴离机/掉线后座位变空，剩下的人滚一下就能接管，需要接管的场景本来就已被覆盖。
      *
-     * <p>另一个限制：<b>飞行中不能离开驾驶位</b>。驾驶员移到空着的武器官位会让
-     * {@code getControllingPassenger()} 立刻变 null，飞机当场失去控制往下掉——
-     * 那不是「换座」，那是跳机。地面上（已驻机）允许，方便先坐进后座等别人来开。
+     * 另一个限制：飞行中不能离开驾驶位。驾驶员移到空着的武器官位会让 {@code getControllingPassenger()} 立刻变 null，飞机当场失去控制往下掉，那不是「换座」，那是跳机。地面上（已
+     * 驻机）允许，方便先坐进后座等别人来开。
      *
-     * <p>换座只改 {@link #DATA_PILOT}，不动乘客表：{@code positionRider} 每 tick
-     * 按归属重算位置，所以下一 tick 人就落到对应座位了。
+     * 换座只改 {@link #DATA_PILOT}，不动乘客表：{@code positionRider} 每 tick 按归属重算位置，所以下一 tick 人就落到对应座位了。
      */
     public void requestSeatSwitch(Player player) {
         if (this.level().isClientSide || !this.hasPassenger(player)) {
@@ -469,13 +434,10 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
     /**
      * 座位偏移：0 号 = 驾驶位，1 号 = 武器官位。
      *
-     * <p>与驾驶位同一套约束——座位偏移必须走完整机体变换（含俯仰/滚转），只随
-     * yaw 旋转的话，机头一压低坐在机鼻处的乘员就会「飘」到机身外半空。
-     * Y 项同样要补眼高差（见 {@link #seatY()} 的推导），否则副驾驶的第一人称
-     * 会被舱盖内壁挡住。
+     * 与驾驶位同一套约束，座位偏移必须走完整机体变换（含俯仰/滚转），只随 yaw 旋转的话，机头一压低坐在机鼻处的乘员就会「飘」到机身外半空。Y 项同样要补眼高差（见 {@link #seatY()}
+     * 的推导），否则副驾驶的第一人称会被舱盖内壁挡住。
      *
-     * <p>这份偏移同时被「上机瞄准选座」使用（{@link #seatUnderCrosshair}），
-     * 所以必须只有一处定义——否则点击判定与实际落座会错位。
+     * 这份偏移同时被「上机瞄准选座」使用（{@link #seatUnderCrosshair}），所以必须只有一处定义，否则点击判定与实际落座会错位。
      */
     @Override
     protected Vec3 seatOffset(int seat) {
@@ -490,8 +452,7 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
     /**
      * 双座位定位：驾驶位看 {@link #isPilot}，其余乘员一律坐武器官位。
      *
-     * <p>用「是不是驾驶位」而不是「乘客表下标」来决定座位：飞行员先下机、武器官
-     * 留在机上时，武器官的下标会变成 0，按下标算就会把他挪到驾驶位去。
+     * 用「是不是驾驶位」而不是「乘客表下标」来决定座位：飞行员先下机、武器官留在机上时，武器官的下标会变成 0，按下标算就会把他挪到驾驶位去。
      */
     @Override
     protected void positionRider(Entity passenger, Entity.MoveFunction moveFunction) {
@@ -515,13 +476,10 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
     /**
      * 直升机飞行积分（卓越前线 {@code helicopterEngine} 的同构实现）。
      *
-     * <p>核心差别：<b>没有任何「按 W 就直接前进」的代码</b>。总距只产生沿旋翼轴的升力，
-     * 前进靠压机头把升力矢量倾斜出去；速度是动量，松杆不会瞬间停住。
-     * <ol>
-     *   <li>总距：W/S（或 Space/Ctrl）推目标值，每 tick 逼近；松杆在空中自动配平到悬停；</li>
-     *   <li>姿态：航向/俯仰追驾驶员视线（鼠标飞行），A/D 是尾桨微调，转弯自动压坡度；</li>
-     *   <li>受力：升力沿机体上方向 → 重力 → 水平二次阻力 + 垂直阻尼 → 地面摩擦。</li>
-     * </ol>
+     * 核心差别：没有任何「按 W 就直接前进」的代码。总距只产生沿旋翼轴的升力，前进靠压机头把升力矢量倾斜出去；速度是动量，松杆不会瞬间停住。
+     * - 总距：W/S（或 Space/Ctrl）推目标值，每 tick 逼近；松杆在空中自动配平到悬停；
+     * - 姿态：航向/俯仰追驾驶员视线（鼠标飞行），A/D 是尾桨微调，转弯自动压坡度；
+     * - 受力：升力沿机体上方向 → 重力 → 水平二次阻力 + 垂直阻尼 → 地面摩擦。
      */
     @Override
     protected void flightStep(float throttle, float steer, float collective) {
@@ -532,7 +490,7 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
 
         // ---- 1) 总距：定高配平 / Space 爬升 / Ctrl 受控下降 ----
         // 升力沿旋翼轴，压机头后垂直分量只剩 cos(pitch)：要让「W 只前进、不升降」，
-        // 总距必须随姿态补偿到 重力 /(升力系数 × cos俯仰 × cos滚转)。
+        // 总距必须随姿态补偿到重力 /(升力系数 × cos俯仰 × cos滚转)。
         double tilt = Math.max(0.35D, Math.cos(Math.toRadians(this.pitchLocal))
                 * Math.cos(Math.toRadians(this.rollLocal)));
         double hoverPower = Mth.clamp(GRAVITY / (LIFT_COEFF * tilt), 0.0D, POWER_MAX);
@@ -554,7 +512,7 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
 
         // ---- 2) 姿态：W/S 直接驱动俯仰（周期变距），A/D 尾桨转向，鼠标自由视角 ----
         // 俯仰不再追驾驶员视线：视线是自由相机，若绑死姿态，「重新看向地平线」
-        // 会立刻把机头拉平，前飞根本保持不住 —— 这正是「无法前进」的第二个来源。
+        // 会立刻把机头拉平，前飞根本保持不住，这正是「无法前进」的第二个来源。
         float authority = 0.15F + 0.85F * this.rpmLocal;
         float targetPitch;
         if (throttle > 0.1F) {
@@ -600,12 +558,10 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
     /**
      * 客户端表现：旋翼转动 + 近地扬尘。
      *
-     * <p>必须先 {@code super.tick()}（基类在里面跑 flightStep / 采样渲染值），再推进旋翼角。
-     * 旋翼角只在本机推进、不进同步字段：20Hz 的同步角在 60fps 下插值也追不上每秒两圈，
-     * 本地算既便宜又不会卡顿。
+     * 必须先 {@code super.tick()}（基类在里面跑 flightStep / 采样渲染值），再推进旋翼角。旋翼角只在本机推进、不进同步字段：20Hz 的同步角在 60fps 下插值也追不上每秒两圈，本地算
+     * 既便宜又不会卡顿。
      *
-     * <p>放在 {@code tick()} 而不是 {@code flightStep()} 里，是因为后者只在「本地玩家驾驶」
-     * 时执行 —— 否则别人驾驶、或停在地面空转的直升机旋翼会一动不动。
+     * 放在 {@code tick()} 而不是 {@code flightStep()} 里，是因为后者只在「本地玩家驾驶」时执行，否则别人驾驶、或停在地面空转的直升机旋翼会一动不动。
      */
     @Override
     public void tick() {
@@ -615,7 +571,7 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
         }
         float rpm = this.isLocalDriver() ? this.rpmLocal : this.rpm();
         this.rotorAnglePrev = this.rotorAngleCur;
-        // 残骸：旋翼卡死在最后角度 —— 被摧毁的机体不该保持空转外观
+        // 残骸：旋翼卡死在最后角度，被摧毁的机体不该保持空转外观
         if (!WreckFx.isWrecked(this)) {
             this.rotorAngleCur += 3.0F + 52.0F * rpm;
         }
@@ -652,7 +608,7 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
     /**
      * 客户端撞击表现：闷响 + 机头扬尘。
      *
-     * <p>只在客户端跑（服务端由 {@code applyImpact} 出粒子），避免同一次撞击响两声。
+     * 只在客户端跑（服务端由 {@code applyImpact} 出粒子），避免同一次撞击响两声。
      */
     @Override
     protected void onImpactFx(double magnitude, boolean vertical) {
@@ -727,14 +683,11 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
     /**
      * 发射一发机炮：与 F-14 同一套「实体弹 + 开火事件」管线。
      *
-     * <p>旧实现是瞬时射线（伤害立刻到账、空中没有弹道），视觉靠 {@code DATA_SHOT}
-     * 序号让 {@code IcbmTracerFx} 重画一条抛物线。现在改成真实实体弹：
-     * 服务端 {@link F14GunBulletEntity} 负责弹道/命中，附近客户端收到
-     * {@code F14GunFirePayload} 后用 {@link chinese.steel.com.client.fx.F14GunBulletFx}
-     * 画同一条曳光 —— 与 F-14 机炮完全一致的观感。
+     * 旧实现是瞬时射线（伤害立刻到账、空中没有弹道），视觉靠 {@code DATA_SHOT} 序号让 {@code IcbmTracerFx} 重画一条抛物线。现在改成真实实体弹：服务端
+     * {@link F14GunBulletEntity} 负责弹道/命中，附近客户端收到 {@code F14GunFirePayload} 后用 {@link chinese.steel.com.client.fx.F14GunBulletFx} 画同一条曳光，与 F-14
+     * 机炮完全一致的观感。
      *
-     * <p>弹速取 {@link F14Entity#gunMuzzleSpeed()}：客户端的曳光重建用的是同一个
-     * 常量，两端弹道形状必须一致，不能各写一个速度。
+     * 弹速取 {@link F14Entity#gunMuzzleSpeed()}：客户端的曳光重建用的是同一个常量，两端弹道形状必须一致，不能各写一个速度。
      */
     private void fireChainGun() {
         Vec3 from = this.gunMuzzle();
@@ -753,11 +706,9 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
     }
 
     /**
-     * 短翼导弹齐射：两侧各 1 发制导导弹（{@link AircraftMissileEntity}，
-     * 外观沿用火箭弹网格 {@link AircraftMissileEntity#MODEL_AH64}）。
+     * 短翼导弹齐射：两侧各 1 发制导导弹（{@link AircraftMissileEntity}，外观沿用火箭弹网格 {@link AircraftMissileEntity#MODEL_AH64}）。
      *
-     * <p>有座舱锁定（按住 Z 锁定且仍在保活窗口内）时两发都追踪锁定目标；
-     * 无锁定则沿驾驶员视线直射 —— 保留原来的应急直射手感。
+     * 有座舱锁定（按住 Z 锁定且仍在保活窗口内）时两发都追踪锁定目标；无锁定则沿驾驶员视线直射，保留原来的应急直射手感。
      */
     private void fireRockets() {
         // 武器操作权：有武器官归武器官，否则归驾驶员（与机炮 / 右键开火同一判据）
@@ -794,9 +745,7 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
 
     // ---------------------------------------------------------------- 人机 PVP 战斗端口
 
-    /**
-     * 人机（BotCombat）专用：目标显式注入的制导齐射（能量 / 冷却 / 弹药闸门与玩家右键同款）。
-     */
+    /** 人机（BotCombat）专用：目标显式注入的制导齐射（能量 / 冷却 / 弹药闸门与玩家右键同款）。 */
     @Override
     public boolean botFireAam(Entity target, boolean dogfight) {
         if (this.level().isClientSide || !CombatTargets.isValid(target, this, null)
@@ -850,9 +799,7 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
     /**
      * 服务端：采纳客户端 {@code MissileSeek} 的锁定结果。
      *
-     * <p>客户端只提交「我锁上了谁」，合法性由服务端按 {@link #lockCandidateValid}
-     * 复核（存活 / 距离 / 视线锥 / 遮挡 / 不是自己人），伪造报文最多只是锁一个
-     * 合法目标，不会越权。
+     * 客户端只提交「我锁上了谁」，合法性由服务端按 {@link #lockCandidateValid} 复核（存活 / 距离 / 视线锥 / 遮挡 / 不是自己人），伪造报文最多只是锁一个合法目标，不会越权。
      */
     @Override
     public void applySeekLock(int targetId) {
@@ -900,10 +847,7 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
         return this.lockCandidateValid(target, pilot) ? target : null;
     }
 
-    /**
-     * 锁定候选复核：存活、距离锥内、无地形遮挡、属于可打目标集合。
-     * 与客户端 {@code MissileSeek} 的筛选同口径（否则 HUD 锁上了却打不中）。
-     */
+    /** 锁定候选复核：存活、距离锥内、无地形遮挡、属于可打目标集合。与客户端 {@code MissileSeek} 的筛选同口径（否则 HUD 锁上了却打不中）。 */
     private boolean lockCandidateValid(@Nullable Entity target, Player pilot) {
         if (target == null || !target.isAlive() || target == this || target == pilot
                 || target.getVehicle() == this) {
@@ -932,12 +876,10 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
     // ---------------------------------------------------------------- 热诱弹
 
     /**
-     * <b>开启一轮热诱弹投放波</b>：{@value #FLARE_BURST_TICKS} tick 内每
-     * {@value #FLARE_BURST_INTERVAL} tick 投一轮（左右各 2 枚），共 {@value #FLARE_COUNT} 轮。
+     * 开启一轮热诱弹投放波：{@value #FLARE_BURST_TICKS} tick 内每 {@value #FLARE_BURST_INTERVAL} tick 投一轮（左右各 2 枚），共 {@value #FLARE_COUNT} 轮。
      *
-     * <p>驾驶员（{@code applyControl}）与武器官（{@code applyGunControl}）共用本方法：
-     * 双座机谁按都能放，但「投放中 / 冷却中 / 弹尽」三重闸门共用同一份状态，
-     * 两人同 tick 按键也不会开出两波。
+     * 驾驶员（{@code applyControl}）与武器官（{@code applyGunControl}）共用本方法：双座机谁按都能放，但「投放中 / 冷却中 / 弹尽」三重闸门共用同一份状态，两人同 tick 按键也不
+     * 会开出两波。
      */
     @Override
     protected void releaseFlare() {
@@ -957,8 +899,7 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
     /**
      * 服务端每 tick：推进投放波次 + 弹尽补满。
      *
-     * <p>中止条件用「机上没有任何玩家」而不是「没有驾驶员」：副驾驶（武器官）
-     * 独自留在机上时仍应能继续投放——这正是双座机与单座机的差别。
+     * 中止条件用「机上没有任何玩家」而不是「没有驾驶员」：副驾驶（武器官）独自留在机上时仍应能继续投放，这正是双座机与单座机的差别。
      */
     private void tickFlares() {
         if (this.level().isClientSide) {
@@ -990,12 +931,10 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
     /**
      * 投出一轮热诱弹（左右各 2 枚，共 4 枚）：从尾梁两侧的发射器向「机后 + 外侧 + 下方」抛出。
      *
-     * <p>抛向与挂点都走机体空间变换（{@link #bodyOffset} / {@link #modelToWorld}），
-     * 压坡度或压机头时诱饵才会跟着机体姿态走；只用 yaw 旋转的话，
-     * 侧飞时诱饵会朝机身侧上方飞、甚至穿进旋翼盘。
+     * 抛向与挂点都走机体空间变换（{@link #bodyOffset} / {@link #modelToWorld}），压坡度或压机头时诱饵才会跟着机体姿态走；只用 yaw 旋转的话，侧飞时诱饵会朝机身侧上方飞、甚至穿
+     * 进旋翼盘。
      *
-     * <p>初速复用 {@link FlareDecoyEntity#launchFrom(Vec3, Vec3, double, double)}：
-     * 显式传本机 {@code velocity}，因为有人驾驶时服务端不跑 {@code move()}，
+     * 初速复用 {@link FlareDecoyEntity#launchFrom(Vec3, Vec3, double, double)}：显式传本机 {@code velocity}，因为有人驾驶时服务端不跑 {@code move()}，
      * {@code getDeltaMovement()} 可能是落地时的旧值（0），诱饵会原地垂直掉落。
      */
     private void deployFlarePair() {
@@ -1055,24 +994,19 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
     /**
      * 旋翼打桨：桨盘扫到方块就掉转速 + 结构伤害。
      *
-     * <p>每 4 tick 查 8 个采样点（半径 4.6）—— 比逐方块扫整圈便宜得多，而直升机
-     * 撞树/撞山时桨盘总会有一个采样点落在方块里。
+     * 每 4 tick 查 8 个采样点（半径 4.6），比逐方块扫整圈便宜得多，而直升机撞树/撞山时桨盘总会有一个采样点落在方块里。
      */
     /**
      * 旋翼打桨：只有「带着速度撞进地形」才算，悬停/贴地掠过不算。
      *
-     * <h2>为什么原来会一直误报</h2>
-     * 旧实现每 4 tick 沿桨盘扫一整圈（半径 4.6、8 个点），只要桨盘高度上有方块就判撞击。
-     * 但直升机正常悬停时离地只有 1~3 格，桨盘在机体上方 ≈2.9 格处、半径 4.6 —— 山区里
-     * 旁边一坡缓坡就会落在扫描环上，于是「每秒一次旋翼撞击」，20 tick 冷却下三下就摔机。
+     * 旧实现每 4 tick 沿桨盘扫一整圈（半径 4.6、8 个点），只要桨盘高度上有方块就判撞击。但直升机正常悬停时离地只有 1~3 格，桨盘在机体上方 ≈2.9 格处、半径 4.6，山区里旁边一坡缓
+     * 坡就会落在扫描环上，于是「每秒一次旋翼撞击」，20 tick 冷却下三下就摔机。
      *
-     * <h2>现在的判据</h2>
-     * <ol>
-     *   <li>水平速度 ≥ {@link #ROTOR_STRIKE_MIN_SPEED}：悬停不扫桨；</li>
-     *   <li>只扫<b>速度方向 ±60°</b> 的桨叶扇区：真正会撞上的是迎风面那几片；</li>
-     *   <li>只查方块（{@code touchesBlocks}）：避免把旁边的生物/乘客算成撞击；</li>
-     *   <li>伤害按 0.55 的等效撞击速度结算（约 28 点），并让速度明显掉下来。</li>
-     * </ol>
+     * 现在的判据
+     * - 水平速度 ≥ {@link #ROTOR_STRIKE_MIN_SPEED}：悬停不扫桨；
+     * - 只扫速度方向 ±60° 的桨叶扇区：真正会撞上的是迎风面那几片；
+     * - 只查方块（{@code touchesBlocks}）：避免把旁边的生物/乘客算成撞击；
+     * - 伤害按 0.55 的等效撞击速度结算（约 28 点），并让速度明显掉下来。
      */
     private void checkRotorStrike() {
         if (this.rotorStrikeCooldown > 0 || this.rpmLocal < 0.35F || this.onSolidGround()) {
@@ -1120,11 +1054,9 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
     }
 
     /**
-     * 炮管世界方向（单位向量）：由「炮耳 → 炮口」两点经同一套机体变换求得，
-     * 与渲染器完全一致。
+     * 炮管世界方向（单位向量）：由「炮耳 → 炮口」两点经同一套机体变换求得，与渲染器完全一致。
      *
-     * <p>不能用 yaw/pitch 手算：机体有俯仰/滚转、炮塔还有自己的偏航，叠加顺序错了
-     * 曳光就会脱离炮管。这里两点同变换，差值方向天然正确。
+     * 不能用 yaw/pitch 手算：机体有俯仰/滚转、炮塔还有自己的偏航，叠加顺序错了曳光就会脱离炮管。这里两点同变换，差值方向天然正确。
      */
     public Vec3 gunDirectionWorld() {
         Vec3 base = this.modelToWorld(0.0D, GUN_PIVOT_Y, GUN_PIVOT_Z);
@@ -1188,8 +1120,7 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
     }
 
     /**
-     * 视锥剔除包围盒：必须盖住整机 —— 旋翼 11 格直径（半宽 5.5）、机身长 12.4 格
-     * （z −7.34..5.10）、高 3.76。用小盒会在屏幕边缘把整机裁掉。
+     * 视锥剔除包围盒：必须盖住整机，旋翼 11 格直径（半宽 5.5）、机身长 12.4 格（z −7.34..5.10）、高 3.76。用小盒会在屏幕边缘把整机裁掉。
      */
     @Override
     public AABB getBoundingBoxForCulling() {

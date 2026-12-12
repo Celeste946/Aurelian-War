@@ -19,26 +19,21 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * <b>B-2 核航弹地爆分层演出</b>（纯客户端，服务端只发一次 {@code EV_DETONATE}）。
+ * B-2 核航弹地爆分层演出（纯客户端，服务端只发一次 {@code EV_DETONATE}）。
  *
- * <p>洲际导弹不再走这里：它使用 {@link IcbmAirburstFx} 的冷色空爆
- * （{@code EV_DETONATE_ICBM}），避免和核航弹的橙色蘑菇云完全一样。
+ * 洲际导弹不再走这里：它使用 {@link IcbmAirburstFx} 的冷色空爆（{@code EV_DETONATE_ICBM}），避免和核航弹的橙色蘑菇云完全一样。
  *
- * <p>旧实现的问题是「一次性撒一把粒子」：t=0 生成 40 个粒子就结束，之后只有一根
- * 细烟柱往上飘，所以看起来零碎。这里改成<b>分层 + 时序</b>：
- * <table border="1">
- *   <tr><th>层</th><th>tick</th><th>内容</th></tr>
- *   <tr><td>闪光</td><td>0~4</td><td>全屏漂白（{@link IcbmFlash}）</td></tr>
- *   <tr><td>火球</td><td>0~26</td><td>球壳内持续喷发 FLAME/LAVA/SMOKE，半径 2.5→8</td></tr>
- *   <tr><td>冲击波</td><td>0~70</td><td>贴地白尘环，半径 6→56 格，速度随距离衰减</td></tr>
- *   <tr><td>柱身</td><td>4~150</td><td>沿高度均匀喷 CAMPFIRE_COSY_SMOKE，形成连续烟柱</td></tr>
- *   <tr><td>云顶</td><td>55~205</td><td>圆环扩张到 50 格，形成伞状云</td></tr>
- *   <tr><td>碎块</td><td>8~110</td><td>取爆心附近真实方块状态的 BLOCK 粒子抛物线抛射</td></tr>
- *   <tr><td>余烬</td><td>30~250</td><td>ASH 飘落 + 地面零星火苗</td></tr>
- * </table>
+ * 旧实现的问题是「一次性撒一把粒子」：t=0 生成 40 个粒子就结束，之后只有一根细烟柱往上飘，所以看起来零碎。这里改成分层 + 时序：
  *
- * <p>性能：单次演出约 2.2k 粒子 / 13 秒（峰值同屏 ~700）；玩家距爆心 &gt;220 格时
- * 发射量降到 1/3；同时最多保留 4 场演出。
+ * - 闪光，0~4，全屏漂白（{@link IcbmFlash}）
+ * - 火球，0~26，球壳内持续喷发 FLAME/LAVA/SMOKE，半径 2.5→8
+ * - 冲击波，0~70，贴地白尘环，半径 6→56 格，速度随距离衰减
+ * - 柱身，4~150，沿高度均匀喷 CAMPFIRE_COSY_SMOKE，形成连续烟柱
+ * - 云顶，55~205，圆环扩张到 50 格，形成伞状云
+ * - 碎块，8~110，取爆心附近真实方块状态的 BLOCK 粒子抛物线抛射
+ * - 余烬，30~250，ASH 飘落 + 地面零星火苗
+ *
+ * 性能：单次演出约 2.2k 粒子 / 13 秒（峰值同屏 ~700）；玩家距爆心 &gt;220 格时发射量降到 1/3；同时最多保留 4 场演出。
  */
 public final class IcbmBlastFx {
 
@@ -305,10 +300,7 @@ public final class IcbmBlastFx {
         return h < level.getMinBuildHeight() + 2 ? fallbackY : h;
     }
 
-    /**
-     * 碎块取真实方块：优先取爆心边缘仍在的方块，
-     * 都被炸没了就用泥土兜底（避免 BLOCK 粒子因空气方块而不显示）。
-     */
+    /** 碎块取真实方块：优先取爆心边缘仍在的方块，都被炸没了就用泥土兜底（避免 BLOCK 粒子因空气方块而不显示）。 */
     private static BlockState debrisState(ClientLevel level, Blast b, RandomSource rnd) {
         for (int i = 0; i < 6; i++) {
             double a = rnd.nextDouble() * Math.PI * 2.0D;

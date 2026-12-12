@@ -40,13 +40,10 @@ import java.util.List;
 
 /**
  * 航空燃油泵：16 000 mB 缓冲 + 2 个物品槽 + 地面保障。
- *
- * <ul>
- *   <li>槽 0（输入）：满罐放进来自动回抽到泵；</li>
- *   <li>槽 1（输出）：空罐放进来自动加注；</li>
- *   <li>保障：6 格内最近的飞机会被管道对接，按 100 mB → 2 HP 修复并锁定驾驶；</li>
- *   <li>推送：每 20 tick 向比例更低的相邻 {@link FuelStorage} 送 200 mB。</li>
- * </ul>
+ * - 槽 0（输入）：满罐放进来自动回抽到泵；
+ * - 槽 1（输出）：空罐放进来自动加注；
+ * - 保障：6 格内最近的飞机会被管道对接，按 100 mB → 2 HP 修复并锁定驾驶；
+ * - 推送：每 20 tick 向比例更低的相邻 {@link FuelStorage} 送 200 mB。
  */
 public class FuelPumpBlockEntity extends BlockEntity
         implements FuelStorage, Container, MachineData, ServiceMachine {
@@ -61,7 +58,7 @@ public class FuelPumpBlockEntity extends BlockEntity
 
     private final NonNullList<ItemStack> items = NonNullList.withSize(2, ItemStack.EMPTY);
     private final int[] clientData = new int[9];
-    /** 输送开关：默认关闭 —— 管道不播油流动画，也不做飞机保障。 */
+    /** 输送开关：默认关闭，管道不播油流动画，也不做飞机保障。 */
     private boolean dispatch;
 
     private int fuel;
@@ -199,7 +196,7 @@ public class FuelPumpBlockEntity extends BlockEntity
         if (fuelSpace > 0) {
             int want = Math.min(fuelSpace, Math.min(this.fuel, SERVICE_TRANSFER));
             if (want > 0) {
-                // ⚠️ 按目标**实际接收量**扣料，不按请求量：serviceRefuel 内部还会按
+                // 按目标实际接收量扣料，不按请求量：serviceRefuel 内部还会按
                 // 真实油箱上限再 clamp 一次（serviceMaxFuel() 是接口口径，不保证等于
                 // 每个机型的实际容量），用请求量扣会把差额白白烧掉。
                 int moved = service.serviceRefuel(want);
@@ -226,7 +223,6 @@ public class FuelPumpBlockEntity extends BlockEntity
 
     /**
      * 记录本次服务的目标与状态（供 GUI / 管道渲染读取）。
-     *
      * @param eject true = 维修时把驾驶员弹出；纯加油时不弹，避免坐在座舱里被踢下车
      */
     private void markServiced(Entity target, AircraftService service, boolean eject) {

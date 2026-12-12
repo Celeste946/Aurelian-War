@@ -11,16 +11,14 @@ import net.minecraft.world.entity.player.Inventory;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * <b>机载弹药舱界面</b>：原版潜影盒/箱子版式（3×9），蹲下 + 右键机体打开。
+ * 机载弹药舱界面：原版潜影盒/箱子版式（3×9），蹲下 + 右键机体打开。
  *
- * <h2>槽位分区提示</h2>
- * 每格只接收一类弹药（见 {@link AmmoBayHost.Group}）。纯箱子纹理无法表达分区，
- * 因此在槽位底图上叠一层低 alpha 分类色；悬停空格时用 tooltip 说明该格收什么。
- * 锁定格（本机不支持的弹种）加一层暗色，避免玩家反复尝试放入。
+ * 槽位分区提示
+ * 每格只接收一类弹药（见 {@link AmmoBayHost.Group}）。纯箱子纹理无法表达分区，因此在槽位底图上叠一层低 alpha 分类色；悬停空格时用 tooltip 说明该格收什么。锁定格（本机不支持的弹种
+ * ）加一层暗色，避免玩家反复尝试放入。
  *
- * <h2>弹种</h2>
- * 导弹格不再按弹种分家：任意导弹都能放进任意导弹格，同一挂架可以混装。
- * 装进去的是哪种型号，翼下就挂哪种模型、打出去就是哪种弹。
+ * 弹种
+ * 导弹格不再按弹种分家：任意导弹都能放进任意导弹格，同一挂架可以混装。装进去的是哪种型号，翼下就挂哪种模型、打出去就是哪种弹。
  */
 public class AircraftAmmoScreen extends AbstractContainerScreen<AircraftAmmoMenu> {
 

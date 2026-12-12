@@ -48,35 +48,21 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * <b>J-20 威龙战斗机</b>（架构对齐主包 chinese-steel 的 {@code F16bEntity}）。
+ * J-20 威龙战斗机。
  *
- * <h2>架构（2026-10-25 对齐主包）</h2>
- * <ul>
- *   <li><b>四元数姿态</b>：{@code orient} 把机体参考系（机头 −Z / 上 +Y / 右 +X）
- *       映射到世界，天然支持筋斗 / 横滚等全姿态机动；同步走
- *       {@code DATA_ATTITUDE}（1 个 long，20bit×3 + 2bit 索引）；</li>
- *   <li><b>{@link FlightModel} 真气动</b>：有符号迎角、升力 ∝ 动压×Cl、诱导阻力、
- *       侧滑阻尼、风标静稳定、协调转弯、载荷补偿平滑淡出、迎角限制器、
- *       地面前轮转向 / 驻车制动；</li>
- *   <li><b>同步模型（§5.1 主包选型）</b>：{@code ENABLE_LOCAL_SIMULATION=true}
- *       （客户端跑同一份物理）+ <b>输入中转</b>（客户端物理吃服务端广播回的
- *       DATA_IN_*，两侧输入序列一致 → 构造上无分叉）+ {@code
- *       CLIENT_AUTHORITATIVE_MOVEMENT=true}（位置客户端权威，走原版
- *       ServerboundMoveVehiclePacket）；姿态经 DATA_ATTITUDE 回读用于旁观者；</li>
- *   <li><b>操纵（永无止境式）</b>：鼠标控制指向 / W·S 油门 / 空格 抬头 / 左 Ctrl 低头 /
- *       A·D 滚转 / Q·E 方向舵 / 左键 格斗弹 / 右键 中距弹 / Shift 下机。</li>
- * </ul>
+ * 架构
+ * - 四元数姿态：{@code orient} 把机体参考系（机头 −Z / 上 +Y / 右 +X）映射到世界，天然支持筋斗 / 横滚等全姿态机动；同步走 {@code DATA_ATTITUDE}（1 个 long，20bit×3 + 2bit 索
+ * 引）；
+ * - {@link FlightModel} 真气动：有符号迎角、升力 ∝ 动压×Cl、诱导阻力、侧滑阻尼、风标静稳定、协调转弯、载荷补偿平滑淡出、迎角限制器、地面前轮转向 / 驻车制动；
+ * - 同步模型：{@code ENABLE_LOCAL_SIMULATION=true} （客户端跑同一份物理）+ 输入中转（客户端物理吃服务端广播回的 DATA_IN_*，两侧输入序列一致 → 构造上无分叉）+
+ * {@code CLIENT_AUTHORITATIVE_MOVEMENT=true}（位置客户端权威，走原版 ServerboundMoveVehiclePacket）；姿态经 DATA_ATTITUDE 回读用于旁观者；
+ * - 操纵（永无止境式）：鼠标控制指向 / W·S 油门 / 空格抬头 / 左 Ctrl 低头 / A·D 滚转 / Q·E 方向舵 / 左键格斗弹 / 右键中距弹 / Shift 下机。
  *
- * <h2>武器</h2>
- * <ul>
- *   <li><b>左键 AIM-9 格斗弹</b>：视线 40° 锥、64 格内自动锁定（高转率 9°/t）；
- *       弹种由挂载界面切换（{@code sramModel}）；</li>
- *   <li><b>右键 AIM-120 中距弹</b>：视线 20° 锥、224 格内锁定（5.5°/t，寿命 200）；
- *       弹种由挂载界面切换（{@code aamModel}），两型共用 8 个中距挂位；</li>
- *   <li><b>无锁定也允许发射</b>（2026-10-31）：视线锥内没有目标时按视线方向
- *       直射（无制导弹道，撞方块/实体引爆），有目标才写入制导与锁定 HUD；</li>
- *   <li>可拦截 {@link IcbmMissileEntity} 与其他航空器（含另一架 J-20）。</li>
- * </ul>
+ * 武器
+ * - 左键 AIM-9 格斗弹：视线 40° 锥、64 格内自动锁定（高转率 9°/t）；弹种由挂载界面切换（{@code sramModel}）；
+ * - 右键 AIM-120 中距弹：视线 20° 锥、224 格内锁定（5.5°/t，寿命 200）；弹种由挂载界面切换（{@code aamModel}），两型共用 8 个中距挂位；
+ * - 无锁定也允许发射：视线锥内没有目标时按视线方向直射（无制导弹道，撞方块/实体引爆），有目标才写入制导与锁定 HUD；
+ * - 可拦截 {@link IcbmMissileEntity} 与其他航空器（含另一架 J-20）。
  */
 public class J20Entity extends Entity implements RadarSignature, FlightBody, ManeuverHost,
         JetCockpit, SeekLockable, ObbEntity, AmmoBayHost, AircraftService , chinese.steel.com.entity.ai.BotFlyable {
@@ -86,10 +72,8 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * AI 驾驶标志（服务端）。
      *
-     * <p>与「驾驶位有玩家」并列：{@code piloted = 玩家乘客 != null || aiPiloted}。
-     * AI 没有客户端，位置上报/镜像那条链路对它是死路（{@code ticksSinceReport}
-     * 永远停在 MAX_VALUE，会被 {@code starved} 分支冻结），所以 AI 驾驶时
-     * 服务端必须自己积分 —— 见 {@code BotPilot} 类注释。
+     * 与「驾驶位有玩家」并列：{@code piloted = 玩家乘客!= null || aiPiloted}。AI 没有客户端，位置上报/镜像那条链路对它是死路（{@code ticksSinceReport} 永远停在 MAX_VALUE，
+     * 会被 {@code starved} 分支冻结），所以 AI 驾驶时服务端必须自己积分，见 {@code BotPilot} 类注释。
      */
     private boolean aiPiloted;
 
@@ -115,9 +99,8 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * AI 写入本 tick 的输入（喷气机方言）。
      *
-     * <p>地面：{@code pitch/turn} 是按键（S 抬轮、A/D 前轮转向，走键盘累加通道）；
-     * 空中：它们是模拟杆量，由 {@code tickServer} 置位的
-     * {@link FlightModel#MANEUVER_BOT_PILOT} 通道直接当作体轴角速度指令。
+     * 地面：{@code pitch/turn} 是按键（S 抬轮、A/D 前轮转向，走键盘累加通道）；空中：它们是模拟杆量，由 {@code tickServer} 置位的 {@link FlightModel#MANEUVER_BOT_PILOT} 通
+     * 道直接当作体轴角速度指令。
      */
     @Override
     public void botWriteJetInput(float pitch, float turn, int actions) {
@@ -149,9 +132,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 物理碰撞箱（J-20 机身 13.67×3.60，取中段近似）。
      *
-     * <p>⚠️ 这只是<b>物理/相机</b>用的 AABB；<b>弹道命中判定</b>走
-     * {@link #getOBBs()} 的两段有向盒（机身+三角翼 / 双垂尾），
-     * 会跟随滚转俯仰与机翼一同旋转。
+     * 这只是物理/相机用的 AABB；弹道命中判定走 {@link #getOBBs()} 的两段有向盒（机身+三角翼 / 双垂尾），会跟随滚转俯仰与机翼一同旋转。
      */
     public static final float WIDTH = 5.0F;
     public static final float HEIGHT = 2.5F;
@@ -167,11 +148,9 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     public static final int SRAM_CAPACITY = 4;
 
     /**
-     * 弹药舱槽位分区：格斗弹 4（AIM-9 / PL-10）/ 中距弹 8（AIM-120 / PL-11 /
-     * PL-12 / PL-15），其余格禁用。
+     * 弹药舱槽位分区：格斗弹 4（AIM-9 / PL-10）/ 中距弹 8（AIM-120 / PL-11 / PL-12 / PL-15），其余格禁用。
      *
-     * <p>J-20 没有机炮，因此不接受机炮弹箱；容量 = 槽位数（一格一件）。
-     * 同一分区只允许一种型号（见 {@link AircraftAmmoBay#canPlaceItem}）。
+     * J-20 没有机炮，因此不接受机炮弹箱；容量 = 槽位数（一格一件）。同一分区只允许一种型号（见 {@link AircraftAmmoBay#canPlaceItem}）。
      */
     private static final AmmoBayHost.Group[] AMMO_LAYOUT = ammoLayout();
 
@@ -186,7 +165,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     private static final int AAM_COOLDOWN = 30;
     private static final int SRAM_COOLDOWN = 12;
 
-    // ---- 热诱弹投放（对齐主包 F16bEntity / SW releaseDecoy）----
+    // ---- 热诱弹投放----
     /** 一波投放持续时间（tick）。 */
     public static final int FLARE_BURST_TICKS = 60;
     /** 每 {@value} tick 投一轮（左右各 2 枚，共 4 枚/轮）。 */
@@ -202,8 +181,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     private static final double SRAM_CONE = 40.0D;
     private static final double SRAM_RANGE = 64.0D;
     private static final int LOCK_HOLD = 100;
-    /** 座舱锁定：可用视线锥（度）与距离（格）。比弹种自身的锁定锥更宽——
-     *  玩家在座舱里「看见并压住」一个目标就该能锁，不必精确对准。 */
+    /** 座舱锁定：可用视线锥（度）与距离（格）。比弹种自身的锁定锥更宽，玩家在座舱里「看见并压住」一个目标就该能锁，不必精确对准。 */
     public static final double SEEK_CONE = 26.0D;
     public static final double SEEK_RANGE = 420.0D;
 
@@ -213,10 +191,8 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 方向性 RCS：前向 0.25 / 侧向 1.0 / 后向 0.75。
      *
-     * <p>数值由「旧实现标量基础值 0.5 × 全局姿态曲线（0.5 / 2.0 / 1.5）」反推而来，
-     * 迁移时刻意保持逐点等价，避免换模型时连带改变 J-20 的可探测距离。
-     * 与 B-2 的 0.05 / 0.45 / 1.0 对照可以看清两种设计取向：战斗机侧向最亮（垂尾 + 机身侧面），
-     * 飞翼后向最亮（无垂尾、后缘镜面反射）。
+     * 数值由「旧实现标量基础值 0.5 × 全局姿态曲线（0.5 / 2.0 / 1.5）」反推而来，迁移时刻意保持逐点等价，避免换模型时连带改变 J-20 的可探测距离。与 B-2 的 0.05 / 0.45 / 1.0
+     * 对照可以看清两种设计取向：战斗机侧向最亮（垂尾 + 机身侧面），飞翼后向最亮（无垂尾、后缘镜面反射）。
      */
     public static final RcsProfile RCS_PROFILE = new RcsProfile(0.25F, 1.0F, 0.75F);
 
@@ -225,17 +201,18 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     private static final float HARD_LAND_DAMAGE = 24.0F;
 
     // ---- 碰撞事件管线（detectAndResolveCollisions）参数 ----
-    /** 出生自检护盾（tick）：护盾内免疫一切伤害，且硬着陆/撞击不会触发坠毁。
-     *  覆盖「物品右键生成在斜坡/半空 → 首 tick 立刻吃硬着陆甚至 fatal crash」
-     *  与「刚出生即被集火」两类边界；NBT 持久化防止读档刷新无敌。 */
+    /**
+     * 出生自检护盾（tick）：护盾内免疫一切伤害，且硬着陆/撞击不会触发坠毁。覆盖「物品右键生成在斜坡/半空 → 首 tick 立刻吃硬着陆甚至 fatal crash」与「刚出生即被集火」两类边界；
+     * NBT 持久化防止读档刷新无敌。
+     */
     public static final int SPAWN_GRACE_TICKS = 60;
     /** 空中撞墙的扫掠检测最低速度（格/tick）：低于此值的贴墙滑行不检测（省 raycast）。 */
     private static final double AIR_IMPACT_MIN_SPEED = 1.5D;
-    /** 判定「猛烈撞击」的全速阈值（格/tick）：≥此值直接坠毁。
-     *  巡航 3.0 / 军推 ~2.4——满速撞山必毁、军推贴脸重创，符合直觉。 */
+    /** 判定「猛烈撞击」的全速阈值（格/tick）：≥此值直接坠毁。巡航 3.0 / 军推 ~2.4，满速撞山必毁、军推贴脸重创，符合直觉。 */
     private static final double FATAL_IMPACT_SPEED = 2.4D;
-    /** 撞墙伤害系数：dmg = (speed − AIR_IMPACT_MIN_SPEED) × 此值。
-     *  speed=2.4（猛撞门槛）时 36 伤 —— 轻碰几次不致死、猛撞重创。 */
+    /**
+     * 撞墙伤害系数：dmg = (speed − AIR_IMPACT_MIN_SPEED) × 此值。speed=2.4（猛撞门槛）时 36 伤，轻碰几次不致死、猛撞重创。
+     */
     private static final float AIR_IMPACT_DAMAGE = 40.0F;
     /** 扫掠 raycast 的机头前伸量（格）：bbox 中心到机头尖端的安全余量。 */
     private static final double NOSE_REACH = 3.0D;
@@ -251,9 +228,8 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 姿态四元数 → 1 个 {@code LONG}（20bit × 3 + 2bit 最大分量索引）。
      *
-     * <p>旧实现是 4 个 {@code FLOAT} 槽：线格式下每个条目带索引/类型头 + 4 字节，
-     * 姿态一项约 24 字节/tick；合并后约 10 字节/tick（−58%）。
-     * 编码器与 F-14 共用 {@link AircraftAttitudeCodec}，无版本协商，双端必须同版本。
+     * 旧实现是 4 个 {@code FLOAT} 槽：线格式下每个条目带索引/类型头 + 4 字节，姿态一项约 24 字节/tick；合并后约 10 字节/tick（−58%）。编码器与 F-14 共用
+     * {@link AircraftAttitudeCodec}，无版本协商，双端必须同版本。
      */
     private static final EntityDataAccessor<Long> DATA_ATTITUDE =
             SynchedEntityData.defineId(J20Entity.class, EntityDataSerializers.LONG);
@@ -270,11 +246,8 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 机动脚本对本 tick 物理的覆写位（{@link FlightModel#maneuverMode} 的服务端镜像）。
      *
-     * <p>⚠️ 必须同步，否则客户端与服务端跑的<b>不是同一份物理</b>：客户端预测吃的是
-     * 中转回来的 DATA_IN_*，但覆写位只在服务端 tick 里写进 {@code FlightModel}，
-     * 客户端恒为 0。表现是横滚（强制速率通道）在服务端转满 360°、在驾驶员的屏幕上
-     * 滚到 68° 就卡住；筋斗/殷麦曼/眼镜蛇在客户端会丢失强制速率/推力衰减覆写，
-     * 姿态从此分叉且<b>不会自愈</b>（预测态不读 DATA_ATTITUDE）。
+     * 必须同步，否则客户端与服务端跑的不是同一份物理：客户端预测吃的是中转回来的 DATA_IN_*，但覆写位只在服务端 tick 里写进 {@code FlightModel}，客户端恒为 0。表现是横滚（强制速
+     * 率通道）在服务端转满 360°、在驾驶员的屏幕上滚到 68° 就卡住；筋斗/殷麦曼/眼镜蛇在客户端会丢失强制速率/推力衰减覆写，姿态从此分叉且不会自愈（预测态不读 DATA_ATTITUDE）。
      */
     private static final EntityDataAccessor<Byte> DATA_MANEUVER =
             SynchedEntityData.defineId(J20Entity.class, EntityDataSerializers.BYTE);
@@ -321,9 +294,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 全部导弹槽的弹种打包值（每槽 3 bit，0 = 空，见 {@code AircraftAmmoBay#packKinds()}）。
      *
-     * <p>混装后「每分区一个型号」已经表达不了挂载，渲染器必须逐槽知道弹种。
-     * 声明在静态字段块<b>末尾</b>：1.20.1 的访问器 id 按声明顺序递增，
-     * 插在中间会让既有槽的 id 整体后移。
+     * 混装后「每分区一个型号」已经表达不了挂载，渲染器必须逐槽知道弹种。声明在静态字段块末尾：1.20.1 的访问器 id 按声明顺序递增，插在中间会让既有槽的 id 整体后移。
      */
     private static final EntityDataAccessor<Long> DATA_SLOT_KINDS =
             SynchedEntityData.defineId(J20Entity.class, EntityDataSerializers.LONG);
@@ -349,10 +320,10 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
 
     // ---------------------------------------------------------------- 状态
 
-    /** 服务端权威气动模型（驾驶端各自一份本地实例用于预测）。
-     *  机型参数由 {@link FlightSpec#J20} 注入：换机型只换这张表，物理实现共用一份。
-     *  第二参数开启「诱导阻力按实际升力」口径：拉满杆急转不再按未限幅的理论 Cl
-     *  收阻力（旧口径阻力可达平飞 7 倍，是「大角度转向速度暴跌」的根因）。 */
+    /**
+     * 服务端权威气动模型（驾驶端各自一份本地实例用于预测）。机型参数由 {@link FlightSpec#J20} 注入：换机型只换这张表，物理实现共用一份。第二参数开启「诱导阻力按实际升力」口径：
+     * 拉满杆急转不再按未限幅的理论 Cl 收阻力（旧口径阻力可达平飞 7 倍，是「大角度转向速度暴跌」的根因）。
+     */
     private final FlightModel flight = new FlightModel(FlightSpec.J20, true);
     /** 机动动作系统（服务端脚本，客户端经输入中转跟随，构造上无分叉）。 */
     private final ManeuverController maneuver = new ManeuverController();
@@ -361,8 +332,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /** 上一 tick 姿态（渲染插值用）。 */
     private final Quaternionf prevOrient = new Quaternionf().rotateY((float) Math.PI);
     /**
-     * 上上 tick 姿态（优化④：Hermite 切线样本）。初值与 {@link #orient} 相等
-     * → 三样本全等 → {@link OrientationInterp} 走退化回退，spawn 无毛刺。
+     * 上上 tick 姿态（优化④：Hermite 切线样本）。初值与 {@link #orient} 相等 → 三样本全等 → {@link OrientationInterp} 走退化回退，spawn 无毛刺。
      */
     private final Quaternionf prevPrevOrient = new Quaternionf().rotateY((float) Math.PI);
     /** 姿态三样本 Hermite 求解器（实例持有 scratch：线程安全 + 热路径零分配）。 */
@@ -371,13 +341,10 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /** 服务端：本 tick 的驾驶员输入。 */
     private final FlightInput serverInput = new FlightInput();
     /**
-     * 服务端：本 tick <b>真正喂给物理</b>的输入 = 驾驶员输入 + 机动脚本覆写。
+     * 服务端：本 tick 真正喂给物理的输入 = 驾驶员输入 + 机动脚本覆写。
      *
-     * <p>⛔ 不能让脚本直接写 {@link #serverInput}：那份缓冲同时是
-     * {@link ManeuverController#playerInterrupted} 的判据。脚本写进去以后，
-     * 只要下一 tick 的 C2S 输入包晚到/丢失一次（网络抖动、客户端卡顿），服务端
-     * 就会把<b>自己刚下发的满舵</b>误判成「玩家在抢杆」，机动当场以「手动接管」
-     * 中断——表现为随机失败，且越卡越容易触发。
+     * 不能让脚本直接写 {@link #serverInput}：那份缓冲同时是 {@link ManeuverController#playerInterrupted} 的判据。脚本写进去以后，只要下一 tick 的 C2S 输入包晚到/丢失一次（
+     * 网络抖动、客户端卡顿），服务端就会把自己刚下发的满舵误判成「玩家在抢杆」，机动当场以「手动接管」中断，表现为随机失败，且越卡越容易触发。
      */
     private final FlightInput maneuverInput = new FlightInput();
     /** 客户端：本地模拟所用的输入（客户端权威 = 本地当帧采样）。 */
@@ -406,9 +373,8 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 座舱锁定交互（客户端 [Z] 键）上传的目标实体 id。
      *
-     * <p>与 {@link #DATA_LOCK} 的区别：DATA_LOCK 是「刚打出去的那发导弹锁的是谁」，
-     * 纯展示用；这里是<b>发射前</b>的锁定结论，下一发导弹会优先制导到这个目标。
-     * {@code seekHoldTicks} 是保活窗口——客户端锁定后不再逐 tick 发报文，超时即失效。
+     * 与 {@link #DATA_LOCK} 的区别：DATA_LOCK 是「刚打出去的那发导弹锁的是谁」，纯展示用；这里是发射前的锁定结论，下一发导弹会优先制导到这个目标。{@code seekHoldTicks} 是保活
+     * 窗口，客户端锁定后不再逐 tick 发报文，超时即失效。
      */
     private int seekTargetId = -1;
     /** 隐身状态（基础 RCS 0.5：隐身外形但非全向隐身设计）。 */
@@ -443,9 +409,8 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 镜像允许的最大上报陈旧度（tick）。
      *
-     * <p>正常 jitter 最多晚 1~2 tick；3 tick 足以区分「抖动」与「断流」。
-     * 超过它时<b>冻结物理</b>、停在最后上报点等待下一次上报（见 {@code tickServer} 的
-     * starved 分支）—— 绝不回到服务端自积分，那会沿陈旧航向飞出几十格。
+     * 正常 jitter 最多晚 1~2 tick；3 tick 足以区分「抖动」与「断流」。超过它时冻结物理、停在最后上报点等待下一次上报（见 {@code tickServer} 的 starved 分支），绝不回到服务端
+     * 自积分，那会沿陈旧航向飞出几十格。
      */
     private static final int MIRROR_MAX_STALE = 3;
 
@@ -462,8 +427,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 客户端：已发送离机意图，等待「乘客包」到达（与 F-14 同构）。
      *
-     * <p>期间冻结本地预测：意图里上报的是发意图那一刻的坐标，继续用旧油门
-     * {@code flight.step} 会让客户端多飞 1~3 tick，切回服务端坐标时向后拉回。
+     * 期间冻结本地预测：意图里上报的是发意图那一刻的坐标，继续用旧油门 {@code flight.step} 会让客户端多飞 1~3 tick，切回服务端坐标时向后拉回。
      */
     private boolean dismountPending;
     private int dismountPendingTicks;
@@ -477,15 +441,14 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     }
 
     // ---- 碰撞事件管线状态（全部服务端权威） ----
-    /** 出生自检护盾剩余 tick（>0 = 无敌）。NBT 持久化；构造默认满值，读旧档无
-     *  key 时归零（已服役的载具不应重新获得无敌）。 */
+    /** 出生自检护盾剩余 tick（>0 = 无敌）。NBT 持久化；构造默认满值，读旧档无 key 时归零（已服役的载具不应重新获得无敌）。 */
     private int spawnGraceTicks = SPAWN_GRACE_TICKS;
-    /** 坠毁流程重入守卫：crash() 中 explode() 会连锁回调（伤及附近载具 → 对方
-     *  hurt/爆炸 → 可能再次触达本机 hurt → health<=0 → crash），discard 发生在
-     *  explode 之后，isRemoved 守卫来不及拦截 —— 必须有显式标志。 */
+    /**
+     * 坠毁流程重入守卫：crash() 中 explode() 会连锁回调（伤及附近载具 → 对方 hurt/爆炸 → 可能再次触达本机 hurt → health<=0 → crash），discard 发生在 explode 之后，
+     * isRemoved 守卫来不及拦截，必须有显式标志。
+     */
     private boolean crashing;
-    /** 同源去重：上次实际结算伤害的 tick 与直接来源实体。同一爆炸实体的多次
-     *  接触判定只结算一次；不同来源（两发导弹齐射）各自结算。 */
+    /** 同源去重：上次实际结算伤害的 tick 与直接来源实体。同一爆炸实体的多次接触判定只结算一次；不同来源（两发导弹齐射）各自结算。 */
     private int lastHurtTick = -1;
     private Entity lastHurtDirect;
     /** 碰撞扫描去重：本 tick 已处理过实体碰撞则跳过（多对象同 tick 聚合）。 */
@@ -515,10 +478,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
         return this.prevOrient;
     }
 
-    /**
-     * 渲染插值姿态（优化④：开启时走三样本因果 Hermite——常速无纹波、
-     * tick 边界斜率突变量减半；关闭或样本退化时回退 nlerp）。
-     */
+    /** 渲染插值姿态（优化④：开启时走三样本因果 Hermite，常速无纹波、tick 边界斜率突变量减半；关闭或样本退化时回退 nlerp）。 */
     public Quaternionf orientationAt(float partialTicks, Quaternionf dest) {
         if (OrientationInterp.SMOOTH_ENABLED) {
             return this.attitudeInterp.squad3(this.prevPrevOrient, this.prevOrient,
@@ -544,18 +504,14 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     }
 
     /**
-     * tick 边界快照：历史前移一位（{@code prevPrev ← prev ← orient}）。
-     * 保持三样本连续，Hermite 切线才有上一段的角速度可用。
+     * tick 边界快照：历史前移一位（{@code prevPrev ← prev ← orient}）。保持三样本连续，Hermite 切线才有上一段的角速度可用。
      */
     private void shiftOrientationHistory() {
         this.prevPrevOrient.set(this.prevOrient);
         this.prevOrient.set(this.orient);
     }
 
-    /**
-     * 姿态跳变（服务器重同步 / 离机末态采纳 / 读档）：三样本对齐到当前姿态，
-     * 本 tick 插值退化为静止、下一段切线干净——跳变处不产生跨历史的甩尾。
-     */
+    /** 姿态跳变（服务器重同步 / 离机末态采纳 / 读档）：三样本对齐到当前姿态，本 tick 插值退化为静止、下一段切线干净，跳变处不产生跨历史的甩尾。 */
     private void alignOrientationHistory() {
         this.prevOrient.set(this.orient);
         this.prevPrevOrient.set(this.orient);
@@ -567,14 +523,12 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     // 「机体上有哪些点」是机型数据，属于实体；相机只负责消费，不硬编码机位。
 
     /**
-     * <b>第一人称座舱眼偏移</b>（机体系：+Y 上、−Z 机头，单位方块，相对实体原点）。
+     * 第一人称座舱眼偏移（机体系：+Y 上、−Z 机头，单位方块，相对实体原点）。
      *
-     * <p>实测值（两次上调 1.50→1.80→2.00）：眼点位于座舱盖 (y 1.84~2.31) 上段视线，
-     * 与前起落架（z −3.52~−3.08）近邻 —— 因此 {@code J20Renderer} 在第一人称下
-     * 不绘制起落架，否则低头即见支柱穿舱。
+     * 实测值（两次上调 1.50→1.80→2.00）：眼点位于座舱盖 (y 1.84~2.31) 上段视线，与前起落架（z −3.52~−3.08）近邻，因此 {@code J20Renderer} 在第一人称下不绘制起落架，否则低
+     * 头即见支柱穿舱。
      *
-     * <p><b>已含眼高</b>（不同于主包「座位 + 1.62 眼高」的拆分）：J-20 的座舱竖直
-     * 空间只有约 0.9 格，眼高与座位无法独立取值，实测直接给合成值更稳。
+     * 已含眼高（不同于主包「座位 + 1.62 眼高」的拆分）：J-20 的座舱竖直空间只有约 0.9 格，眼高与座位无法独立取值，实测直接给合成值更稳。
      */
     public static final Vector3f COCKPIT_EYE_OFFSET = new Vector3f(0.0F, 2.00F, -3.80F);
 
@@ -584,12 +538,9 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     private final Vector3f camEyeScratch = new Vector3f();
 
     /**
-     * J-20 第三人称机位：默认设置（8 格）下 {@code 7.0 + 0.82×8 ≈ 13.6} 格，
-     * 与旧版硬编码的 13.5 格基本一致（机身 13.67 长，刚好框住整机与尾焰）。
+     * J-20 第三人称机位：默认设置（8 格）下 {@code 7.0 + 0.82×8 ≈ 13.6} 格，与旧版硬编码的 13.5 格基本一致（机身 13.67 长，刚好框住整机与尾焰）。
      *
-     * <p>类型来自 {@link JetCockpit.ThirdPersonCamera}（2026-11-07 提取）：相机链
-     * 改为吃接口后，机位档案必须是一个共享类型，否则 J-20 与 F-14 的 record
-     * 互不相识、调用方要写两份重载。
+     * 类型来自 {@link JetCockpit.ThirdPersonCamera}：相机链改为吃接口后，机位档案必须是一个共享类型，否则 J-20 与 F-14 的 record 互不相识、调用方要写两份重载。
      */
     public static final JetCockpit.ThirdPersonCamera DEFAULT_THIRD_PERSON_CAMERA =
             new JetCockpit.ThirdPersonCamera(7.0F, 1.5F, 0.82F, 2.0F);
@@ -607,17 +558,13 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     }
 
     /**
-     * <b>第一人称固定座舱机位</b>（参考卓越前线的 {@code UseFixedCameraPos}）：
-     * 机体插值位置 + 姿态旋转后的座舱眼偏移。
+     * 第一人称固定座舱机位（参考卓越前线的 {@code UseFixedCameraPos}）：机体插值位置 + 姿态旋转后的座舱眼偏移。
      *
-     * <p>由 {@code CameraMixin} 在第一人称时直接 {@code setPosition} 到该位置 ——
-     * 相机不依赖玩家实体的眼睛（原版眼睛沿<b>世界竖直</b>，横滚时会甩出座舱），
-     * 因此无需任何"眼位补偿"补丁：机位本身就是变换链的正确结果。
+     * 由 {@code CameraMixin} 在第一人称时直接 {@code setPosition} 到该位置，相机不依赖玩家实体的眼睛（原版眼睛沿世界竖直，横滚时会甩出座舱），因此无需任何"眼位补偿"补丁：机位
+     * 本身就是变换链的正确结果。
      *
-     * <p><b>位置必须用 {@code xo→x} 插值</b>（与原版 {@code Camera.setup} 一致）：
-     * 实体渲染位置是插值后的，若这里直接用 {@code getX()}，相机与机身会错开
-     * 「本 tick 位移 × (1−partialTicks)」（巡航 2.5 格/tick 时最大 2.5 格），
-     * 表现为座舱内视线的高频抽搐。姿态侧同理用 {@link #orientationAt}。
+     * 位置必须用 {@code xo→x} 插值（与原版 {@code Camera.setup} 一致）：实体渲染位置是插值后的，若这里直接用 {@code getX()}，相机与机身会错开「本 tick 位移 × (1−
+     * partialTicks)」（巡航 2.5 格/tick 时最大 2.5 格），表现为座舱内视线的高频抽搐。姿态侧同理用 {@link #orientationAt}。
      */
     public Vec3 cockpitEyePos(float partialTicks) {
         this.orientationAt(partialTicks, this.camQScratch)
@@ -633,10 +580,10 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     }
 
     // ---------------------------------------------------------------- FlightBody 端口
-    // ⚠️ 这些方法必须保留 body 前缀，不能直接实现 getDeltaMovement/setDeltaMovement/
-    //    move/onGround/getX/getY/getZ：Loom 会把 Entity 的同名方法重映射成
-    //    intermediary 名，而自定义接口的方法名不映射，运行期就会 AbstractMethodError
-    //    （2026-11-07 服务器崩溃的根因，详见 FlightBody 类注释）。
+    // 这些方法必须保留 body 前缀，不能直接实现 getDeltaMovement/setDeltaMovement/
+    // move/onGround/getX/getY/getZ：Loom 会把 Entity 的同名方法重映射成
+    // intermediary 名，而自定义接口的方法名不映射，运行期就会 AbstractMethodError
+    // 。
 
     @Override
     public Vec3 bodyVelocity() {
@@ -677,9 +624,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 起落架动画进度（0 = 放下，1 = 收起；负值 = 未初始化，首次渲染时取当前目标态）。
      *
-     * <p>放在实体实例上而不是渲染器的静态 Map：实体移除后随对象一起回收
-     * （静态 Map 按实体 id 键控会缓慢泄漏，且 MC 回收复用实体 id 时会让
-     * 新机体的起落架动画从旧机体的进度继续）。
+     * 放在实体实例上而不是渲染器的静态 Map：实体移除后随对象一起回收（静态 Map 按实体 id 键控会缓慢泄漏，且 MC 回收复用实体 id 时会让新机体的起落架动画从旧机体的进度继续）。
      */
     private float gearAnimClient = -1.0F;
 
@@ -704,8 +649,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 当前纵向过载（{@code |升力| / 重力}，1 ≈ 平飞）。
      *
-     * <p>客户端每 tick 跑同一份 {@link FlightModel#step}，所以驾驶员本地值是最新的；
-     * 仅用于表现层（FOV 压缩 / 镜头下沉 / 暗角），不参与物理与同步。
+     * 客户端每 tick 跑同一份 {@link FlightModel#step}，所以驾驶员本地值是最新的；仅用于表现层（FOV 压缩 / 镜头下沉 / 暗角），不参与物理与同步。
      */
     public float loadFactor() {
         return this.flight.lastLoadFactor();
@@ -730,9 +674,8 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 残骸化（{@link WreckFx#begin} 调用）：同步血量归零、熄油门与加力。
      *
-     * <p>致命撞击路径（速度阈值直接触发 {@code crash()}）可能还没扣血，
-     * 这里统一把同步血量写成 0 —— 客户端 {@code tick()} 以血量 ≤ 0 冻结本地预测，
-     * 尾焰 / 发动机音也据此停机，只留下 WreckFx 的火焰粒子。
+     * 致命撞击路径（速度阈值直接触发 {@code crash()}）可能还没扣血，这里统一把同步血量写成 0，客户端 {@code tick()} 以血量 ≤ 0 冻结本地预测，尾焰 / 发动机音也据此停机，只留下
+     * WreckFx 的火焰粒子。
      */
     public void markWreckedForFx() {
         this.health = 0.0F;
@@ -797,8 +740,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 燃油耗尽时切断油门与加力（双端同规则）。
      *
-     * <p>必须在 {@code flight.step} 之前调用：推力由油门/加力在 step 内计算，
-     * 事后再改速度会与客户端预测分叉。
+     * 必须在 {@code flight.step} 之前调用：推力由油门/加力在 step 内计算，事后再改速度会与客户端预测分叉。
      */
     private void applyFuelGate(FlightInput input) {
         if (VehicleResources.hasFuel(this)) {
@@ -853,8 +795,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 挂架型号由弹药舱内容推导（装什么打什么）。
      *
-     * <p>分区里第一个已装填弹种决定挂架型号；空舱时回落 AIM-9 / AIM-120。
-     * 每次弹药舱变化都重写 DataTracker，保证渲染、HUD、发射三处读到的型号一致。
+     * 分区里第一个已装填弹种决定挂架型号；空舱时回落 AIM-9 / AIM-120。每次弹药舱变化都重写 DataTracker，保证渲染、HUD、发射三处读到的型号一致。
      */
     private void syncModelFromBay() {
         this.entityData.set(DATA_SRAM_MODEL, sramModelOf(this.sramKind()));
@@ -864,8 +805,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 从弹药舱内容重建剩余弹数缓存并下发 HUD。
      *
-     * <p>按<b>分区</b>计数（格斗弹 4 / 中距弹 8），与挂点渲染的容量口径一致；
-     * 型号只影响外观与弹种名，不影响容量。
+     * 按分区计数（格斗弹 4 / 中距弹 8），与挂点渲染的容量口径一致；型号只影响外观与弹种名，不影响容量。
      */
     private void refreshAmmoCounts() {
         this.sramLeft = this.ammoBay.countGroup(AmmoBayHost.Group.SRAM);
@@ -890,7 +830,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 弹种 → 挂架型号（格斗弹通道）。
      *
-     * <p>混装后格斗弹槽也可能装中距弹，型号不再只认 PL-10 / AIM-9 两种。
+     * 混装后格斗弹槽也可能装中距弹，型号不再只认 PL-10 / AIM-9 两种。
      */
     public static int sramModelOf(AmmoKind kind) {
         return kind == null ? SRAM_MODEL_AIM9 : AircraftMissileEntity.modelOf(kind);
@@ -912,8 +852,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     }
 
     /**
-     * 旧协议入口（{@code J20LoadoutSelectPayload}）：型号已改为由弹药舱推导，
-     * 这里不再接受外部指定，只把 DataTracker 重新对齐到弹舱内容。
+     * 旧协议入口（{@code J20LoadoutSelectPayload}）：型号已改为由弹药舱推导，这里不再接受外部指定，只把 DataTracker 重新对齐到弹舱内容。
      */
     public void setSramModel(int model) {
         this.syncModelFromBay();
@@ -936,8 +875,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     }
 
     /**
-     * 旧协议入口（{@code J20LoadoutSelectPayload}）：同 {@link #setSramModel}，
-     * 型号由弹药舱内容决定，外部入参忽略。
+     * 旧协议入口（{@code J20LoadoutSelectPayload}）：同 {@link #setSramModel}，型号由弹药舱内容决定，外部入参忽略。
      */
     public void setAamModel(int model) {
         this.syncModelFromBay();
@@ -1004,8 +942,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 服务端：切换机载雷达频段（网络层已校验发送者是驾驶员）。
      *
-     * <p>刻意做成「只有一个开关」而不是两种雷达：现实中同一部有源相控阵换波形即可，
-     * 而且两个频段互有胜负（厘米波打常规目标、米波打隐身），玩家必须临场判断。
+     * 刻意做成「只有一个开关」而不是两种雷达：现实中同一部有源相控阵换波形即可，而且两个频段互有胜负（厘米波打常规目标、米波打隐身），玩家必须临场判断。
      */
     public void requestRadarBandToggle() {
         if (this.level().isClientSide) {
@@ -1145,8 +1082,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 服务端：采纳客户端离机末态（位置 + 四元数姿态 + 速度）。
      *
-     * <p>与 F-14 同构：离机后无人物理从玩家看到的最后一帧继续，姿态用客户端
-     * 四元数，操纵瞬态全部清零，避免带着旧角速度在空中翻筋斗。
+     * 与 F-14 同构：离机后无人物理从玩家看到的最后一帧继续，姿态用客户端四元数，操纵瞬态全部清零，避免带着旧角速度在空中翻筋斗。
      */
     public void adoptDismountState(Vec3 pos, Vec3 velocity, Quaternionf attitude) {
         this.setPos(pos.x, pos.y, pos.z);
@@ -1176,32 +1112,30 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     }
 
     /**
-     * 「输入中转」（§5.5）：用服务端同步回来的输入组装本地模拟所用输入。
+     * 「输入中转」：用服务端同步回来的输入组装本地模拟所用输入。
      *
-     * <p>与「本地预测」的唯一区别在输入来源：本地预测吃本地当帧输入，比服务端早
-     * 1 tick，航迹以 v·sinΔθ 缓慢分叉、必须持续对账（抖动）；输入中转两侧输入序列
-     * 完全一致，从同一状态跑同一份代码，构造上不会分叉。
+     * 与「本地预测」的唯一区别在输入来源：本地预测吃本地当帧输入，比服务端早 1 tick，航迹以 v·sinΔθ 缓慢分叉、必须持续对账（抖动）；输入中转两侧输入序列完全一致，从同一状态跑
+     * 同一份代码，构造上不会分叉。
      *
-     * <p>油门单独处理：服务端已把积分后的油门同步在 {@code DATA_THROTTLE}，客户端
-     * 先采用该值再让 {@code step()} 按同一份 actions 积分一次，恰好等于服务端
-     * 当前 tick 的油门值（主包同款技巧）。
+     * 油门单独处理：服务端已把积分后的油门同步在 {@code DATA_THROTTLE}，客户端先采用该值再让 {@code step()} 按同一份 actions 积分一次，恰好等于服务端当前 tick 的油门值（主包
+     * 同款技巧）。
      */
     private void relayInputFromServer() {
         final int maneuver = this.entityData.get(DATA_MANEUVER) & 0xFF;
         this.flight.maneuverMode = maneuver;
         if (maneuver != 0) {
             // 机动脚本运行中：本 tick 的输入由服务端脚本生成，客户端必须照抄
-            // 服务端广播的**有效输入**才能复现同一段物理（脚本会覆盖玩家的杆量）。
+            // 服务端广播的有效输入才能复现同一段物理（脚本会覆盖玩家的杆量）。
             this.localInput.pitch = this.getInputPitch();
             this.localInput.turn = this.getInputTurn();
             this.localInput.yaw = this.getInputYaw();
         }
-        // 常规飞行：pitch/turn/yaw 保持 setLocalInput() 写入的**本地当帧值**。
-        // ⛔ 不要无条件改用 DATA_IN_*：那是服务端上一 tick 用过的值，
-        //    时间线是「客户端 N 采集 → 发包 → 服务端 N+1 用 → 广播 → 客户端 N+2 读」，
-        //    客户端实际会落后整整两 tick。压杆稳定时两轨迹重合，**松杆瞬间**
-        //    一个 tick 就差一半的坡度指令（smoothTurn 平滑通道，当时 0.62），实测位移差 1.17 格；
-        //    再被每 tick 一个的 teleport 包抹平 ⇒ 「做完转向机动瞬移」。
+        // 常规飞行：pitch/turn/yaw 保持 setLocalInput() 写入的本地当帧值。
+        // 不要无条件改用 DATA_IN_*：那是服务端上一 tick 用过的值，
+        // 时间线是「客户端 N 采集 → 发包 → 服务端 N+1 用 → 广播 → 客户端 N+2 读」，
+        // 客户端实际会落后整整两 tick。压杆稳定时两轨迹重合，松杆瞬间
+        // 一个 tick 就差一半的坡度指令（smoothTurn 平滑通道，当时 0.62），实测位移差 1.17 格；
+        // 再被每 tick 一个的 teleport 包抹平 ⇒ 「做完转向机动瞬移」。
         this.localInput.actions = this.entityData.get(DATA_ACTIONS) & 0xFFFF;
         this.flight.setThrottle(this.getThrottle());
     }
@@ -1211,7 +1145,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     @Override
     public void tick() {
         // 残骸：服务端停止飞控/武器/预测，交给 WreckFx 燃烧演出（15 s 后爆炸移除）。
-        // 客户端不冻结 tick —— 它还负责按同步数据推进姿态历史，冻结会让模型在
+        // 客户端不冻结 tick，它还负责按同步数据推进姿态历史，冻结会让模型在
         // 最后两帧姿态之间来回插值（抖动）；本地预测在驾驶员被弹出后自然停止。
         if (!this.level().isClientSide && WreckFx.isWrecked(this)) {
             super.tick();
@@ -1233,11 +1167,11 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
             if (this.dismountPending && --this.dismountPendingTicks <= 0) {
                 this.dismountPending = false;
             }
-            // 离机冻结窗内若本地驾驶员已经不在驾驶位（乘客包已到），立即停止预测 ——
-            // 不能等 20 tick 超时。⛔ 超时后客户端会恢复 step()，而离机后的无人管线
+            // 离机冻结窗内若本地驾驶员已经不在驾驶位（乘客包已到），立即停止预测，
+            // 不能等 20 tick 超时。超时后客户端会恢复 step()，而离机后的无人管线
             // （收油 + 速度衰减）只在服务端跑：客户端少这一项会沿「无衰减」轨迹继续
             // 积分，与服务端越拉越开，偏差一旦超过 12 格就触发 lerpTo 的「强制传送」
-            // 把机体拽回 —— 实机表现就是「离机后飞机先定住、然后被拉回」。
+            // 把机体拽回，实机表现就是「离机后飞机先定住、然后被拉回」。
             // J-20 没有 F-14 的 DATA_PILOT 同步槽，这里直接按「本地驾驶员是否还在」判定。
             if (this.dismountPending && this.predicting
                     && !(this.getControllingPassenger() instanceof Player p && p.isLocalPlayer())) {
@@ -1246,7 +1180,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
             }
             if (this.predicting) {
                 if (!this.dismountPending) {
-                    // 输入中转（§5.1 主包选型）：客户端物理吃「服务端广播回来的同一份输入」，
+                    // 输入中转：客户端物理吃「服务端广播回来的同一份输入」，
                     // 两侧输入序列一致 → 构造上无分叉；位置仍是客户端权威
                     // （原版 ServerboundMoveVehiclePacket 转发）。
                     this.relayInputFromServer();
@@ -1269,7 +1203,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
         }
     }
 
-    /** 服务端 tick：物理推进 + 输入失联切断油门 + 武器 + 机构 + 损管（§4.9）。 */
+    /** 服务端 tick：物理推进 + 输入失联切断油门 + 武器 + 机构 + 损管。 */
     private void tickServer() {
         this.shiftOrientationHistory();
         LivingEntity pilot = this.getControllingPassenger();
@@ -1289,7 +1223,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
         final boolean justLeft = this.wasPiloted && !piloted;
         this.wasPiloted = piloted;
 
-        // 失联保护：1 秒没有输入视同无输入（对齐主包 20 tick）
+        // 失联保护：1 秒没有输入视同无输入
         if (piloted && this.ticksSinceInput++ > 20) {
             this.serverInput.reset();
         }
@@ -1304,8 +1238,8 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
         }
 
         // ---- 机动动作系统（服务端生成输入；客户端经 DATA_IN_* 中转跟随）----
-        // 校验顺序：无驾驶员 / 玩家显著杆量 → 中断；否则脚本覆盖本 tick 的**有效输入**。
-        // ⛔ 脚本只写 maneuverInput，绝不写 serverInput：后者是打断判据（见字段注释）。
+        // 校验顺序：无驾驶员 / 玩家显著杆量 → 中断；否则脚本覆盖本 tick 的有效输入。
+        // 脚本只写 maneuverInput，绝不写 serverInput：后者是打断判据（见字段注释）。
         this.maneuverInput.copyFrom(this.serverInput);
         if (this.maneuver.isRunning()) {
             if (!piloted || this.maneuver.playerInterrupted(this.serverInput)) {
@@ -1316,7 +1250,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
         }
         final int maneuverFlags = this.maneuver.flightFlags();
         // AI 驾驶且已离地：三轴杆量走直控通道（地面仍走键盘通道：A/D 前轮转向、S 抬轮）。
-        // ⛔ 只在服务端生效，且不同步给客户端：AI 机体没有本地驾驶员，客户端不预测。
+        // 只在服务端生效，且不同步给客户端：AI 机体没有本地驾驶员，客户端不预测。
         this.flight.maneuverMode = maneuverFlags
                 | (this.aiPiloted && !this.onGround() ? FlightModel.MANEUVER_BOT_PILOT : 0);
 
@@ -1327,8 +1261,8 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
         this.tickGroundPark(piloted);
 
         // ---- 逐 tick 对账：有人驾驶时服务端位置 = 客户端最近一次上报值 ----
-        // 与 F-14 同构（docs/F-14-接入与方案适配.md §11.3）。服务端仍然跑 step()
-        // 拿到速度/碰撞/姿态，但<b>不把这一步的位移落进位置</b>：位置每 tick 被
+        // 与 F-14 同构。服务端仍然跑 step()
+        // 拿到速度/碰撞/姿态，但不把这一步的位移落进位置：位置每 tick 被
         // setPos 拉回上报点，漂移没有累积通道 ⇒ 不会越过阈值触发一次拉回瞬移。
         if (this.ticksSinceReport < Integer.MAX_VALUE) {
             this.ticksSinceReport++;
@@ -1348,7 +1282,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
         if (starved && !this.reportGapLogged && this.reports.hasSample()) {
             this.reportGapLogged = true;
             // 日志分级（与 F-14 同构）：单机（驾驶员即本机房主）时断流几乎总是本机客户端
-            // 停顿 —— 暂停/切窗口边缘的失焦抖动、窗口拖拽、加载卡顿。冻结-恢复机制自动
+            // 停顿，暂停/切窗口边缘的失焦抖动、窗口拖拽、加载卡顿。冻结-恢复机制自动
             // 兜底，属预期行为，降为 INFO 避免误当故障；多人（含 LAN 远程驾驶员）的断流
             // 才真正意味着弱网/丢包，保留 WARN。真暂停期间集成服务器不 tick 实体
             // （tickPaused 分支），计数器不会增长，不存在「暂停本身触发告警」的路径。
@@ -1397,7 +1331,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
         this.stealth.tickServer(piloted);
         this.pushStealth();
 
-        // ---- 损管（§4.9）：血量 <45% 持续冒烟（状态反馈类服务端粒子）----
+        // ---- 损管：血量 <45% 持续冒烟（状态反馈类服务端粒子）----
         if (this.health < MAX_HEALTH * 0.45F && this.tickCount % 4 == 0
                 && this.level() instanceof ServerLevel sl) {
             Vec3 tail = this.modelToWorld(0.0D, 1.5D, 5.0D);
@@ -1502,7 +1436,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
         if (piloted && !this.aiPiloted && this.level().getGameTime() % 20L == 0L) {
             float thr = this.flight.throttle();
             boolean ab = this.serverInput.has(FlightInput.ACT_AFTERBURNER);
-            // 2026-11-22：续航增强——军推约 15 分钟、全程加力约 9 分钟；航电约 20 分钟
+            // 2026-11-22：续航增强，军推约 15 分钟、全程加力约 9 分钟；航电约 20 分钟
             VehicleResources.burn(this,
                     1 + Math.round(12.0F * thr) + (ab ? 9 : 0),
                     8 + Math.round(24.0F * thr));
@@ -1513,7 +1447,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
         this.syncOrientation();
         this.entityData.set(DATA_HEALTH, this.health);
         this.entityData.set(DATA_THROTTLE, (byte) Math.round(this.flight.throttle() * 100.0F));
-        // 中转的是**有效输入**（含机动脚本覆写）——客户端要凭它复现同一段物理。
+        // 中转的是有效输入（含机动脚本覆写），客户端要凭它复现同一段物理。
         this.entityData.set(DATA_IN_PITCH, (byte) Math.round(this.maneuverInput.pitch * 100.0F));
         this.entityData.set(DATA_IN_TURN, (byte) Math.round(this.maneuverInput.turn * 100.0F));
         this.entityData.set(DATA_IN_YAW, (byte) Math.round(this.maneuverInput.yaw * 100.0F));
@@ -1528,10 +1462,10 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
         }
 
         // ---- 出生护盾计时（tick 最末尾递减）：整个 tick 期间（含管线之后到达
-        //      的爆炸/碰撞回调 hurt()）grace 恒 ≥1，只读豁免零缝隙 —— 递减若放在
-        //      tick 开头或管线内，归零当 tick 的后至回调会穿透护盾（参考模型
-        //      j20_collision_sim.py T4 实测暴露）。精确保护 SPAWN_GRACE_TICKS 个
-        //      tick，NBT 持久化防读档刷新。----
+        // 的爆炸/碰撞回调 hurt()）grace 恒 ≥1，只读豁免零缝隙，递减若放在
+        // tick 开头或管线内，归零当 tick 的后至回调会穿透护盾（参考模型
+        // j20_collision_sim.py T4 实测暴露）。精确保护 SPAWN_GRACE_TICKS 个
+        // tick，NBT 持久化防读档刷新。----
         if (this.spawnGraceTicks > 0) {
             this.spawnGraceTicks--;
         }
@@ -1540,11 +1474,8 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 着陆驻机判定（服务端，每 tick；与 {@link F14Entity} 同构）。
      *
-     * <p>无人机体贴地且连续 {@value #GROUND_REST_TICKS} tick 基本静止后锁定：
-     * 速度清零、气动积分停止、离机速度衰减取消，并<b>广播一次最终位置</b>。
-     * 否则离机后的无人物理会在落地后持续产生厘米级位移，客户端只按原版增量包
-     * 跟随（有位移才发），预测结束窗口里的最后几帧可能被丢弃，表现为
-     * <b>着陆完成后服务端坐标与客户端坐标对不上</b>。
+     * 无人机体贴地且连续 {@value #GROUND_REST_TICKS} tick 基本静止后锁定：速度清零、气动积分停止、离机速度衰减取消，并广播一次最终位置。否则离机后的无人物理会在落地后持续产生厘
+     * 米级位移，客户端只按原版增量包跟随（有位移才发），预测结束窗口里的最后几帧可能被丢弃，表现为着陆完成后服务端坐标与客户端坐标对不上。
      */
     private void tickGroundPark(boolean piloted) {
         if (piloted) {
@@ -1580,15 +1511,11 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 统一碰撞事件管线（服务端，flight.step 之后每 tick 恰好一次）。
      *
-     * <p>检测顺序按「致死优先」排列：致命撞击 → 硬着陆 → 空中撞墙扫掠 → 实体
-     * 碰撞；任何一步触发坠毁立即返回，后续检测跳过。出生护盾（{@code
-     * spawnGraceTicks}）在管线入口统一豁免——护盾内只跑物理，不结算任何碰撞，
-     * 覆盖「生成在斜坡/半空首 tick 吃硬着陆/猛撞坠毁」与「刚出生即被集火」。
+     * 检测顺序按「致死优先」排列：致命撞击 → 硬着陆 → 空中撞墙扫掠 → 实体碰撞；任何一步触发坠毁立即返回，后续检测跳过。出生护盾（{@code spawnGraceTicks}）在管线入口统一豁免，
+     * 护盾内只跑物理，不结算任何碰撞，覆盖「生成在斜坡/半空首 tick 吃硬着陆/猛撞坠毁」与「刚出生即被集火」。
      *
-     * <p>地面信号可信性：{@code FlightModel.step} 服务端同样执行 {@code move()}
-     * （输入中转保证两端轨迹一致），因此服务端 {@code onGround()} 每 tick 刷新，
-     * 与主包 {@code AbstractAircraftEntity}「不能信任 onGround」的情形不同。
-     *
+     * 地面信号可信性：{@code FlightModel.step} 服务端同样执行 {@code move()} （输入中转保证两端轨迹一致），因此服务端 {@code onGround()} 每 tick 刷新，与主包
+     * {@code AbstractAircraftEntity}「不能信任 onGround」的情形不同。
      * @return true = 本 tick 已坠毁（调用方须立即 return）
      */
     private boolean detectAndResolveCollisions(double preVy, double preH) {
@@ -1598,7 +1525,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
             return false;
         }
 
-        // ---- ① 致命撞击（§4.9：地面 + 高速俯冲）----
+        // ---- ① 致命撞击----
         if (this.onGround() && preH >= 1.8D && preVy <= -1.6D) {
             this.crash();
             return true;
@@ -1654,9 +1581,8 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     }
 
     /**
-     * 空中撞墙结算：猛撞（≥{@link #FATAL_IMPACT_SPEED}）坠毁；轻碰按速度线性
-     * 伤害。不主动改写速度——客户端权威物理下两端各自处理方块碰撞，服务端影子
-     * 模拟的掉速没有同步意义（位置以客户端转发为准）。
+     * 空中撞墙结算：猛撞（≥{@link #FATAL_IMPACT_SPEED}）坠毁；轻碰按速度线性伤害。不主动改写速度，客户端权威物理下两端各自处理方块碰撞，服务端影子模拟的掉速没有同步意义（位置以
+     * 客户端转发为准）。
      */
     private void resolveHardImpact(double speed, Vec3 at) {
         if (speed >= FATAL_IMPACT_SPEED) {
@@ -1677,10 +1603,8 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     }
 
     /**
-     * 实体碰撞结算：扫掠盒内所有可碰撞实体（排除本机乘员/导弹），按相对速度
-     * 各自结算伤害；与硬目标（其他载具）相对速度过猛则本机坠毁（对方由其自身
-     * tick 的扫描对称处理）。多目标同 tick 聚合：本机只吃最强单次伤害，不叠加
-     * 成秒杀；被撞目标各吃各的（回调健壮性由各实体自身的 hurt/grace 守卫保证）。
+     * 实体碰撞结算：扫掠盒内所有可碰撞实体（排除本机乘员/导弹），按相对速度各自结算伤害；与硬目标（其他载具）相对速度过猛则本机坠毁（对方由其自身 tick 的扫描对称处理）。多目标同
+     * tick 聚合：本机只吃最强单次伤害，不叠加成秒杀；被撞目标各吃各的（回调健壮性由各实体自身的 hurt/grace 守卫保证）。
      */
     private void resolveEntityCollisions(Vec3 vel) {
         AABB swept = this.getBoundingBox().expandTowards(vel).inflate(0.5D);
@@ -1712,8 +1636,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
         }
     }
 
-    /** 实体碰撞目标过滤：可碰撞、存活、非本机乘员（驾驶员在舱内会被扫到）、
-     *  非导弹（引信自管，撞击由其自身爆炸逻辑处理）。 */
+    /** 实体碰撞目标过滤：可碰撞、存活、非本机乘员（驾驶员在舱内会被扫到）、非导弹（引信自管，撞击由其自身爆炸逻辑处理）。 */
     private boolean isSolidObstacle(Entity e) {
         if (!e.isAlive() || e.isPassengerOfSameVehicle(this)) {
             return false;
@@ -1769,11 +1692,12 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
         return new Vec3(n.x, n.y, n.z);
     }
 
-    /** 格斗弹（AIM-9）：宽锥近距锁定，高转率。
+    /**
+     * 格斗弹（AIM-9）：宽锥近距锁定，高转率。
      *
-     * <p><b>无锁定也允许发射</b>：视线锥内没有目标时按视线方向直射
-     * （{@code AircraftMissileEntity} 的 {@code target == null} 即无制导弹道，
-     * 撞方块/实体引爆）；有目标时才写入制导与锁定 HUD。 */
+     * 无锁定也允许发射：视线锥内没有目标时按视线方向直射（{@code AircraftMissileEntity} 的 {@code target == null} 即无制导弹道，撞方块/实体引爆）；有目标时才写入制导与锁定
+     * HUD。
+     */
     private void fireSram(Player shooter) {
         if (this.sramCooldown > 0) {
             return;
@@ -1783,7 +1707,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
             return;
         }
         Entity target = this.lockedOrAcquired(SRAM_CONE, SRAM_RANGE, shooter);
-        // 槽里装的是哪种导弹，就从那个槽的挂点打出哪种 —— 型号与挂点都取自同一格，
+        // 槽里装的是哪种导弹，就从那个槽的挂点打出哪种，型号与挂点都取自同一格，
         // 渲染器读的是同一张 SLOT_STATIONS，因此「看得见的弹」与「打出去的弹」同源。
         int slot = this.ammoBay.firstLoadedSlot(AmmoBayHost.Group.SRAM);
         AmmoKind kind = slot >= 0 ? this.ammoBay.kindAt(slot) : null;
@@ -1808,7 +1732,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
         Vec3 origin = this.modelToWorld(st[0], st[1], st[2]);
         // 弹种性能：格斗弹飞行包线（换型号不换包线，避免「换皮即换平衡」）。
         // 极速 3.60 必须高于载机 maxSpeed(3.40)：出膛初速=载机速率，之后由
-        // 弹体推力逐渐加速——极速若低于载机速度，全速发射时导弹反而「减速」
+        // 弹体推力逐渐加速，极速若低于载机速度，全速发射时导弹反而「减速」
         // （旧值 1.90 的问题）。保持与旧版相同的 +0.2 余量（3.00/3.20 → 3.40/3.60）。
         // 寿命 400 tick = 20 s（旧 80 tick 仅 4 秒，「几秒后导弹消失」的直接原因）。
         this.spawnMissile(origin, dir, target, 3.60D, 9.0F, 400, model, 0.25F);
@@ -1831,7 +1755,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
             return;
         }
         Entity target = this.lockedOrAcquired(AAM_CONE, AAM_RANGE, shooter);
-        // 槽里装的是哪种导弹，就从那个槽的挂点打出哪种 —— 型号与挂点都取自同一格。
+        // 槽里装的是哪种导弹，就从那个槽的挂点打出哪种，型号与挂点都取自同一格。
         int slot = this.ammoBay.firstLoadedSlot(AmmoBayHost.Group.MRAAM);
         AmmoKind kind = slot >= 0 ? this.ammoBay.kindAt(slot) : null;
         if (kind == null) {
@@ -1886,9 +1810,8 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     // ---------------------------------------------------------------- 热诱弹
 
     /**
-     * <b>开启一轮热诱弹投放波</b>：{@value #FLARE_BURST_TICKS} tick 内每
-     * {@value #FLARE_BURST_INTERVAL} tick 投一轮（左右各 2 枚），共 {@value #FLARE_COUNT} 轮；
-     * 投放中 / 冷却中 / 没弹时按键被忽略（与主包 F16bEntity 同节奏）。
+     * 开启一轮热诱弹投放波：{@value #FLARE_BURST_TICKS} tick 内每 {@value #FLARE_BURST_INTERVAL} tick 投一轮（左右各 2 枚），共 {@value #FLARE_COUNT} 轮；投放中 / 冷却中
+     * / 没弹时按键被忽略（与主包 F16bEntity 同节奏）。
      */
     private void releaseFlare() {
         if (this.flareBurstRemaining > 0
@@ -1929,8 +1852,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 投出一轮热诱弹（左右各 2 枚，共 4 枚），向机后外侧抛出。
      *
-     * <p>初速 = 载具速度 × 0.75 + 抛向 × (载具速 × 0.3 + 0.7)，带三角散布；
-     * 生成点 = 机体位置 + 本 tick 速度 + 0.5 格高（对齐主包/SW 的 shootDecoy）。
+     * 初速 = 载具速度 × 0.75 + 抛向 × (载具速 × 0.3 + 0.7)，带三角散布；生成点 = 机体位置 + 本 tick 速度 + 0.5 格高。
      */
     private void deployFlarePair() {
         int count = this.flareCount();
@@ -1974,9 +1896,8 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 人机（BotCombat）专用：绕过座舱锁定，按选好的目标发射当前通道导弹。
      *
-     * <p>与玩家路径（{@code fireSram/fireAam}）的差异只有两点：发射方向 = 机头
-     * （没有驾驶员视线可取），目标 = 显式注入（没有座舱锁定）。冷却、弹舱扣弹、
-     * 挂点、弹种性能、诱弹敏感度全部复用同一条链 —— bot 打出的弹与玩家同源同伤害。
+     * 与玩家路径（{@code fireSram/fireAam}）的差异只有两点：发射方向 = 机头（没有驾驶员视线可取），目标 = 显式注入（没有座舱锁定）。冷却、弹舱扣弹、挂点、弹种性能、诱弹敏感度全
+     * 部复用同一条链，bot 打出的弹与玩家同源同伤害。
      */
     @Override
     public boolean botFireAam(Entity target, boolean dogfight) {
@@ -2075,7 +1996,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
 
     private boolean isValidTarget(Entity e, Player shooter) {
         // 唯一真源：机型血缘不同（三型喷气机都不是 AbstractAircraftEntity 子类），
-        // 手抄一份就必然漏一份 —— 2026-12-11「锁上人机却打不到」的根因。
+        // 手抄一份就必然漏一份，2026-12-11「锁上人机却打不到」的根因。
         return CombatTargets.isValid(e, this, shooter);
     }
 
@@ -2089,8 +2010,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 服务端：采纳客户端座舱锁定结果。
      *
-     * <p>客户端只提交「我锁上了谁」，合法性由服务端复核（存活 / 距离 / 视线锥 /
-     * 遮挡 / 不是自己人），因此伪造报文最多只是「锁了一个合法目标」，不会越权。
+     * 客户端只提交「我锁上了谁」，合法性由服务端复核（存活 / 距离 / 视线锥 / 遮挡 / 不是自己人），因此伪造报文最多只是「锁了一个合法目标」，不会越权。
      */
     @Override
     public void applySeekLock(int targetId) {
@@ -2131,11 +2051,8 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 锁定目标是否仍然合法（用于发射时复核与 HUD 显示）。
      *
-     * <p>⛔ 不校验机头视线锥：客户端锁定用<b>相机</b>方向（可自由环视、相机带
-     * 姿态补偿），机头锥复核会把「HUD 已锁定」的目标在开火瞬间拒掉
-     * （2026-11-15「锁定后导弹不打锁定目标」根因，与 F-14 同一条修复）。
-     * 合法性只保留：目标合法 / 距离 ≤ {@link #SEEK_RANGE} / 视线无遮挡。
-     * 弹种锥与射程只用于无锁时的自动截获。
+     * 不校验机头视线锥：客户端锁定用相机方向（可自由环视、相机带姿态补偿），机头锥复核会把「HUD 已锁定」的目标在开火瞬间拒掉。合法性只保留：目标合法 / 距离 ≤
+     * {@link #SEEK_RANGE} / 视线无遮挡。弹种锥与射程只用于无锁时的自动截获。
      */
     private boolean lockCandidateValid(@Nullable Entity target, Player pilot) {
         if (target == null || !target.isAlive() || target == this || target == pilot
@@ -2187,7 +2104,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 地面维修（旧挂载界面的补给按钮 → {@code J20LoadoutRefillPayload}）。
      *
-     * <p>弹药已改为从机载弹药舱手动装填：这里不再凭空补弹，只修复机体。
+     * 弹药已改为从机载弹药舱手动装填：这里不再凭空补弹，只修复机体。
      */
     public boolean refillAmmo() {
         if (this.level().isClientSide || !this.onGround() || this.health >= MAX_HEALTH) {
@@ -2224,8 +2141,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 载具伤害统一入口（内部：硬着陆/撞墙/撞实体/原版 hurt 均汇入此处）。
      *
-     * <p>守卫链：客户端 / 已移除 / 坠毁流程中 / 出生护盾 —— 四类一律忽略。
-     * health 由实体自维护（非 LivingEntity），坠毁判定集中在此处。
+     * 守卫链：客户端 / 已移除 / 坠毁流程中 / 出生护盾，四类一律忽略。health 由实体自维护（非 LivingEntity），坠毁判定集中在此处。
      */
     public void damage(float amount, DamageSource source) {
         if (this.level().isClientSide || this.isRemoved() || this.crashing
@@ -2245,10 +2161,8 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 原版伤害入口（爆炸/箭/玩家攻击等外部伤害源）。
      *
-     * <p>过滤链：坠毁中 / 出生护盾 / 导弹直击（其爆炸统一结算，避免引信伤害与
-     * 爆炸伤害双扣）/ 己方驾驶员误伤。之后做<b>同 tick 同源去重</b>：同一爆炸
-     * 实体的多重接触回调只结算一次（不同来源的齐射仍各自结算——多弹同时命中
-     * 是合法战术，不该被一刀切的无敌帧吞掉），最后汇入 {@link #damage}。
+     * 过滤链：坠毁中 / 出生护盾 / 导弹直击（其爆炸统一结算，避免引信伤害与爆炸伤害双扣）/ 己方驾驶员误伤。之后做同 tick 同源去重：同一爆炸实体的多重接触回调只结算一次（不同来源的
+     * 齐射仍各自结算，多弹同时命中是合法战术，不该被一刀切的无敌帧吞掉），最后汇入 {@link #damage}。
      */
     @Override
     public boolean hurt(DamageSource source, float amount) {
@@ -2266,9 +2180,9 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
             return false;
         }
         // 只豁免「自家导弹」的爆炸（载机不会被自己打的弹片伤到）；
-        // ⛔ 不能写成 `instanceof AircraftMissileEntity` 一刀切：爆炸伤害的
-        //    directEntity 就是导弹本身，一刀切会让 J-20 对所有导弹爆炸免疫
-        //    （2026-11-28 用户反馈「RAM 打不动 J-20」的根因）。
+        // 不能写成 `instanceof AircraftMissileEntity` 一刀切：爆炸伤害的
+        // directEntity 就是导弹本身，一刀切会让 J-20 对所有导弹爆炸免疫
+        // 。
         if (source.getDirectEntity() instanceof AircraftMissileEntity missile
                 && missile.ownerEntity() == this) {
             return false;
@@ -2292,10 +2206,8 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 坠毁：弹射乘员 → 进入 15 秒残骸燃烧（{@link WreckFx}）→ 最终爆炸粒子并移除。
      *
-     * <p>回调健壮性：{@code isRemoved()}（已移除）、{@code crashing}
-     * （坠毁流程重入）守卫；乘员先弹离再进入残骸，避免玩家被困在燃烧的机体里。
-     * 不再立即 {@code explode + discard}：模型要保留下来燃烧，最后的爆炸由
-     * {@link WreckFx} 在第 300 tick 统一结算。
+     * 回调健壮性：{@code isRemoved()}（已移除）、{@code crashing} （坠毁流程重入）守卫；乘员先弹离再进入残骸，避免玩家被困在燃烧的机体里。不再立即 {@code explode + discard}
+     * ：模型要保留下来燃烧，最后的爆炸由 {@link WreckFx} 在第 300 tick 统一结算。
      */
     private void crash() {
         if (this.level().isClientSide || this.isRemoved() || this.crashing) {
@@ -2378,8 +2290,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     /**
      * 旧档迁移：把 {@code Sram/Aam} 整数余量转成弹药舱物品。
      *
-     * <p>只在存档没有 {@code AmmoBay} 键时调用；旧档只有整数余量、没有弹种信息，
-     * 统一迁移为 AIM-9 / AIM-120 物品。
+     * 只在存档没有 {@code AmmoBay} 键时调用；旧档只有整数余量、没有弹种信息，统一迁移为 AIM-9 / AIM-120 物品。
      */
     private void migrateLegacyAmmo(CompoundTag tag) {
         addLegacyItems(tag.contains("Sram") ? tag.getInt("Sram") : 0, IcbmRegistry.AIM9_ITEM);
@@ -2470,7 +2381,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
                 this.getX() + seat.x,
                 this.getY() + seat.y,
                 this.getZ() + seat.z);
-        // ⚠️ 绝不在此强制设置乘客朝向——会覆盖玩家鼠标环视（F16bEntity 同注）。
+        // 绝不在此强制设置乘客朝向，会覆盖玩家鼠标环视（F16bEntity 同注）。
     }
 
     @Override
@@ -2506,18 +2417,16 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     // ---------------------------------------------------------------- 位移同步
 
     /**
-     * 服务端定位入口 —— 与 F-14 使用同一条逐 tick 对账判据。
+     * 服务端定位入口，与 F-14 使用同一条逐 tick 对账判据。
      *
-     * <p>服务端：记录客户端上报位置（{@link PositionAuthority.Reports}），供
-     * {@code tickServer} 把服务端副本每 tick 对齐到「客户端最近一次上报值」；
-     * 客户端预测期间：丢弃服务端回发的旧位置，只有真正的强制传送（{@code /tp}、
-     * 维度切换、重生）才写入。
+     * 服务端：记录客户端上报位置（{@link PositionAuthority.Reports}），供 {@code tickServer} 把服务端副本每 tick 对齐到「客户端最近一次上报值」；客户端预测期间：丢弃服务端回
+     * 发的旧位置，只有真正的强制传送（{@code /tp}、维度切换、重生）才写入。
      */
     @Override
     public void absMoveTo(double x, double y, double z, float yRot, float xRot) {
         if (!PositionAuthority.acceptsServerPosition(this.level().isClientSide, this.predicting)) {
             // 预测期间位置权威在本地：本方法在客户端只会被 ClientboundMoveVehiclePacket
-            // 调用 —— 它同时承载「服务端碰撞校正」和「拒绝上报后的旧位置回发」。
+            // 调用，它同时承载「服务端碰撞校正」和「拒绝上报后的旧位置回发」。
             // 大角度转弯时 AABB 不随姿态旋转，容易扫进方块触发校正；旧实现用
             // 12 格阈值区分“真传送”，但上报被连续拒绝时服务端位置会越落越远，
             // 某一帧偏差超过阈值就被当成传送接受 ⇒ 机体瞬间被拉回。
@@ -2564,10 +2473,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
         super.absMoveTo(x, y, z, yRot, xRot);
     }
 
-    /**
-     * 客户端权威模式下：服务端位置 = 我们上一 tick 转发过去的值，不做任何校正
-     * （被服务端强制传送时才对齐）。非预测（旁观者）走原版插值。
-     */
+    /** 客户端权威模式下：服务端位置 = 我们上一 tick 转发过去的值，不做任何校正（被服务端强制传送时才对齐）。非预测（旁观者）走原版插值。 */
     @Override
     public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps, boolean teleport) {
         if (this.predicting && CLIENT_AUTHORITATIVE_MOVEMENT) {
@@ -2576,7 +2482,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
                 double dy = y - this.getY();
                 double dz = z - this.getZ();
                 // 只有真正的强制传送才接受。1.20.1 的 ServerEntity 在单 tick 位移
-                // 平方 ≥ 7.0（2.646 格）时改发 teleport 包 —— 加力 3.00 格/tick
+                // 平方 ≥ 7.0（2.646 格）时改发 teleport 包，加力 3.00 格/tick
                 // 就是每 tick 一个，无条件 setPos 会让机体每 tick 被拉一次。
                 // 阈值与 F-14 共用 PositionAuthority.FORCED_TELEPORT_MIN。
                 double d2 = dx * dx + dy * dy + dz * dz;
@@ -2608,22 +2514,18 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     // ---------------------------------------------------------------- OBB 命中箱
 
     /**
-     * <b>机炮/导弹用的有向命中箱</b>（卓越前线 {@code OBBEntity} 方案的本项目移植）。
+     * 机炮/导弹用的有向命中箱（卓越前线 {@code OBBEntity} 方案的本项目移植）。
      *
-     * <p>原版 AABB 保持 5×2.5×5 不变（只负责飞行物理与相机）；命中判定用：
-     * <ul>
-     *   <li><b>机身 + 三角翼</b>：模型 x ±4.75、y 0.79~2.28、z ±6.83
-     *       （J-20 的机翼与机身同属 {@code body} 网格，一个扁盒即可完整覆盖；
-     *       判定盒外扩到 y 0.755~2.315 / z ±6.85，把座舱盖顶部也包住）；</li>
-     *   <li><b>双垂尾</b>：模型 x ±2.45、y 1.83~3.60、z 4.10~6.41（判定盒 x ±2.47）。</li>
-     * </ul>
-     * 鸭翼完全落在机身盒内，不单独建盒。前起落架舱门是悬挂在机腹下方的薄板，
-     * 不纳入命中盒（与起落架同一取舍）。
+     * 原版 AABB 保持 5×2.5×5 不变（只负责飞行物理与相机）；命中判定用：
+     * - 机身 + 三角翼：模型 x ±4.75、y 0.79~2.28、z ±6.83 （J-20 的机翼与机身同属 {@code body} 网格，一个扁盒即可完整覆盖；判定盒外扩到 y 0.755~2.315 / z ±6.85，把座舱盖
+     * 顶部也包住）；
+     * - 双垂尾：模型 x ±2.45、y 1.83~3.60、z 4.10~6.41（判定盒 x ±2.47）。
      *
-     * <p>几何校验（2026-11-15，{@code tools/f14_j20_obb_coverage.py}）：J-20 除前起落架
-     * 舱门外的全部顶点 100% 落在上述盒内。
+     * 鸭翼完全落在机身盒内，不单独建盒。前起落架舱门是悬挂在机腹下方的薄板，不纳入命中盒（与起落架同一取舍）。
      *
-     * <p>⚠️ 返回的是复用列表：调用方立即消费，不要保存引用。
+     * 几何校验：J-20 除前起落架舱门外的全部顶点 100% 落在上述盒内。
+     *
+     * 返回的是复用列表：调用方立即消费，不要保存引用。
      */
     @Override
     public List<OBB> getOBBs() {

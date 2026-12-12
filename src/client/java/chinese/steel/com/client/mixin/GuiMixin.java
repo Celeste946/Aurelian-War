@@ -12,10 +12,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * 驾驶 M1A2 时隐藏原版十字准星。
  *
- * <p>坦克有自己的炮口准星（{@code TankAimHud}）：它画在「炮管真实指向」投影处，
- * 而炮塔比视线慢 1.5°/tick。若原版准星仍停留在屏幕正中，玩家会看到两个十字并
- * 误按中心那一个瞄准。永无止境同样在 {@code OverlayHandler} 里屏蔽
- * {@code VanillaGuiOverlay.CROSSHAIR}，此处对齐该行为。
+ * 坦克有自己的炮口准星（{@code TankAimHud}）：它画在「炮管真实指向」投影处，而炮塔比视线慢 1.5°/tick。若原版准星仍停留在屏幕正中，玩家会看到两个十字并误按中心那一个瞄准。永无止境同
+ * 样在 {@code OverlayHandler} 里屏蔽 {@code VanillaGuiOverlay.CROSSHAIR}，此处对齐该行为。
  */
 @Mixin(Gui.class)
 public class GuiMixin {

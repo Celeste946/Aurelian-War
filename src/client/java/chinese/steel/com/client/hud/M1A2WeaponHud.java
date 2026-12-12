@@ -15,12 +15,11 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * <b>M1A2 武器系统面板</b> —— 版式与《卓越前线 / SuperbWarfare》一致，
- * 也就是本项目 F-14 / J-20 / F-22 右下角武器面板的同一套（{@code F14WeaponPanel}）：
- * 两枚透明底 + 白框的小方块（主炮 / 并列机枪），滚轮切换、选中态滑动高亮。
+ * M1A2 武器系统面板，版式与《卓越前线 / SuperbWarfare》一致，也就是本项目 F-14 / J-20 / F-22 右下角武器面板的同一套（{@code F14WeaponPanel}）：两枚透明底 + 白框的小方块（主炮 /
+ * 并列机枪），滚轮切换、选中态滑动高亮。
  *
- * <h2>版式</h2>
- * <pre>
+ * 版式
+ *
  *   APFSDS            Range 1234 m      ← 弹种 / 测距
  *   Ready             Azimuth +12°      ← 状态 / 炮塔方位
  *   ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔      ← 2 px 进度条（装填 / 热量）
@@ -28,17 +27,11 @@ import net.minecraft.world.phys.Vec3;
  *              │ 120MM││12.7MM│      ← 38×38，间距 5，右下 margin 12
  *              └──────┘└──────┘
  *               ▔▔▔▔▔▔                 ← 2 px 指示条，随模式滑动
- * </pre>
+ * 参考实现的图标与面板贴图版权归其制作组所有，不能直接搬用；这里用 {@link GuiGraphics#fill} 重绘同构的框线与指示条，图标是本项目自己用 {@code tools/gen_weapon_icons.py} 程序化画
+ * 出来的 26×26 白色剪影（主炮 = 粗炮管 + 抽烟装置鼓包；机枪 = 细枪管 + 弹箱）。
  *
- * <h2>为什么是「重绘」而不是搬贴图</h2>
- * 参考实现的图标与面板贴图版权归其制作组所有，不能直接搬用；这里用
- * {@link GuiGraphics#fill} 重绘同构的框线与指示条，图标是本项目自己用
- * {@code tools/gen_weapon_icons.py} 程序化画出来的 26×26 白色剪影
- * （主炮 = 粗炮管 + 抽烟装置鼓包；机枪 = 细枪管 + 弹箱）。
- *
- * <h2>数据来源</h2>
- * 武器模式 / 弹种 / 备弹 / 热量全部读<b>服务端同步槽</b>，客户端不做权威判断；
- * 测距是沿炮口指向的本地方块射线（与 {@link TankAimHud} 同一条），只用于读数。
+ * 数据来源
+ * 武器模式 / 弹种 / 备弹 / 热量全部读服务端同步槽，客户端不做权威判断；测距是沿炮口指向的本地方块射线（与 {@link TankAimHud} 同一条），只用于读数。
  */
 public final class M1A2WeaponHud {
 
@@ -50,8 +43,7 @@ public final class M1A2WeaponHud {
     /**
      * 单个面板边长（GUI 像素）。
      *
-     * <p>38 = 26（图标，1:1 原生）+ 8（弹药数字字高）+ 4 内边距 —— 与
-     * {@code F14WeaponPanel} 逐位相同。
+     * 38 = 26（图标，1:1 原生）+ 8（弹药数字字高）+ 4 内边距，与 {@code F14WeaponPanel} 逐位相同。
      */
     private static final int TILE = 38;
     /** 面板间距。 */
@@ -63,9 +55,7 @@ public final class M1A2WeaponHud {
     /**
      * 读数块宽度（GUI 像素）。
      *
-     * <p>两格只有 {@code 38*2+5 = 81} px，而「Reloading + Range 187 m」在原版字体下
-     * 就要约 120 px —— 按格宽排会把状态字与测距挤成一团。读数块因此比格子宽，
-     * 右边缘仍与格子对齐。
+     * 两格只有 {@code 38*2+5 = 81} px，而「Reloading + Range 187 m」在原版字体下就要约 120 px，按格宽排会把状态字与测距挤成一团。读数块因此比格子宽，右边缘仍与格子对齐。
      */
     private static final int INFO_W = 132;
 
@@ -160,7 +150,7 @@ public final class M1A2WeaponHud {
         gg.fill(barX, y0 + TILE + 3, barX + TILE, y0 + TILE + 5, 0xFFFFFFFF);
 
         // ---- 进度条：主炮 = 装填进度；机枪 = 热量 ----
-        // ⚠️ 必须让开格子顶部的型号标签（标签画在 y0-9），否则两者重叠。
+        // 必须让开格子顶部的型号标签（标签画在 y0-9），否则两者重叠。
         // 开火不再受燃油 / 电力门控，因此这里也不再读 hasEnergy。
         float frac = mg ? tank.mgHeatFraction() : tank.reloadProgress(partialTick);
         int barColor;
@@ -218,8 +208,7 @@ public final class M1A2WeaponHud {
 
     /**
      * 单个武器格（与 {@code F14WeaponPanel.panel} 同构）。
-     *
-     * @param sel   0 = 未选中、1 = 选中（由 blend 插值，切换时两格此消彼长）
+     * @param sel 0 = 未选中、1 = 选中（由 blend 插值，切换时两格此消彼长）
      * @param pulse 切换脉冲 0~1
      */
     private static void tile(GuiGraphics gg, Minecraft mc, int x, int y,
@@ -270,8 +259,7 @@ public final class M1A2WeaponHud {
     /**
      * 激光测距：沿炮口指向打一条方块射线，返回到命中点的距离（格 = 米）。
      *
-     * <p>与 {@link TankAimHud} 用同一条射线（起点 / 方向 / 长度都一致），
-     * 读数与准星落点严格对应。
+     * 与 {@link TankAimHud} 用同一条射线（起点 / 方向 / 长度都一致），读数与准星落点严格对应。
      */
     private static double laserRange(Minecraft mc, M1A2Entity tank, float partialTick) {
         Vec3 origin = tank.muzzlePosition(partialTick);

@@ -15,31 +15,23 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * <b>坦克音频导演</b>：每辆 M1A2 一组持续态循环音，逐 tick 更新音量/音高。
+ * 坦克音频导演：每辆 M1A2 一组持续态循环音，逐 tick 更新音量/音高。
  *
- * <h2>职责边界（四层严格分开）</h2>
- * <pre>
+ * 职责边界（四层严格分开）
+ *
  *   TankAudioState（主源集）   实体状态 → 三个负载 0..1        不做音频
  *   TankAudioSpec （主源集）   规格表：衰减/音量/音高/循环方式   不做判定
  *   TankAudioDirector（本类）  谁该响、几层、何时淡出            不做 DSP
  *   TankLoop                  把音量交给声音引擎                不做判定
- * </pre>
- *
- * <h2>为什么在客户端全局 tick 扫描，而不是挂在实体 tick 里</h2>
- * {@code M1A2Entity} 在 {@code src/main}，主源集不能引用 {@code client.*}。
- * 与 {@code HeliRotorSound} / {@code J20EngineSound} 同一套做法：客户端扫描
+ * {@code M1A2Entity} 在 {@code src/main}，主源集不能引用 {@code client.*}。与 {@code HeliRotorSound} / {@code J20EngineSound} 同一套做法：客户端扫描
  * {@link ClientEntityIndex}（每 tick 只建一次快照）。
  *
- * <h2>实例预算</h2>
- * 每辆坦克最多 <b>4 个</b> tickable 实例：怠速、加速、履带、炮塔。
- * 稳态实际只有 2~3 个（停下时加速层与履带层淡出、炮塔不转时伺服淡出）。
- * 超过 {@value #CULL_DISTANCE} 格直接停掉全部实例 —— {@code SoundEngine}
- * 每 tick 遍历所有 tickable，远处的坦克不该占这个循环。
+ * 实例预算
+ * 每辆坦克最多 4 个 tickable 实例：怠速、加速、履带、炮塔。稳态实际只有 2~3 个（停下时加速层与履带层淡出、炮塔不转时伺服淡出）。超过 {@value #CULL_DISTANCE} 格直接停掉全部实例，
+ * {@code SoundEngine} 每 tick 遍历所有 tickable，远处的坦克不该占这个循环。
  *
- * <h2>事件音不在这里</h2>
- * 开火 / 命中 / 刹车 / 启停都是<b>服务端</b> {@code Level.playSound}：
- * 那是唯一知道"真的开了一炮"的地方，也是唯一能广播给附近玩家的地方。
- * 客户端若也播一遍，多人游戏里就是双重音。
+ * 事件音不在这里
+ * 开火 / 命中 / 刹车 / 启停都是服务端 {@code Level.playSound}：那是唯一知道"真的开了一炮"的地方，也是唯一能广播给附近玩家的地方。客户端若也播一遍，多人游戏里就是双重音。
  */
 public final class TankAudioDirector {
 
@@ -129,7 +121,7 @@ public final class TankAudioDirector {
 
             // ---- 引擎两层：权重和恒为 1，负载只做音高修饰 ----
             //
-            // ⚠️ 两层一旦起播就**常驻到引擎停转**，不按音量是否归零摘除。
+            // 两层一旦起播就常驻到引擎停转，不按音量是否归零摘除。
             // 早期版本按 `eng[0] > 阈值` 决定怠速层的去留，结果在"接近满速"
             // 时负载在 0.98~1.00 抖动：怠速权重归零 → 淡出 → 摘除 → 下一 tick
             // 权重又 0.02 → 重建。每 4 tick 重启一次采样，听感是持续的"咔哒"。

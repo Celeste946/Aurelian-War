@@ -8,12 +8,11 @@ import net.minecraft.network.FriendlyByteBuf;
 /**
  * 客户端 → 服务端：洲际导弹车操控报文（逐 tick 发送）。
  *
- * <p>字段刻意压到最小：两个 float 输入 + 一个动作枚举 + 一个可选目标点。
- * 载具移动 / 起竖 / 发射时序全部由服务端计算（服务端权威），客户端只上报意图，
- * 避免「本地飞车、服务端不动」的双端分叉。
+ * 字段刻意压到最小：两个 float 输入 + 一个动作枚举 + 一个可选目标点。载具移动 / 起竖 / 发射时序全部由服务端计算（服务端权威），客户端只上报意图，避免「本地飞车、服务端不动」的双端分
+ * 叉。
  *
- * <p>动作语义见 {@link chinese.steel.com.entity.TelLauncherEntity}：
- * <pre>
+ * 动作语义见 {@link chinese.steel.com.entity.TelLauncherEntity}：
+ *
  *   0 NONE      仅驾驶输入
  *   1 ERECT     起竖 / 回平（状态机自行判断方向）
  *   2 LOCK      锁定目标（tx/ty/tz 为世界坐标；autoHeight=true 时 ty 被忽略，
@@ -21,7 +20,6 @@ import net.minecraft.network.FriendlyByteBuf;
  *               客户端没有那些区块的高度图，只有服务端能算）
  *   3 LAUNCH    点火发射
  *   4 DISMOUNT  下车（客户端读 Shift，避免依赖服务端的蹲下同步时机）
- * </pre>
  */
 public record TelControlPayload(int entityId, float throttle, float steer,
                                 byte action, double tx, double ty, double tz,

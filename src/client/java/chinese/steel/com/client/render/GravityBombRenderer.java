@@ -13,11 +13,9 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * 航弹渲染器：按同步的弹种在 {@code gbu57_mesh}（GBU-57 钻地弹）与
- * {@code nukebomb_mesh}（Blockbench 核弹）之间切换。
+ * 航弹渲染器：按同步的弹种在 {@code gbu57_mesh}（GBU-57 钻地弹）与 {@code nukebomb_mesh}（Blockbench 核弹）之间切换。
  *
- * <p>朝向与载具同一约定：实体 yaw 写的是 {@code atan2(−dx, dz)}，模型 −Z 为弹头，
- * 因此用 {@code Y(180° − yaw)} 再叠加 {@code X(xRot)}。
+ * 朝向与载具同一约定：实体 yaw 写的是 {@code atan2(−dx, dz)}，模型 −Z 为弹头，因此用 {@code Y(180° − yaw)} 再叠加 {@code X(xRot)}。
  */
 public class GravityBombRenderer extends EntityRenderer<GravityBombEntity> {
 

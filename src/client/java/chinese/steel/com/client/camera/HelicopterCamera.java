@@ -12,49 +12,36 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * <b>AH-64 第一人称驾驶视角</b>：逐帧计算座舱眼位，并做帧率无关的动态平滑。
+ * AH-64 第一人称驾驶视角：逐帧计算座舱眼位，并做帧率无关的动态平滑。
  *
- * <p>架构参考卓越前线（SuperbWarfare）的飞机第一人称视角：
- * {@code getCameraPosition(partialTicks, ...)} / {@code getCameraRotation(partialTicks, ...)}
- * 每帧从载具变换链上取机位，而不是使用原版「玩家实体 + 世界竖直眼高」的相机。
- * 本类按本项目的欧拉姿态（yaw/pitch/roll）重新实现，并额外处理两件原版相机做不到的事：
+ * 架构参考卓越前线（SuperbWarfare）的飞机第一人称视角：{@code getCameraPosition(partialTicks, ...)} / {@code getCameraRotation(partialTicks, ...)} 每帧从载具变换链上取机位，
+ * 而不是使用原版「玩家实体 + 世界竖直眼高」的相机。本类按本项目的欧拉姿态（yaw/pitch/roll）重新实现，并额外处理两件原版相机做不到的事：
  *
- * <h2>1) 眼位随机体姿态，而不是世界竖直</h2>
- * 原版第一人称眼位 = 玩家脚底 + {@code (0, eyeHeight, 0)}。玩家脚底由
- * {@code positionRider} 随姿态变换，但眼高这一段始终沿<b>世界 Y</b>：
- * <ul>
- *   <li>压机头 32°：视点比座舱实际位置靠后/靠上约 {@code 1.62·sin32° ≈ 0.86} 格；</li>
- *   <li>压坡度 32°：视点横向偏出约 0.86 格。</li>
- * </ul>
- * 结果就是「座舱绕着相机转」。这里把 {@code (0, seatY + eyeHeight, -seatForward)}
- * 作为<b>一个整体</b>走机体变换（{@link Ah64Entity#cockpitEyeOffset(float, double)}），
- * 相机与座舱刚性连接。
+ * 1) 眼位随机体姿态，而不是世界竖直
+ * 原版第一人称眼位 = 玩家脚底 + {@code (0, eyeHeight, 0)}。玩家脚底由 {@code positionRider} 随姿态变换，但眼高这一段始终沿世界 Y：
+ * - 压机头 32°：视点比座舱实际位置靠后/靠上约 {@code 1.62·sin32° ≈ 0.86} 格；
+ * - 压坡度 32°：视点横向偏出约 0.86 格。
  *
- * <h2>2) 位置平滑只平滑「座舱局部偏移」，不平滑机体平移</h2>
- * 若对世界坐标做指数平滑，高速前飞时稳态滞后 = 速度 × 时间常数：
- * 24 格/秒 × 0.055 秒 ≈ 1.3 格，相机会明显拖在机尾。这里把
- * {@code 机体插值位置 + 平滑后的局部眼位偏移} 相加：
- * <ul>
- *   <li>机体平移逐帧精确跟随（无高速拖尾）；</li>
- *   <li>只对姿态变化引起的座舱摆动做平滑，抑制 20Hz 姿态采样在 60fps 下的台阶；</li>
- *   <li>局部偏移滞后超过 {@link #MAX_OFFSET_LAG} 时钳制，急机动时相机也不会离开座舱。</li>
- * </ul>
+ * 结果就是「座舱绕着相机转」。这里把 {@code (0, seatY + eyeHeight, -seatForward)} 作为一个整体走机体变换（{@link Ah64Entity#cockpitEyeOffset(float, double)}），相机与座舱刚性
+ * 连接。
  *
- * <h2>3) 朝向逐帧跟随（保留鼠标自由环视）</h2>
- * 第一人称如果只修位置，按 A/D 转向时座舱仍会绕着不动的视线转。这里每帧取机体姿态的
- * <b>世界空间增量</b> {@code dQ = q_now · q_prev⁻¹}，把它叠加到玩家当前视线方向：
- * <pre>
+ * 2) 位置平滑只平滑「座舱局部偏移」，不平滑机体平移
+ * 若对世界坐标做指数平滑，高速前飞时稳态滞后 = 速度 × 时间常数：24 格/秒 × 0.055 秒 ≈ 1.3 格，相机会明显拖在机尾。这里把 {@code 机体插值位置 + 平滑后的局部眼位偏移} 相加：
+ * - 机体平移逐帧精确跟随（无高速拖尾）；
+ * - 只对姿态变化引起的座舱摆动做平滑，抑制 20Hz 姿态采样在 60fps 下的台阶；
+ * - 局部偏移滞后超过 {@link #MAX_OFFSET_LAG} 时钳制，急机动时相机也不会离开座舱。
+ *
+ * 3) 朝向逐帧跟随（保留鼠标自由环视）
+ * 第一人称如果只修位置，按 A/D 转向时座舱仍会绕着不动的视线转。这里每帧取机体姿态的世界空间增量 {@code dQ = q_now · q_prev⁻¹}，把它叠加到玩家当前视线方向：
+ *
  *   view' = dQ · view
- * </pre>
- * 鼠标输入仍逐帧写入 {@code player.yRot/xRot}，所以自由环视完全保留；机体转向/俯仰时
- * 视线跟着座舱走，而不是被绝对赋值到机头（绝对赋值会在偏航 ±180° 处跳变）。
- * 逐帧而不是逐 tick，是为了消除 20Hz 姿态更新的「三帧不动、一帧猛跳」。
  *
- * <h2>4) 地平线横滚</h2>
- * 原版相机只有 yaw/pitch。{@link #applyCockpitRoll} 在渲染世界的 PoseStack 上追加绕视线
- * 轴的横滚，让地平线随机体倾斜。角度由「机体上方在相机空间的投影」求得
- * （{@code atan2(u.x, u.y)}），与视线相对机头的偏航角无关 —— 看向正后方也不会翻转。
- * 只改渲染矩阵、不改 {@code Camera.getLookVector()}，因此机炮/火箭的瞄准线不受影响。
+ * 鼠标输入仍逐帧写入 {@code player.yRot/xRot}，所以自由环视完全保留；机体转向/俯仰时视线跟着座舱走，而不是被绝对赋值到机头（绝对赋值会在偏航 ±180° 处跳变）。逐帧而不是逐 tick，是
+ * 为了消除 20Hz 姿态更新的「三帧不动、一帧猛跳」。
+ *
+ * 4) 地平线横滚
+ * 原版相机只有 yaw/pitch。{@link #applyCockpitRoll} 在渲染世界的 PoseStack 上追加绕视线轴的横滚，让地平线随机体倾斜。角度由「机体上方在相机空间的投影」求得（
+ * {@code atan2(u.x, u.y)}），与视线相对机头的偏航角无关，看向正后方也不会翻转。只改渲染矩阵、不改 {@code Camera.getLookVector()}，因此机炮/火箭的瞄准线不受影响。
  */
 public final class HelicopterCamera {
 
@@ -65,8 +52,7 @@ public final class HelicopterCamera {
     /**
      * 局部偏移允许的最大滞后（格）。
      *
-     * <p>0.28 格远小于座舱宽度，急姿态变化时相机也不会「飘出座舱」；
-     * 正常飞行（偏航 40°/s、俯仰 44°/s、滚转 56°/s）的滞后约 0.1~0.2 格。
+     * 0.28 格远小于座舱宽度，急姿态变化时相机也不会「飘出座舱」；正常飞行（偏航 40°/s、俯仰 44°/s、滚转 56°/s）的滞后约 0.1~0.2 格。
      */
     private static final double MAX_OFFSET_LAG = 0.28D;
 
@@ -75,10 +61,7 @@ public final class HelicopterCamera {
     /** 座舱地平线横滚比例：1 = 完全随机体倾斜，0 = 地平线始终水平。 */
     private static final float ROLL_SCALE = 1.0F;
 
-    /**
-     * 视角跟随的角速度上限（度/秒）。正常直升机三轴都在 60°/秒以内；
-     * 单帧超过该值一定是传送/网络纠正，按上限分帧追平而不是瞬跳。
-     */
+    /** 视角跟随的角速度上限（度/秒）。正常直升机三轴都在 60°/秒以内；单帧超过该值一定是传送/网络纠正，按上限分帧追平而不是瞬跳。 */
     private static final float MAX_FOLLOW_RATE_DEG_PER_SEC = 900.0F;
     /** 视线与机体上下轴重合时，横滚无定义（|u.z| 上限，约 2°）。 */
     private static final float DEGENERATE_DOT = 0.9994F;
@@ -119,11 +102,8 @@ public final class HelicopterCamera {
     }
 
     /**
-     * 每帧在 {@code Camera.setup} <b>HEAD</b> 调用：更新 dt、清换乘状态、把机体姿态增量
-     * 叠加到玩家视线，并同步 {@code yRotO/xRotO} 消除原版一 tick 插值滞后。
-     *
-     * @param firstPerson 第一人称才保留眼位/横滚平滑状态；第三人称跟随朝向但清眼位状态，
-     *                    切回第一人称时直接对齐座舱，不从旧机位缓慢滑入
+     * 每帧在 {@code Camera.setup} HEAD 调用：更新 dt、清换乘状态、把机体姿态增量叠加到玩家视线，并同步 {@code yRotO/xRotO} 消除原版一 tick 插值滞后。
+     * @param firstPerson 第一人称才保留眼位/横滚平滑状态；第三人称跟随朝向但清眼位状态， 切回第一人称时直接对齐座舱，不从旧机位缓慢滑入
      */
     public static void onFrame(LocalPlayer player, Ah64Entity heli, float partialTick,
                                boolean firstPerson) {
@@ -145,10 +125,10 @@ public final class HelicopterCamera {
 
         orientation(heli, partialTick, NOW_Q);
         if (!followActive) {
-            // 上机 / 换机 / 读档第一帧：把视线对齐到机头，并以<b>当前 tick 姿态</b>
+            // 上机 / 换机 / 读档第一帧：把视线对齐到机头，并以当前 tick 姿态
             // 建立增量基准。
             //
-            // ⚠️ 不能只把 PREV_Q 设为插值姿态：读档时实体的 yRotO 可能还是 0，
+            // 不能只把 PREV_Q 设为插值姿态：读档时实体的 yRotO 可能还是 0，
             // NOW_Q 与真实机头相差上百度，下一帧会被当成“瞬移”。这里用当前姿态
             // 建基准 + 主动对齐，之后增量天然连续；第一帧眼位也改用当前姿态
             // （见 {@link #eyeCurrentPending}）。
@@ -172,7 +152,7 @@ public final class HelicopterCamera {
                 2.0D * Math.acos(Math.min(1.0D, Math.abs(DQ.w))));
 
         // 瞬移/网络纠正：单帧旋转超过上限时不“跳过”（跳过会让视线永久偏离机头），
-        // 而是按上限先转一部分，剩余的留给后续帧 —— 视角在 0.1~0.2 秒内平滑追平。
+        // 而是按上限先转一部分，剩余的留给后续帧，视角在 0.1~0.2 秒内平滑追平。
         float maxStep = Math.max(0.05F, MAX_FOLLOW_RATE_DEG_PER_SEC * frameDt);
         boolean whole = stepDeg <= maxStep;
         if (whole) {
@@ -231,7 +211,7 @@ public final class HelicopterCamera {
     /**
      * 第一人称座舱眼位（世界坐标）：机体插值位置 + 平滑后的座舱局部偏移。
      *
-     * <p>只平滑局部偏移，不平滑世界坐标，原因见类注释。
+     * 只平滑局部偏移，不平滑世界坐标，原因见类注释。
      */
     public static Vec3 eyePosition(Ah64Entity heli, LocalPlayer player, float partialTick) {
         Vec3 base = new Vec3(
@@ -271,14 +251,13 @@ public final class HelicopterCamera {
     /**
      * 把座舱地平线横滚叠加到世界渲染 PoseStack 上（仅第一人称）。
      *
-     * <p>角度 = 机体上方在相机空间的投影与屏幕「上」的夹角：
-     * <pre>
+     * 角度 = 机体上方在相机空间的投影与屏幕「上」的夹角：
+     *
      *   u_cam = R_cam · (q_plane · (0,1,0))
      *   roll  = atan2(u_cam.x, u_cam.y)
-     * </pre>
-     * 相机矩阵与原版 {@code renderLevel} 的两处 {@code mulPose} 同序：
-     * {@code Rx(xRot) · Ry(yRot + 180)}。只改渲染矩阵、不改相机旋转，
-     * 因此 {@code Camera.getLookVector()} 与机炮瞄准线保持水平。
+     *
+     * 相机矩阵与原版 {@code renderLevel} 的两处 {@code mulPose} 同序：{@code Rx(xRot) · Ry(yRot + 180)}。只改渲染矩阵、不改相机旋转，因此 {@code Camera.getLookVector()}
+     * 与机炮瞄准线保持水平。
      */
     public static void applyCockpitRoll(PoseStack poseStack, Camera camera,
                                         Ah64Entity heli, float partialTick) {
@@ -332,7 +311,7 @@ public final class HelicopterCamera {
     /**
      * 离开载具 / 断线 / 换维度时清空全部状态。
      *
-     * <p>下一次上机从当前姿态重新对齐，不会把上一次的平滑偏移/横滚带进来。
+     * 下一次上机从当前姿态重新对齐，不会把上一次的平滑偏移/横滚带进来。
      */
     public static void reset() {
         followActive = false;

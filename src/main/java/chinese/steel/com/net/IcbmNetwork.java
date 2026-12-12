@@ -19,9 +19,8 @@ import org.joml.Quaternionf;
 /**
  * 网络通道注册与工具方法。
  *
- * <p>客户端 → 服务端两条：{@link TelControlPayload}（发射车）与
- * {@link AircraftControlPayload}（航空器）；服务端 → 客户端一条
- * {@link IcbmEventPayload}。不使用旧式 ResourceLocation 通道。
+ * 客户端 → 服务端两条：{@link TelControlPayload}（发射车）与 {@link AircraftControlPayload}（航空器）；服务端 → 客户端一条 {@link IcbmEventPayload}。不使用旧式
+ * ResourceLocation 通道。
  */
 public final class IcbmNetwork {
 
@@ -288,7 +287,7 @@ public final class IcbmNetwork {
                 (payload, player, sender) -> {
                     Entity e = player.level().getEntity(payload.entityId());
                     // F-14 的锁定属于武器系统：有 RIO 时只认后座，其余机型仍认驾驶员。
-                    // 按 SeekLockable 判定，不认具体机型 —— F-14 与 J-20 共用同一条锁定链路
+                    // 按 SeekLockable 判定，不认具体机型，F-14 与 J-20 共用同一条锁定链路
                     boolean accepted = e instanceof chinese.steel.com.entity.F14Entity tomcat
                             ? tomcat.operatesWeapons(player)
                             : e != null && e.getControllingPassenger() == player;
@@ -306,11 +305,11 @@ public final class IcbmNetwork {
         ServerPlayNetworking.registerGlobalReceiver(VehicleParkPayload.TYPE,
                 (payload, player, sender) -> {
                     Entity e = player.level().getEntity(payload.entityId());
-                    // ⚠️ 这里必须按 ParkableVehicle 判断，不能只认航空器：
-                    //    旧实现写成 `instanceof AbstractAircraftEntity`，TEL 的末态包
-                    //    在这里被直接 return，连回执都不发 —— 客户端永远等不到 ack，
-                    //    服务端则从它落后 1~2 tick 的副本开始无人物理，
-                    //    表现就是「下车后车在客户端和服务端各站一个位置」。
+                    // 这里必须按 ParkableVehicle 判断，不能只认航空器：
+                    // 旧实现写成 `instanceof AbstractAircraftEntity`，TEL 的末态包
+                    // 在这里被直接 return，连回执都不发，客户端永远等不到 ack，
+                    // 服务端则从它落后 1~2 tick 的副本开始无人物理，
+                    // 表现就是「下车后车在客户端和服务端各站一个位置」。
                     if (!(e instanceof ParkableVehicle vehicle) || !e.isAlive()) {
                         return;
                     }
@@ -352,10 +351,9 @@ public final class IcbmNetwork {
     }
 
     /**
-     * 向附近玩家广播<b>一发机炮曳光</b>（{@link F14GunFirePayload}）。
+     * 向附近玩家广播一发机炮曳光（{@link F14GunFirePayload}）。
      *
-     * <p>半径与机炮的渲染/追踪半径一致（256 格）：更远处的曳光本来也不可见。
-     * 驾驶员本人不发给：他的客户端已有零延迟的本地预测弹，再收一份就是双份曳光。
+     * 半径与机炮的渲染/追踪半径一致（256 格）：更远处的曳光本来也不可见。驾驶员本人不发给：他的客户端已有零延迟的本地预测弹，再收一份就是双份曳光。
      */
     public static void broadcastGunFire(ServerLevel level, Vec3 origin, Vec3 dir,
                                         @Nullable Player except) {
@@ -370,11 +368,10 @@ public final class IcbmNetwork {
     }
 
     /**
-     * 向本维度<b>所有</b>在线玩家广播一次性表现事件。
+     * 向本维度所有在线玩家广播一次性表现事件。
      *
-     * <p>专供洲际导弹命中：发射点距落点常有几千格，旧的 512 格半径广播会让
-     * 发射者一个事件包都收不到，看到的就是「状态条走完然后凭空消失」。
-     * 客户端按距离决定演出等级（近处放蘑菇云、远处只出命中横幅与远距闷响）。
+     * 专供洲际导弹命中：发射点距落点常有几千格，旧的 512 格半径广播会让发射者一个事件包都收不到，看到的就是「状态条走完然后凭空消失」。客户端按距离决定演出等级（近处放蘑菇云、远处
+     * 只出命中横幅与远距闷响）。
      */
     public static void broadcastGlobal(ServerLevel level, Vec3 at, byte type, float radius) {
         IcbmEventPayload payload = new IcbmEventPayload(type, at.x, at.y, at.z, radius);

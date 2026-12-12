@@ -10,18 +10,13 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * <b>人机机型表</b> —— 命令输入的机型名 → 实体类型 + 飞行包线参数。
+ * 人机机型表，命令输入的机型名 → 实体类型 + 飞行包线参数。
  *
- * <h2>为什么参数写死在这张表里</h2>
- * AI 需要的不是完整气动数据（{@code FlightSpec} 已经有了），而是「人怎么飞」的
- * 几个粗量程：巡航高度、坡度/俯仰上限，以及 AH-64 / B-2 的抬轮/爬升/巡航速度。
- * 三型喷气机的速度包线<b>不在这里</b>：它们的抬轮速度、最小安全速度、配平速度都由
- * {@code FlightSpec} 的升力公式反解（见 {@code FlightStack}）—— 猜的速度会让 AI
- * 起不来或飞不稳。
+ * AI 需要的不是完整气动数据（{@code FlightSpec} 已经有了），而是「人怎么飞」的几个粗量程：巡航高度、坡度/俯仰上限，以及 AH-64 / B-2 的抬轮/爬升/巡航速度。三型喷气机的速度包线不在这
+ * 里：它们的抬轮速度、最小安全速度、配平速度都由 {@code FlightSpec} 的升力公式反解（见 {@code FlightStack}），猜的速度会让 AI 起不来或飞不稳。
  *
- * <h2>速度单位</h2>
- * 与 {@code FlightSpec} 一致：<b>格/tick</b>（1 格/t = 72 km/h，HUD 口径）。
- * maxSpeed 3.40~3.50，巡航取 1.2~1.4 是「军推中速」，留出加力余量。
+ * 速度单位
+ * 与 {@code FlightSpec} 一致：格/tick（1 格/t = 72 km/h，HUD 口径）。maxSpeed 3.40~3.50，巡航取 1.2~1.4 是「军推中速」，留出加力余量。
  */
 public final class BotProfile {
 

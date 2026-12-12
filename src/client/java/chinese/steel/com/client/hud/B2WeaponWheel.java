@@ -9,19 +9,16 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.util.Mth;
 
 /**
- * B-2 弹舱的<b>滚轮 HUD</b>：屏幕右下角的双弹种选择轮。
+ * B-2 弹舱的滚轮 HUD：屏幕右下角的双弹种选择轮。
  *
- * <p>版式参考《卓越前线 / SuperbWarfare》飞机 HUD 的武器轮：不占用准星附近，
- * 固定在屏幕右下，滚轮上下切换挂架。
+ * 版式参考《卓越前线 / SuperbWarfare》飞机 HUD 的武器轮：不占用准星附近，固定在屏幕右下，滚轮上下切换挂架。
  *
- * <p>视觉改为<b>两张独立的白框挂架卡</b>，而不是把两种弹塞进同一个面板：
- * <ul>
- *   <li>上方 = 核航弹卡，下方 = GBU-57 卡，各自独立白框/黑底；</li>
- *   <li>当前挂架亮白框，另一张降为灰白细框；</li>
- *   <li>切换时白色选择框在两张卡之间滑动（180ms 三次方缓出），形成“滚轮换挡”动画。</li>
- * </ul>
+ * 视觉改为两张独立的白框挂架卡，而不是把两种弹塞进同一个面板：
+ * - 上方 = 核航弹卡，下方 = GBU-57 卡，各自独立白框/黑底；
+ * - 当前挂架亮白框，另一张降为灰白细框；
+ * - 切换时白色选择框在两张卡之间滑动（180ms 三次方缓出），形成“滚轮换挡”动画。
  *
- * <p>职责只做三件事：捕获滚轮、发 {@link B2LoadoutSelectPayload}、画 HUD。
+ * 职责只做三件事：捕获滚轮、发 {@link B2LoadoutSelectPayload}、画 HUD。
  */
 public final class B2WeaponWheel {
 
@@ -58,7 +55,6 @@ public final class B2WeaponWheel {
 
     /**
      * 处理一次滚轮。
-     *
      * @return 是否消费本次滚轮（驾驶 B-2 时为 true，避免同时滚动原版快捷栏）
      */
     public static boolean onScroll(double yOffset) {
@@ -88,7 +84,6 @@ public final class B2WeaponWheel {
 
     /**
      * 在 {@code [核航弹, GBU]} 顺序里循环，只返回仍有库存的弹种。
-     *
      * @param dir +1 向下滚（下一项），−1 向上滚（上一项）
      */
     private static int cycleAvailable(B2BomberEntity bomber, int current, int dir) {

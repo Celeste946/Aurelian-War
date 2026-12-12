@@ -24,22 +24,14 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * <b>热诱弹的体积烟团 + 火星</b>（纯客户端，逐渲染帧模拟）。
+ * 热诱弹的体积烟团 + 火星（纯客户端，逐渲染帧模拟）。
  *
- * <p>主包用原版 {@code FLAME/SMOKE} 粒子：2D 方片、寿命短、不随气流膨胀，
- * 高速投放时只是一串离散小方块。这里换成 CPU 模拟的两层效果：
+ * 主包用原版 {@code FLAME/SMOKE} 粒子：2D 方片、寿命短、不随气流膨胀，高速投放时只是一串离散小方块。这里换成 CPU 模拟的两层效果：
+ * - 烟团：每 60 ms 在诱饵当前位置生成一团，留在世界（不跟着弹走），半径 0.10 → 0.9 格线性膨胀、上浮、alpha 衰减；用 {@link FlareRenderTypes#SMOKE} 排序半透明绘制；
+ * - 火星：每秒约 30 颗，初速沿「弹体速度反向 + 随机扩散」，受重力与空气阻力；用加色 {@link FlareRenderTypes#GLOW} 绘制，寿命 0.35~0.65 s。
  *
- * <ul>
- *   <li><b>烟团</b>：每 60 ms 在诱饵当前位置生成一团，留在世界（不跟着弹走），
- *       半径 0.10 → 0.9 格线性膨胀、上浮、alpha 衰减；用
- *       {@link FlareRenderTypes#SMOKE} 排序半透明绘制；</li>
- *   <li><b>火星</b>：每秒约 30 颗，初速沿「弹体速度反向 + 随机扩散」，受重力与
- *       空气阻力；用加色 {@link FlareRenderTypes#GLOW} 绘制，寿命 0.35~0.65 s。</li>
- * </ul>
- *
- * <p>状态按实体 id 缓存，实体消失即清理；所有时间步长用 {@code System.nanoTime}
- * 实测（帧率无关）。每枚诱饵最多 {@value #SMOKE_MAX} 团烟、
- * {@value #SPARK_MAX} 颗火星，12 对连投时也不会把帧率打穿。
+ * 状态按实体 id 缓存，实体消失即清理；所有时间步长用 {@code System.nanoTime} 实测（帧率无关）。每枚诱饵最多 {@value #SMOKE_MAX} 团烟、{@value #SPARK_MAX} 颗火星，12 对连投时也
+ * 不会把帧率打穿。
  */
 public final class FlareDecoyFx {
 
@@ -184,7 +176,7 @@ public final class FlareDecoyFx {
             p.x = x + (random.nextDouble() - 0.5D) * 0.14D;
             p.y = y + (random.nextDouble() - 0.5D) * 0.14D;
             p.z = z + (random.nextDouble() - 0.5D) * 0.14D;
-            // 烟团只继承很小一部分弹体速度，随后靠自身浮力上升 —— 于是会「留在身后」
+            // 烟团只继承很小一部分弹体速度，随后靠自身浮力上升，于是会「留在身后」
             p.vx = -vx * 0.02D + (random.nextDouble() - 0.5D) * 0.14D;
             p.vy = -vy * 0.02D + 0.10D + random.nextDouble() * 0.08D;
             p.vz = -vz * 0.02D + (random.nextDouble() - 0.5D) * 0.14D;

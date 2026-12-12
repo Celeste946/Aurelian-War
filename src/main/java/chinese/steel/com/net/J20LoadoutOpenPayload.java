@@ -8,8 +8,7 @@ import net.minecraft.network.FriendlyByteBuf;
 /**
  * 服务端 → 客户端：请求打开 J-20 挂载界面（对齐 {@link B2LoadoutOpenPayload}）。
  *
- * <p>实体类在主源集不能引用客户端 Screen 类：服务端校验「蹲下右键的是谁」后
- * 下发本包，客户端收到才开界面 —— 服务端权威 + split source sets 两头兼顾。
+ * 实体类在主源集不能引用客户端 Screen 类：服务端校验「蹲下右键的是谁」后下发本包，客户端收到才开界面，服务端权威 + split source sets 两头兼顾。
  */
 public record J20LoadoutOpenPayload(int entityId) implements FabricPacket {
 

@@ -31,30 +31,22 @@ import org.joml.Matrix4f;
 /**
  * 服务管道的油柱动画 + 两端自动接管。
  *
- * <h2>方块本体</h2>
- * {@code service_pipe.json} 只有不透明的钢壳与法兰（cutout 层，正常写深度，能把管内的东西挡住）。
- * 这里每帧补画三样半透明件，<b>从内到外</b>：
- * <ol>
- *   <li>{@code service_pipe_pulse}：单个高亮脉冲，按 (1.6 + i*2.4 + phase) 画 5 遍；</li>
- *   <li>{@code service_pipe_fuel}：连续油柱，压在脉冲上把它们“包”进油里；</li>
- *   <li>{@code service_pipe_glass}：视液玻璃，最后画，作为最外层薄膜。</li>
- * </ol>
- * 顺序不能反：三个模型都用 {@code RenderType.translucent()}（写深度），
- * 从远到近提交才不会互相深度剔除。
+ * 方块本体
+ * {@code service_pipe.json} 只有不透明的钢壳与法兰（cutout 层，正常写深度，能把管内的东西挡住）。这里每帧补画三样半透明件，从内到外：
+ * - {@code service_pipe_pulse}：单个高亮脉冲，按 (1.6 + i*2.4 + phase) 画 5 遍；
+ * - {@code service_pipe_fuel}：连续油柱，压在脉冲上把它们“包”进油里；
+ * - {@code service_pipe_glass}：视液玻璃，最后画，作为最外层薄膜。
  *
- * <h2>自动接管</h2>
- * 从管道两端沿自身轴线打射线，命中功能方块整格 AABB / 飞机 AABB 时，
- * 在「管口 → 命中面」之间补一段同材质钢制接管 + 一片法兰，法兰中心落在命中面上
- * （一半埋进目标，与 {@code ServiceRenderer} 的接缝处理一致）。于是：
- * <ul>
- *   <li>目标紧贴方块 → 命中距离为 0，不补管，模型自带法兰就是接缝；</li>
- *   <li>目标离得远 → 接管长度精确等于间隙，端点正好落在表面上，<b>不悬空也不插进去</b>；</li>
- *   <li>打不到目标（超出 {@link ServicePipeDock#MAX_SPAN}，或轴线从旁边掠过）→ 不画，
- *       管道保持独立的一段直管。</li>
- * </ul>
+ * 顺序不能反：三个模型都用 {@code RenderType.translucent()}（写深度），从远到近提交才不会互相深度剔除。
  *
- * <p>接管按世界坐标轴画在<b>未旋转</b>的 pose 里（方块模型的 y 旋转只作用于模型本身），
- * 否则接管方向会和方块朝向重复叠加。
+ * 自动接管
+ * 从管道两端沿自身轴线打射线，命中功能方块整格 AABB / 飞机 AABB 时，在「管口 → 命中面」之间补一段同材质钢制接管 + 一片法兰，法兰中心落在命中面上（一半埋进目标，与
+ * {@code ServiceRenderer} 的接缝处理一致）。于是：
+ * - 目标紧贴方块 → 命中距离为 0，不补管，模型自带法兰就是接缝；
+ * - 目标离得远 → 接管长度精确等于间隙，端点正好落在表面上，不悬空也不插进去；
+ * - 打不到目标（超出 {@link ServicePipeDock#MAX_SPAN}，或轴线从旁边掠过）→ 不画，管道保持独立的一段直管。
+ *
+ * 接管按世界坐标轴画在未旋转的 pose 里（方块模型的 y 旋转只作用于模型本身），否则接管方向会和方块朝向重复叠加。
  */
 public class ServicePipeRenderer implements BlockEntityRenderer<ServicePipeBlockEntity> {
 
@@ -77,7 +69,7 @@ public class ServicePipeRenderer implements BlockEntityRenderer<ServicePipeBlock
     private static final float SLEEVE_HALF = 0.165F;
     /** 小于这个距离说明管口已经贴住目标，不用再补接管。 */
     private static final double MIN_LINK = 0.06D;
-    /** 接管端法兰：半宽 3.45/16、半长 1.6/16/2 —— 与模型法兰同尺寸。 */
+    /** 接管端法兰：半宽 3.45/16、半长 1.6/16/2，与模型法兰同尺寸。 */
     private static final float FLANGE_HALF = 0.215F;
     private static final float FLANGE_LEN = 0.05F;
 
@@ -137,9 +129,8 @@ public class ServicePipeRenderer implements BlockEntityRenderer<ServicePipeBlock
     /**
      * 这条管道此刻有没有在输送。
      *
-     * <p>判据来自它所在网络的那台功能方块（{@link ServiceMachine#isFeeding()}）：
-     * 只有 GUI 里把「输送」打开、并且真的锁定了飞机时才为 true。
-     * 每帧现查 {@code getBlockEntity}（Map 查找，可忽略），所以开关一拨动，动画立刻响应。
+     * 判据来自它所在网络的那台功能方块（{@link ServiceMachine#isFeeding()}）：只有 GUI 里把「输送」打开、并且真的锁定了飞机时才为 true。每帧现查 {@code getBlockEntity}（Map
+     * 查找，可忽略），所以开关一拨动，动画立刻响应。
      */
     private static boolean isFeeding(ServicePipeBlockEntity be) {
         if (be.getLevel() == null) {
@@ -154,8 +145,7 @@ public class ServicePipeRenderer implements BlockEntityRenderer<ServicePipeBlock
     /**
      * 两端各打一条射线，命中就补一段接管。
      *
-     * <p>先试飞机（通常离得更远、最需要补），没命中再试功能方块 ——
-     * 两个目标分处管子两端时正好各补一段。
+     * 先试飞机（通常离得更远、最需要补），没命中再试功能方块，两个目标分处管子两端时正好各补一段。
      */
     private static void drawDocks(PoseStack pose, VertexConsumer vc, ServicePipeBlockEntity be,
                                  BlockState state, int light) {
@@ -211,8 +201,7 @@ public class ServicePipeRenderer implements BlockEntityRenderer<ServicePipeBlock
     /**
      * 从 {@code from} 到 {@code to} 画一段方管 + 端点法兰（都是相对方块原点的局部坐标）。
      *
-     * <p>带 yaw + pitch：飞机停在机腹高度之上时，接管要斜着爬上去才接得到机身侧面；
-     * 只做水平方向的话又会回到「管口停在半空」的老问题。
+     * 带 yaw + pitch：飞机停在机腹高度之上时，接管要斜着爬上去才接得到机身侧面；只做水平方向的话又会回到「管口停在半空」的老问题。
      */
     private static void link(PoseStack pose, VertexConsumer vc, Vec3 from, Vec3 to, int light) {
         Vec3 delta = to.subtract(from);
@@ -244,8 +233,7 @@ public class ServicePipeRenderer implements BlockEntityRenderer<ServicePipeBlock
     /**
      * 复制 blockstate 里的 {@code y} 旋转（pivot = 区块中心 0.5）。
      *
-     * <p>blockstate 的 y 是「俯视顺时针」，与 JOML 的右手定则差一个负号：
-     * facing=west 时 y=90 → 这里转 -90°，管道 +Z 端指向 -X（西），与方块模型一致。
+     * blockstate 的 y 是「俯视顺时针」，与 JOML 的右手定则差一个负号：facing=west 时 y=90 → 这里转 -90°，管道 +Z 端指向 -X（西），与方块模型一致。
      */
     private static void applyFacing(PoseStack pose, Direction facing) {
         float yRot = switch (facing) {
@@ -262,10 +250,7 @@ public class ServicePipeRenderer implements BlockEntityRenderer<ServicePipeBlock
         pose.translate(-0.5F, -0.5F, -0.5F);
     }
 
-    /**
-     * 以原点为中心、截面 2×halfCross、长 2×halfLen 的方管。
-     * 侧面取钢贴图中间带、顶面取高光带、底面取暗带 —— 与管身八边形的受光一致。
-     */
+    /** 以原点为中心、截面 2×halfCross、长 2×halfLen 的方管。侧面取钢贴图中间带、顶面取高光带、底面取暗带，与管身八边形的受光一致。 */
     private static void box(Matrix4f m, VertexConsumer vc, float halfCross, float halfLen, int light) {
         float x0 = -halfCross;
         float x1 = halfCross;

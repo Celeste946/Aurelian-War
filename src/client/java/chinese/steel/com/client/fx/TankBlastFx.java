@@ -15,41 +15,30 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * <b>坦克主炮命中的写实爆炸</b>（纯客户端；服务端只发一条 {@code TankBlastFxPayload}）。
+ * 坦克主炮命中的写实爆炸（纯客户端；服务端只发一条 {@code TankBlastFxPayload}）。
  *
- * <h2>为什么会「贴合命中表面与命中角度」</h2>
- * 整套几何都建在命中点的一个<b>局部基</b>上，而不是世界轴：
- * <ul>
- *   <li>{@code n} = 命中面法线 —— 冲击波环<b>躺在命中面里</b>（面内扩张），
- *       火光与烟沿 +n 甩出去，不会像球形爆炸那样一半扎进墙里；</li>
- *   <li>{@code r} = 来袭方向关于命中面的镜像 —— 碎屑/火球的抛出主轴，
- *       所以打在地面上是向上炸，打在装甲侧面上是横向喷；</li>
- *   <li>{@code skew} = 来袭方向的面内分量 —— 掠射命中时火花与火球沿下游拖尾，
- *       垂直入射时为 0，两者观感明显不同。</li>
- * </ul>
+ * 整套几何都建在命中点的一个局部基上，而不是世界轴：
+ * - {@code n} = 命中面法线，冲击波环躺在命中面里（面内扩张），火光与烟沿 +n 甩出去，不会像球形爆炸那样一半扎进墙里；
+ * - {@code r} = 来袭方向关于命中面的镜像，碎屑/火球的抛出主轴，所以打在地面上是向上炸，打在装甲侧面上是横向喷；
+ * - {@code skew} = 来袭方向的面内分量，掠射命中时火花与火球沿下游拖尾，垂直入射时为 0，两者观感明显不同。
  *
- * <h2>分层（tick）</h2>
- * <table border="1">
- *   <tr><th>层</th><th>tick</th><th>内容</th></tr>
- *   <tr><td>白热闪光</td><td>0~3</td><td>3 枚叠置加色光盘，0.15 s 内熄灭</td></tr>
- *   <tr><td>火球</td><td>0~12</td><td>沿 r 半球喷发，白黄 → 橙红 → 暗红</td></tr>
- *   <tr><td>冲击波环</td><td>0~9</td><td>面内高速扩张的亮环（逐 tick 换半径 = 波前推进）</td></tr>
- *   <tr><td>冲击尘环</td><td>0~14</td><td>跟着波前贴面翻滚的尘土（金属/玻璃不出）</td></tr>
- *   <tr><td>碎片飞溅</td><td>0~4</td><td>拉伸光点火花 + 真实方块碎屑（仅方块命中、仅近处）</td></tr>
- *   <tr><td>浓烟柱</td><td>2~34</td><td>深灰烟团沿 n 涌出后上浮，寿命 40~72 tick</td></tr>
- *   <tr><td>焦痕</td><td>t=0 一次</td><td>{@link ScorchDecalFx} 贴面软斑（仅方块命中）</td></tr>
- * </table>
+ * 分层（tick）
  *
- * <h2>性能</h2>
- * 单场约 110~170 个自绘粒子，峰值在命中后前 0.5 s。三重上限：
- * 同屏最多 {@value #MAX_BLASTS} 场（超出丢最旧，旧场的烟已基本散开）；
- * 距离 &gt;{@value #LOD_FAR} 格降到 1/3 密度并停掉方块碎屑，&gt;{@value #LOD_SKIP} 格整场丢弃；
- * 共用池超过 {@value #BUDGET_HIGH} 粒时再降到 1/4。
- * 生命周期由 {@link #emit(float)} 的 {@code age > LIFE} 自动摘除，不需要外部清理。
+ * - 白热闪光，0~3，3 枚叠置加色光盘，0.15 s 内熄灭
+ * - 火球，0~12，沿 r 半球喷发，白黄 → 橙红 → 暗红
+ * - 冲击波环，0~9，面内高速扩张的亮环（逐 tick 换半径 = 波前推进）
+ * - 冲击尘环，0~14，跟着波前贴面翻滚的尘土（金属/玻璃不出）
+ * - 碎片飞溅，0~4，拉伸光点火花 + 真实方块碎屑（仅方块命中、仅近处）
+ * - 浓烟柱，2~34，深灰烟团沿 n 涌出后上浮，寿命 40~72 tick
+ * - 焦痕，t=0 一次，{@link ScorchDecalFx} 贴面软斑（仅方块命中）
  *
- * <h2>重复命中</h2>
- * 每次命中 new 一个 {@link Blast}，互不影响 —— 同一面墙连打 10 发就是 10 场演出
- * （超出 8 场时最早那场立即让位）。
+ * 性能
+ * 单场约 110~170 个自绘粒子，峰值在命中后前 0.5 s。三重上限：同屏最多 {@value #MAX_BLASTS} 场（超出丢最旧，旧场的烟已基本散开）；距离 &gt;{@value #LOD_FAR} 格降到 1/3 密度并停掉
+ * 方块碎屑，&gt;{@value #LOD_SKIP} 格整场丢弃；共用池超过 {@value #BUDGET_HIGH} 粒时再降到 1/4。生命周期由 {@link #emit(float)} 的 {@code age > LIFE} 自动摘除，不需要外部清理
+ * 。
+ *
+ * 重复命中
+ * 每次命中 new 一个 {@link Blast}，互不影响，同一面墙连打 10 发就是 10 场演出（超出 8 场时最早那场立即让位）。
  */
 public final class TankBlastFx {
 
@@ -70,11 +59,10 @@ public final class TankBlastFx {
 
     /**
      * 一次主炮命中。
-     *
      * @param nx,ny,nz 命中面法线（单位向量，指向表面外侧）
      * @param dx,dy,dz 来袭方向（单位向量，指向表面）
-     * @param surface  {@code ImpactSurface} 的 byte 值
-     * @param power    威力系数（2.2 = 穿甲弹，3.0 = 破甲弹）
+     * @param surface {@code ImpactSurface} 的 byte 值
+     * @param power 威力系数（2.2 = 穿甲弹，3.0 = 破甲弹）
      */
     public static void spawn(double x, double y, double z,
                              double nx, double ny, double nz,
@@ -134,7 +122,7 @@ public final class TankBlastFx {
         }
         float s = Mth.clamp(b.power, 0.7F, 2.6F);
         // 波前/尘环的尺度与「火球尺寸」解耦：火球按 s 线性放大是对的，但冲击波半径
-        // 若也乘 2.2，9 tick 内就会扩到 9 格开外 —— 120mm 的战斗部直径没有那么夸张。
+        // 若也乘 2.2，9 tick 内就会扩到 9 格开外，120mm 的战斗部直径没有那么夸张。
         // 0.6 + 0.4·s ⇒ s=2.2 时只有 1.48 倍，最终半径约 5 格。
         double wave = 0.6D + 0.4D * s;
         // 所有层的共同起点：命中点沿法线抬起 LIFT，粒子不埋进表面
@@ -145,8 +133,8 @@ public final class TankBlastFx {
         // ---------------- t=0：白热闪光 + 焦痕 + 方块碎屑 ----------------
         if (t == 0) {
             // 三枚叠置光盘：中心最亮、外围两层带色，加起来才有「爆闪」的体积感。
-            // ⚠️ 尺寸按 flare_glow 的实际衰减放大（alpha 均值 33/255，约 24% 半径处才半亮），
-            //    否则「贴图半径 = 可见半径」的实际可见范围只有 1/4。
+            // 尺寸按 flare_glow 的实际衰减放大（alpha 均值 33/255，约 24% 半径处才半亮），
+            // 否则「贴图半径 = 可见半径」的实际可见范围只有 1/4。
             FxParticles.add(FxParticles.glow(ox, oy, oz, 0.0D, 0.0D, 0.0D,
                     3.0F, 2.0F * s, 2.8F * s, 0xFFFFFF, 0xFFE6B0, 0.95F));
             FxParticles.add(FxParticles.glow(ox, oy, oz, 0.0D, 0.0D, 0.0D,

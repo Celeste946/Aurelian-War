@@ -21,33 +21,22 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * <b>J-20 / F-14 第三人称导弹锁定准星</b>：外圆环 + 居中内圆环，沿机头方向投影到世界，
- * 随机头移动；线条用原版 {@code position_color} 管线的<b>软边环带</b>绘制（平滑无像素感）。
+ * J-20 / F-14 第三人称导弹锁定准星：外圆环 + 居中内圆环，沿机头方向投影到世界，随机头移动；线条用原版 {@code position_color} 管线的软边环带绘制（平滑无像素感）。
  *
- * <h2>平滑线条的实现（不走 1px 折线）</h2>
- * {@code HudGfx.circleSeg} 是 1 px DDA 折线逼近圆，放大后像素感明显。这里改为
- * <b>三层同心薄环扇形</b>：1 px 核心环（alpha 100%）+ 两侧 1 px 羽化环（alpha 30%），
- * 96 段高分辨率几何直接提交 {@code POSITION_COLOR} 顶点 —— 走原版
- * {@code GameRenderer::getPositionColorShader} 立即绘制，与 {@code GuiGraphics.fillGradient}
- * 是同一套管线（原版自己就这么画渐变暗角），实践证明与世界渲染零互扰。
- * ⛔ 不使用自研核心着色器（lock_reticle 因世界发黑已退役，见 {@link MissileReticleShaders}）。
+ * 平滑线条的实现（不走 1px 折线）
+ * {@code HudGfx.circleSeg} 是 1 px DDA 折线逼近圆，放大后像素感明显。这里改为三层同心薄环扇形：1 px 核心环（alpha 100%）+ 两侧 1 px 羽化环（alpha 30%），96 段高分辨率几何直接提
+ * 交 {@code POSITION_COLOR} 顶点，走原版 {@code GameRenderer::getPositionColorShader} 立即绘制，与 {@code GuiGraphics.fillGradient} 是同一套管线（原版自己就这么画渐变暗角）
+ * ，实践证明与世界渲染零互扰。不使用自研核心着色器（lock_reticle 因世界发黑已退役，见 {@link MissileReticleShaders}）。
  *
- * <h2>机头投影（外圈锚点）</h2>
- * 外圈锚点 = 相机位置 + 机头方向（渲染插值四元数）× {@link #ANCHOR_RANGE} 格的世界点，
- * 经 {@link HudGfx#project} 落到屏幕。机头怎么动，准星就跟着怎么走；玩家回头看向机尾
- * （机头落在视线 180° 之外）时投影无效，准星整体隐藏 —— 与座舱 HUD 的机头锚点同源。
+ * 机头投影（外圈锚点）
+ * 外圈锚点 = 相机位置 + 机头方向（渲染插值四元数）× {@link #ANCHOR_RANGE} 格的世界点，经 {@link HudGfx#project} 落到屏幕。机头怎么动，准星就跟着怎么走；玩家回头看向机尾（机头落
+ * 在视线 180° 之外）时投影无效，准星整体隐藏，与座舱 HUD 的机头锚点同源。
  *
- * <h2>状态语义</h2>
- * <ul>
- *   <li><b>外圆环</b>（大、中性白绿）：导引头搜索视野，沿机头方向投影、随机头移动；</li>
- *   <li><b>内圆环</b>（小）：锁定 / 候选目标存在时<b>每帧投影到目标包围盒中心、
- *       实时跟随目标</b>；偏移钳制在外圈之内 —— 目标越出外圈时内圈沿目标方向
- *       贴住外圈内缘（偏轴指示），整圈含计时弧都不越出外圈线条。未识别 = 浅绿白
- *       （停在机头锚点、与外圈同心），识别到候选 = 琥珀，
- *       <b>按住 [Z] 收满锁定 = 红色</b>；</li>
- *   <li>按 [Z] 索敌期间在目标位的内圈外侧叠一条琥珀进度弧，收满一圈对应
- *       {@link MissileSeek#SEEK_TICKS}（1 秒），直接读作「正在锁定这个目标」。</li>
- * </ul>
+ * 状态语义
+ * - 外圆环（大、中性白绿）：导引头搜索视野，沿机头方向投影、随机头移动；
+ * - 内圆环（小）：锁定 / 候选目标存在时每帧投影到目标包围盒中心、实时跟随目标；偏移钳制在外圈之内，目标越出外圈时内圈沿目标方向贴住外圈内缘（偏轴指示），整圈含计时弧都不越出外圈线条。
+ * 未识别 = 浅绿白（停在机头锚点、与外圈同心），识别到候选 = 琥珀，按住 [Z] 收满锁定 = 红色；
+ * - 按 [Z] 索敌期间在目标位的内圈外侧叠一条琥珀进度弧，收满一圈对应 {@link MissileSeek#SEEK_TICKS}（1 秒），直接读作「正在锁定这个目标」。
  */
 public final class ThirdPersonLockReticle {
 
@@ -110,12 +99,12 @@ public final class ThirdPersonLockReticle {
         final int cx = Mth.clamp(p[0], margin, gg.guiWidth() - margin);
         final int cy = Mth.clamp(p[1], margin, gg.guiHeight() - margin);
 
-        // 已锁定优先，其次是视线锥内正在索敌的候选 —— 两者都由 MissileSeek 每 tick 写入。
+        // 已锁定优先，其次是视线锥内正在索敌的候选，两者都由 MissileSeek 每 tick 写入。
         final boolean locked = MissileSeek.lockedId() >= 0;
         final boolean seeking = !locked && MissileSeek.candidateId() >= 0;
 
         // ---- 内圈锚点：实时投影锁定 / 候选目标的实际位置（目标跟随）----
-        // 有目标时每帧投影到目标包围盒中心；偏移被钳制在外圈之内 ——
+        // 有目标时每帧投影到目标包围盒中心；偏移被钳制在外圈之内，
         // 目标越出外圈时，内圈沿目标方向贴住外圈内缘（偏轴指示），
         // 整圈含羽化边与计时弧都不越过外圈线条。
         // 无目标或目标不可投影（在相机后方）时回落到机头锚点，与外圈同心。
@@ -149,9 +138,9 @@ public final class ThirdPersonLockReticle {
         }
 
         // ---- 一帧一次批量提交：双环 + 计时弧，全部走原版 position_color 管线 ----
-        // ⭐ 必须显式关剔除/深度：世界渲染留下 CULL=ON，屏幕空间环带一旦绕序为背面
-        //    就整批被剔除（「准星看不见」的根因）；原版批量 HUD 走 RenderType.gui()
-        //    自带 cull=OFF / depth=OFF，立即绘制必须自己补上这两项。
+        // 必须显式关剔除/深度：世界渲染留下 CULL=ON，屏幕空间环带一旦绕序为背面
+        // 就整批被剔除（「准星看不见」的根因）；原版批量 HUD 走 RenderType.gui()
+        // 自带 cull=OFF / depth=OFF，立即绘制必须自己补上这两项。
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
@@ -176,10 +165,7 @@ public final class ThirdPersonLockReticle {
         RenderSystem.enableDepthTest();
     }
 
-    /**
-     * 追加一个软边圆环：1 px 核心环 + 两侧各 1 px 的 {@link #FEATHER} 羽化环，
-     * 高段数扇形逼近，视觉上是平滑连续的线条而不是像素折线。
-     */
+    /** 追加一个软边圆环：1 px 核心环 + 两侧各 1 px 的 {@link #FEATHER} 羽化环，高段数扇形逼近，视觉上是平滑连续的线条而不是像素折线。 */
     private static void addRing(BufferBuilder bb, Matrix4f mat, float cx, float cy,
                                 float r, int argb, int segments) {
         final int baseA = (argb >>> 24) & 0xFF;
@@ -212,10 +198,7 @@ public final class ThirdPersonLockReticle {
         }
     }
 
-    /**
-     * 索敌进度弧：从正上方顺时针填充，{@code progress}=1 恰好一整圈（与锁定判定同刻）。
-     * 同样带羽化软边；段数随进度走，只提交可见的扇区。
-     */
+    /** 索敌进度弧：从正上方顺时针填充，{@code progress}=1 恰好一整圈（与锁定判定同刻）。同样带羽化软边；段数随进度走，只提交可见的扇区。 */
     private static void addArc(BufferBuilder bb, Matrix4f mat, float cx, float cy,
                                float r, float halfW, float progress, int argb) {
         final float frac = Mth.clamp(progress, 0.0F, 1.0F);

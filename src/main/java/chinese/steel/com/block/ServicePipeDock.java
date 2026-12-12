@@ -13,25 +13,16 @@ import org.jetbrains.annotations.Nullable;
 /**
  * 服务管道的自动对接计算：找最近的功能方块 / 飞机，算管道朝向，算两端精确落点。
  *
- * <h2>为什么用「轴向射线 ∩ AABB」而不是常量偏移</h2>
- * 原来的 {@code ServiceRenderer} 用 {@code HULL_OFFSET = 0.95} 这个常量把软管末端挪到机身外面，
- * 那是按战斗机机身半宽估的：换机型、换停靠角度、或者泵离机身不足一格时就对不准
- * （要么端口悬空，要么插进机身）。这里改成把管道轴线当射线打出去，和目标的
- * {@link AABB} 求交，交点就是精确的对接点：
- * <ul>
- *   <li>命中面天然与轴线垂直 → 法兰端面与机身/方块表面<b>平行</b>，不会斜切；</li>
- *   <li>交点距离就是真实间隙 → 管段长度按它算，不会多伸一截穿模；</li>
- *   <li>打不到就是没接上 → 自然退化成「不画接管」，不需要额外判空。</li>
- * </ul>
+ * 原来的 {@code ServiceRenderer} 用 {@code HULL_OFFSET = 0.95} 这个常量把软管末端挪到机身外面，那是按战斗机机身半宽估的：换机型、换停靠角度、或者泵离机身不足一格时就对不准（要么
+ * 端口悬空，要么插进机身）。这里改成把管道轴线当射线打出去，和目标的 {@link AABB} 求交，交点就是精确的对接点：
+ * - 命中面天然与轴线垂直 → 法兰端面与机身/方块表面平行，不会斜切；
+ * - 交点距离就是真实间隙 → 管段长度按它算，不会多伸一截穿模；
+ * - 打不到就是没接上 → 自然退化成「不画接管」，不需要额外判空。
  *
- * <h2>边界情况</h2>
- * <ul>
- *   <li><b>无目标</b>：{@link #facingTo} 返回 {@code null}，调用方保留玩家朝向；渲染端不画接管。</li>
- *   <li><b>多个等距目标</b>：距离相同按实体 id / 方块坐标排序取最小 → 结果稳定可复现，
- *       不会因为遍历顺序变化导致管道来回跳。</li>
- *   <li><b>目标移动</b>：朝向每秒重算（{@code ServicePipeBlockEntity#tick}），
- *       接管每帧按实时 AABB 重算 → 飞机滑行时管口跟着走。</li>
- * </ul>
+ * 边界情况
+ * - 无目标：{@link #facingTo} 返回 {@code null}，调用方保留玩家朝向；渲染端不画接管。
+ * - 多个等距目标：距离相同按实体 id / 方块坐标排序取最小 → 结果稳定可复现，不会因为遍历顺序变化导致管道来回跳。
+ * - 目标移动：朝向每秒重算（{@code ServicePipeBlockEntity#tick}），接管每帧按实时 AABB 重算 → 飞机滑行时管口跟着走。
  */
 public final class ServicePipeDock {
 
@@ -42,12 +33,10 @@ public final class ServicePipeDock {
     /** 接管最远补到多长；再远就不画，避免拉出一根违反直觉的长杆。 */
     public static final double MAX_SPAN = 4.0D;
     /**
-     * 机身半径<b>默认值</b>：{@code servicePort()} 给的是机身中心线，要沿水平方向再挪这么多才落到机身上。
+     * 机身半径默认值：{@code servicePort()} 给的是机身中心线，要沿水平方向再挪这么多才落到机身上。
      *
-     * <p>战斗机机身半宽约 0.9~1.0，取 0.95 略埋进蒙皮，端面法兰埋一半正好。
-     * 实际取值走 {@link AircraftService#serviceHullRadius()}（地面载具覆盖），
-     * 这里只作为接口默认值与文档锚点；软管（{@code ServiceRenderer}）与接管读的是同一个方法，
-     * 两条管线因此接到同一个点。
+     * 战斗机机身半宽约 0.9~1.0，取 0.95 略埋进蒙皮，端面法兰埋一半正好。实际取值走 {@link AircraftService#serviceHullRadius()}（地面载具覆盖），这里只作为接口默认值与文档锚点
+     * ；软管（{@code ServiceRenderer}）与接管读的是同一个方法，两条管线因此接到同一个点。
      */
     public static final double HULL_RADIUS = 0.95D;
     /** 小于这个距离说明两端口本来就贴在一起（相邻方块），不用补管。 */
@@ -57,10 +46,7 @@ public final class ServicePipeDock {
     public record Hit(Vec3 point, double distance) {
     }
 
-    /**
-     * 找离 {@code pos} 最近的功能方块（方块实体实现 {@link ServiceMachine}）。
-     * 距离相同时取坐标最小者，保证结果与遍历顺序无关。
-     */
+    /** 找离 {@code pos} 最近的功能方块（方块实体实现 {@link ServiceMachine}）。距离相同时取坐标最小者，保证结果与遍历顺序无关。 */
     @Nullable
     public static BlockPos nearestMachine(Level level, BlockPos pos) {
         int r = (int) Math.ceil(MACHINE_RADIUS);
@@ -83,11 +69,9 @@ public final class ServicePipeDock {
     }
 
     /**
-     * 找离 {@code center} 最近的飞机（实体实现 {@link AircraftService}）。
-     * 距离相同按实体 id 升序，避免两只飞机并排时每帧抖动。
+     * 找离 {@code center} 最近的飞机（实体实现 {@link AircraftService}）。距离相同按实体 id 升序，避免两只飞机并排时每帧抖动。
      *
-     * <p>⚠️ 距离按<b>实体包围盒</b>算，不是 {@code position()}：M1A2 车体 7.45 格长、
-     * 炮管伸到 z=−5.8，管道在炮口时离车体中心 6.5~8 格，按中心算会把地面载具整台判成「太远」。
+     * 距离按实体包围盒算，不是 {@code position()}：M1A2 车体 7.45 格长、炮管伸到 z=−5.8，管道在炮口时离车体中心 6.5~8 格，按中心算会把地面载具整台判成「太远」。
      */
     @Nullable
     public static Entity nearestAircraft(Level level, Vec3 center) {
@@ -116,10 +100,9 @@ public final class ServicePipeDock {
     }
 
     /**
-     * 算管道应有的朝向：<b>+Z 端指向飞机，-Z 端朝功能方块</b>。
+     * 算管道应有的朝向：+Z 端指向飞机，-Z 端朝功能方块。
      *
-     * <p>优先用飞机方向（这样管口射线一定打得到机身）；没有飞机时朝「背离功能方块」的方向，
-     * 让两头分别对着两个目标；两者都没有返回 {@code null}，由调用方回落到玩家朝向。
+     * 优先用飞机方向（这样管口射线一定打得到机身）；没有飞机时朝「背离功能方块」的方向，让两头分别对着两个目标；两者都没有返回 {@code null}，由调用方回落到玩家朝向。
      */
     @Nullable
     public static Direction facingTo(Level level, BlockPos pos) {
@@ -130,9 +113,8 @@ public final class ServicePipeDock {
     /**
      * 管道「应该朝过去」的目标点。
      *
-     * <p>有飞机就用飞机包围盒中心（比 {@code position()} 更贴近机体几何中心，
-     * 大尺寸地面载具尤其明显）；只剩功能方块时用「以管道为镜像点把方块翻过去」的位置，
-     * 效果就是 +Z 端背离方块、-Z 端对着方块，两头都不对着空气。
+     * 有飞机就用飞机包围盒中心（比 {@code position()} 更贴近机体几何中心，大尺寸地面载具尤其明显）；只剩功能方块时用「以管道为镜像点把方块翻过去」的位置，效果就是 +Z 端背离方块
+     * 、-Z 端对着方块，两头都不对着空气。
      */
     @Nullable
     public static Vec3 targetPoint(Level level, BlockPos pos) {
@@ -151,16 +133,13 @@ public final class ServicePipeDock {
     /**
      * 飞机端的对接点。
      *
-     * <p><b>不能用 {@code entity.getBoundingBox()}</b>：飞机的碰撞箱把机翼、起落架、机腹下方的
-     * 空腔全包进去了，比可见模型大一圈。拿它当靶子会出现「管道口已经进了箱子内部 →
-     * 判定为贴合 → 但离蒙皮还有一两格」，表现就是管子凭空停在机腹下面。
+     * 不能用 {@code entity.getBoundingBox()}：飞机的碰撞箱把机翼、起落架、机腹下方的空腔全包进去了，比可见模型大一圈。拿它当靶子会出现「管道口已经进了箱子内部 → 判定为贴合 →
+     * 但离蒙皮还有一两格」，表现就是管子凭空停在机腹下面。
      *
-     * <p>这里改用机型自己给出的 {@link AircraftService#servicePort()}（机身中心、55% 机高），
-     * 再沿「机身 → 管道」的水平方向推出 {@link AircraftService#serviceHullRadius()}，
+     * 这里改用机型自己给出的 {@link AircraftService#servicePort()}（机身中心、55% 机高），再沿「机身 → 管道」的水平方向推出 {@link AircraftService#serviceHullRadius()}，
      * 落点就在蒙皮表面附近；端面法兰再埋进一半，接缝就看不出来了。
-     *
      * @param aircraft 目标飞机
-     * @param from     管道中心（决定从机身哪一侧接入）
+     * @param from 管道中心（决定从机身哪一侧接入）
      */
     public static Vec3 aircraftDock(Entity aircraft, Vec3 from) {
         AircraftService service = (AircraftService) aircraft;
@@ -181,8 +160,7 @@ public final class ServicePipeDock {
     /**
      * 轴线（只支持水平 ±X / ±Z）与 AABB 的入射点。
      *
-     * <p>先按轴向求出入射平面上的距离，再检查正交方向是否落在盒子范围内 ——
-     * 落在范围外就是「射线从旁边擦过去」，返回 {@code null}。
+     * 先按轴向求出入射平面上的距离，再检查正交方向是否落在盒子范围内，落在范围外就是「射线从旁边擦过去」，返回 {@code null}。
      */
     @Nullable
     public static Hit entry(AABB box, Vec3 origin, Vec3 dir) {

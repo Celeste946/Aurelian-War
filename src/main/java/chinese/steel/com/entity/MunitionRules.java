@@ -8,15 +8,12 @@ import net.minecraft.world.level.saveddata.SavedData;
 /**
  * 导弹 / 炸弹的「地形破坏」总开关，按世界持久化。
  *
- * <p>只控制<b>弹体爆炸</b>是否挖坑（以及核爆是否点燃地表），不影响：
- * <ul>
- *   <li>实体伤害、冲击波、击退、粒子与音效 —— 关闭后仍然生效；</li>
- *   <li>载具坠毁爆炸 —— 仍然使用 {@link Level.ExplosionInteraction#NONE}；</li>
- *   <li>原版 TNT / 苦力怕等其他爆炸源。</li>
- * </ul>
+ * 只控制弹体爆炸是否挖坑（以及核爆是否点燃地表），不影响：
+ * - 实体伤害、冲击波、击退、粒子与音效，关闭后仍然生效；
+ * - 载具坠毁爆炸，仍然使用 {@link Level.ExplosionInteraction#NONE}；
+ * - 原版 TNT / 苦力怕等其他爆炸源。
  *
- * <p>数据存于主世界 {@code data/chinas_heavy_duty_munition_rules.dat}，
- * 由命令 {@code /icbm terrain on|off} 修改，重启后保留。
+ * 数据存于主世界 {@code data/chinas_heavy_duty_munition_rules.dat}，由命令 {@code /icbm terrain on|off} 修改，重启后保留。
  */
 public final class MunitionRules extends SavedData {
 

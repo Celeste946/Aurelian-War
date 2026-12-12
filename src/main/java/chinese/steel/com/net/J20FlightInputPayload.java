@@ -6,10 +6,10 @@ import net.fabricmc.fabric.api.networking.v1.PacketType;
 import net.minecraft.network.FriendlyByteBuf;
 
 /**
- * J-20 客户端 → 服务端 的飞行输入报文（对齐主包 {@code FlightInputPayload} 架构）。
+ * J-20 客户端 → 服务端的飞行输入报文。
  *
- * <p>报文体：
- * <pre>
+ * 报文体：
+ *
  *   varint entityId
  *   byte   pitch  (-100..100；按住 W/S 的原始状态，FlightModel 内累加为杆量)
  *   byte   turn   (-100..100；按住 A/D 的原始状态，FlightModel 内累加为目标坡度)
@@ -17,13 +17,10 @@ import net.minecraft.network.FriendlyByteBuf;
  *   short  actions（位掩码，见 FlightInput.ACT_*；bit 9/10 = 武器开火）
  *   short  aimPitch（鼠标视线俯仰 ×100，1/100 度）
  *   short  aimYaw  （鼠标视线偏航 ×100，1/100 度）
- * </pre>
  *
- * <p>⚠️ aim 两字段是 2026-11-29 追加在<b>末尾</b>的：协议只允许末尾追加，
- * 旧字段序保持不变。
+ * aim 两字段是 2026-11-29 追加在末尾的：协议只允许末尾追加，旧字段序保持不变。
  *
- * <p>⚠️ actions 是 short 而非 byte：本扩展包的武器开火位占用 bit 9/10，
- * 按 byte 收发会被截断。
+ * actions 是 short 而非 byte：本扩展包的武器开火位占用 bit 9/10，按 byte 收发会被截断。
  */
 public record J20FlightInputPayload(int entityId, float pitch, float turn, float yaw, int actions,
                                     float aimPitch, float aimYaw)

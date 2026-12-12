@@ -9,19 +9,14 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * <b>J-20 大过载屏幕暗角</b>（G-LOC 前兆的视觉提示，纯客户端 HUD）。
+ * J-20 大过载屏幕暗角（G-LOC 前兆的视觉提示，纯客户端 HUD）。
  *
- * <p>强度直接取 {@link JetFovController#gExcess()}（2.5G 开始、6.5G 满值），
- * 与 FOV 压缩、镜头下沉共享同一份平滑状态 —— 三者同时出现、同时消失，
- * 不会出现「视野先收、暗角后到」的割裂。
+ * 强度直接取 {@link JetFovController#gExcess()}（2.5G 开始、6.5G 满值），与 FOV 压缩、镜头下沉共享同一份平滑状态，三者同时出现、同时消失，不会出现「视野先收、暗角后到」的割裂。
  *
- * <h2>为什么用四边渐变而不是贴图</h2>
- * 径向暗角需要一张 512² 的贴图 + 动态纹理上传（还要处理 {@code GL_UNPACK_*}
- * 状态），而飞行中只需要「边缘压暗」这一层语义。这里用上下两条
- * {@link GuiGraphics#fillGradient} + 左右各 20 条竖向色带拼出近似的径向衰减，
- * 零资产、零纹理绑定，分辨率无关。
+ * 径向暗角需要一张 512² 的贴图 + 动态纹理上传（还要处理 {@code GL_UNPACK_*} 状态），而飞行中只需要「边缘压暗」这一层语义。这里用上下两条 {@link GuiGraphics#fillGradient} + 左右
+ * 各 20 条竖向色带拼出近似的径向衰减，零资产、零纹理绑定，分辨率无关。
  *
- * <p>只在第一人称驾驶 J-20 时绘制：第三人称追尾视角不需要削弱屏幕边缘的态势感知。
+ * 只在第一人称驾驶 J-20 时绘制：第三人称追尾视角不需要削弱屏幕边缘的态势感知。
  */
 public final class J20GForceFx {
 
