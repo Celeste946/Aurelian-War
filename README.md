@@ -1,5 +1,9 @@
 # Aurelian War
 
+<div align="center">
+  <img src="src/main/resources/assets/chinas-heavy-duty-steel-vehicles/icon.png" alt="Aurelian War" width="128">
+</div>
+
 > Minecraft **1.20.1 / Fabric** 现代战争载具模组 —— 可驾驶战斗机、武直、隐身轰炸机，以及洲际导弹与近防炮系统。
 
 [![Minecraft](https://img.shields.io/badge/Minecraft-1.20.1-informational)](https://www.minecraft.net/)
