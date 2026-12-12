@@ -160,6 +160,14 @@ public class AircraftMissileEntity extends Entity {
      */
     private static final EntityDataAccessor<Integer> DATA_MODEL =
             SynchedEntityData.defineId(AircraftMissileEntity.class, EntityDataSerializers.INT);
+    /**
+     * 发射载机 id 同步 —— 客户端据此过滤「自己打出去的弹」。
+     *
+     * <p>⚠️ 必须声明在静态字段块<b>末尾</b>：1.20.1 访问器 id 按声明序递增，
+     * 插到 {@link #DATA_MODEL} 前面会挤占既有槽位。默认 {@code -1} = 无载机 / 读档缺省。
+     */
+    private static final EntityDataAccessor<Integer> DATA_OWNER =
+            SynchedEntityData.defineId(AircraftMissileEntity.class, EntityDataSerializers.INT);
 
     private Entity owner;
     private int targetId = -1;
@@ -186,10 +194,20 @@ public class AircraftMissileEntity extends Entity {
         this.noCulling = true;
     }
 
-    /** 发射者（载机）。载具 {@code hurt()} 用它识别「自家弹药」的爆炸并豁免。 */
+    /**
+     * 发射者（载机）。服务端直接持有引用；客户端按同步的 id 解析（解析不到返回 null）。
+     *
+     * <p>2026-12-12：{@code owner} 原本是纯服务端字段，客户端恒为 {@code null} ——
+     * 于是 RDR 盘面「自己打出去的弹不标注」的过滤永不生效，自己的导弹被画成红色脉动
+     * 威胁（RWR 的同款过滤也同样失效）。改由 {@link #DATA_OWNER} 同步载机 id。
+     */
     @Nullable
     public Entity ownerEntity() {
-        return this.owner;
+        if (this.owner != null) {
+            return this.owner;
+        }
+        int id = this.entityData.get(DATA_OWNER);
+        return id >= 0 ? this.level().getEntity(id) : null;
     }
 
     /** 制导目标（人机威胁检测 / 诊断用）；无制导或目标已被移除返回 {@code null}。 */
@@ -234,6 +252,7 @@ public class AircraftMissileEntity extends Entity {
                                  double minLaunchSpeed, double accel) {
         this(chinese.steel.com.registry.IcbmRegistry.AAM, level);
         this.owner = owner;
+        this.entityData.set(DATA_OWNER, owner != null ? owner.getId() : -1);
         this.targetId = target != null ? target.getId() : -1;
         this.maxSpeed = maxSpeed;
         this.turnRateDeg = turnRateDeg;
@@ -670,6 +689,7 @@ public class AircraftMissileEntity extends Entity {
     @Override
     protected void defineSynchedData() {
         this.entityData.define(DATA_MODEL, MODEL_PL);
+        this.entityData.define(DATA_OWNER, -1);
     }
 
     @Override

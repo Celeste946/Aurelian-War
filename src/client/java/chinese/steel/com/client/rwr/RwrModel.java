@@ -134,7 +134,7 @@ public final class RwrModel {
 
     /**
      * 判级：这个实体对本机是否构成照射，以及属于哪一类。
-     * @return {@code null} 表示不构成威胁（自己打出去的弹、无人驾驶的飞机等）
+     * @return {@code null} 表示不构成威胁（自己打出去的弹、本机、停放/残骸的无人载具等）
      */
     private static RwrContact.Kind kindOf(Entity e, LocalPlayer player, Entity ship) {
         if (e instanceof AircraftMissileEntity missile) {
@@ -150,8 +150,17 @@ public final class RwrModel {
         }
         if (RadarHud.isAircraft(e)) {
             Entity ctrl = e.getControllingPassenger();
-            if (ctrl == null || ctrl == player) {
-                return null;                    // 无人驾驶 / 本机
+            if (ctrl == player) {
+                return null;                    // 本机
+            }
+            // 人机（AI 驾驶）没有玩家乘客：旧判据 `ctrl == null → 无人驾驶` 把人机整条排除，
+            // 于是人机既不会作为雷达辐射源上报，RWR 也就「识别不到人机」。
+            // `aiPiloted` 是服务端私有字段、不同步到客户端（同步它要走同步槽，且两侧制导
+            // 不该分叉），这里沿用本文件既有的「可观测外显推断」口径：
+            // 「离地 + 无驾驶员」视为 AI 驾驶的辐射源；停在地面的无人载具（停放 / 弃机）
+            // 与残骸不算。
+            if (ctrl == null && (e.onGround() || chinese.steel.com.entity.WreckFx.isWrecked(e))) {
+                return null;
             }
             // 电磁静默的飞机不辐射，本机也收不到它的照射（EMCON 是双向代价）
             if (e instanceof RadarSignature sig && sig.silentRunning()) {
