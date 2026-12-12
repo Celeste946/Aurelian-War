@@ -100,6 +100,12 @@ src/main/java/chinese/steel/com/entity/FlightInput.java
 - 模型、涂装、名称仅用于游戏娱乐表现，不代表真实装备性能
 - 请遵守所在地区法律法规与 Minecraft EULA
 
+## 🎨 关于模型资产来源
+
+本模组中**部分飞机模型资产**使用了 ***卓越前线（Superb Warfare）*** 与 ***永无止境*** 的相关资源。**该部分模型资产的所有权与著作权归属卓越前线与永无止境原作者**，本模组对其不主张任何权利。
+
+若上述使用违反了相关规定或原作者的要求，我在此诚恳致歉，并会在收到通知后第一时间移除或替换相关资产。本模组的初衷是为 **Fabric 平台**的玩家提供类似玩法的模组，绝无侵占他人劳动成果之意，恳请理解与包容，谢谢。
+
 ## 🙏 致谢
 
 - [Fabric](https://fabricmc.net/) / [GeckoLib](https://github.com/bernie-g/geckolib)
