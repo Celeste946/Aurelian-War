@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "TNT",
+    "CWC",
+    "TST"
+  ],
+  "key": {
+    "T": {
+      "item": "chinas-heavy-duty-steel-vehicles:titanium_alloy"
+    },
+    "N": {
+      "item": "minecraft:nether_star"
+    },
+    "C": {
+      "item": "chinas-heavy-duty-steel-vehicles:circuit_board"
+    },
+    "W": {
+      "item": "chinas-heavy-duty-steel-vehicles:warhead_conventional"
+    },
+    "S": {
+      "item": "minecraft:netherite_scrap"
+    }
+  },
+  "result": {
+    "item": "chinas-heavy-duty-steel-vehicles:warhead_nuclear",
+    "count": 1
+  }
+}

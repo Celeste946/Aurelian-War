@@ -1,0 +1,41 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "HEJ",
+    "LRC",
+    "GMS"
+  ],
+  "key": {
+    "H": {
+      "item": "chinas-heavy-duty-steel-vehicles:airframe_kit_heavy"
+    },
+    "E": {
+      "item": "chinas-heavy-duty-steel-vehicles:jet_engine"
+    },
+    "J": {
+      "item": "chinas-heavy-duty-steel-vehicles:radar_module"
+    },
+    "L": {
+      "item": "chinas-heavy-duty-steel-vehicles:airframe_kit_light"
+    },
+    "R": {
+      "item": "chinas-heavy-duty-steel-vehicles:ram_coating"
+    },
+    "C": {
+      "item": "chinas-heavy-duty-steel-vehicles:circuit_board"
+    },
+    "G": {
+      "item": "chinas-heavy-duty-steel-vehicles:gbu57"
+    },
+    "M": {
+      "item": "chinas-heavy-duty-steel-vehicles:composite_panel"
+    },
+    "S": {
+      "item": "chinas-heavy-duty-steel-vehicles:servo_motor"
+    }
+  },
+  "result": {
+    "item": "chinas-heavy-duty-steel-vehicles:b2",
+    "count": 1
+  }
+}

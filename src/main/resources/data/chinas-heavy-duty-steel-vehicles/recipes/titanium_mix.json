@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "chinas-heavy-duty-steel-vehicles:steel_ingot"
+    },
+    {
+      "item": "chinas-heavy-duty-steel-vehicles:steel_ingot"
+    },
+    {
+      "item": "minecraft:netherite_scrap"
+    },
+    {
+      "item": "minecraft:quartz"
+    },
+    {
+      "item": "minecraft:quartz"
+    }
+  ],
+  "result": {
+    "item": "chinas-heavy-duty-steel-vehicles:titanium_mix",
+    "count": 2
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "type": "fabric:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": "chinas-heavy-duty-steel-vehicles:deepslate_titanium_ore",
+  "step": "underground_ores"
+}

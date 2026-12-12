@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PTP",
+    " W ",
+    "P P"
+  ],
+  "key": {
+    "P": {
+      "item": "chinas-heavy-duty-steel-vehicles:steel_plate"
+    },
+    "T": {
+      "item": "chinas-heavy-duty-steel-vehicles:titanium_alloy"
+    },
+    "W": {
+      "item": "minecraft:tnt"
+    }
+  },
+  "result": {
+    "item": "chinas-heavy-duty-steel-vehicles:warhead_conventional",
+    "count": 1
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "TEJ",
+    "DSC",
+    "FMP"
+  ],
+  "key": {
+    "T": {
+      "item": "chinas-heavy-duty-steel-vehicles:titanium_alloy"
+    },
+    "E": {
+      "item": "chinas-heavy-duty-steel-vehicles:jet_engine"
+    },
+    "J": {
+      "item": "chinas-heavy-duty-steel-vehicles:radar_module"
+    },
+    "D": {
+      "item": "chinas-heavy-duty-steel-vehicles:launch_chassis"
+    },
+    "S": {
+      "item": "chinas-heavy-duty-steel-vehicles:servo_motor"
+    },
+    "C": {
+      "item": "chinas-heavy-duty-steel-vehicles:circuit_board"
+    },
+    "F": {
+      "item": "chinas-heavy-duty-steel-vehicles:steel_frame"
+    },
+    "M": {
+      "item": "chinas-heavy-duty-steel-vehicles:composite_panel"
+    },
+    "P": {
+      "item": "chinas-heavy-duty-steel-vehicles:tank_shell"
+    }
+  },
+  "result": {
+    "item": "chinas-heavy-duty-steel-vehicles:m1a2",
+    "count": 1
+  }
+}

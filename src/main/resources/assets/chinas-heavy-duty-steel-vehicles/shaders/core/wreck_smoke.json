@@ -1,0 +1,13 @@
+{
+	"vertex": "chinas-heavy-duty-steel-vehicles:wreck_smoke",
+	"fragment": "chinas-heavy-duty-steel-vehicles:wreck_smoke",
+	"attributes": [ "Position", "Color", "UV0", "UV1", "UV2", "Normal" ],
+	"samplers": [ ],
+	"uniforms": [
+		{ "name": "ModelViewMat", "type": "matrix4x4", "count": 16, "values": [ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 ] },
+		{ "name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 ] },
+		{ "name": "Time", "type": "float", "count": 1, "values": [ 0.0 ] },
+		{ "name": "FogStart", "type": "float", "count": 1, "values": [ 0.0 ] },
+		{ "name": "FogEnd", "type": "float", "count": 1, "values": [ 1000000.0 ] }
+	]
+}

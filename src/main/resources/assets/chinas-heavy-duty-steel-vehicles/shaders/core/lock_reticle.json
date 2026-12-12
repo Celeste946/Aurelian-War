@@ -1,0 +1,16 @@
+{
+	"vertex": "chinas-heavy-duty-steel-vehicles:lock_reticle",
+	"fragment": "chinas-heavy-duty-steel-vehicles:lock_reticle",
+	"attributes": [ "Position", "Color", "UV0" ],
+	"samplers": [ ],
+	"uniforms": [
+		{ "name": "ModelViewMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+		{ "name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+		{ "name": "ColorModulator", "type": "float", "count": 4, "values": [ 1.0, 1.0, 1.0, 1.0 ] },
+		{ "name": "OuterColor", "type": "float", "count": 4, "values": [ 1.0, 1.0, 1.0, 1.0 ] },
+		{ "name": "InnerColor", "type": "float", "count": 4, "values": [ 1.0, 1.0, 1.0, 1.0 ] },
+		{ "name": "ArcColor", "type": "float", "count": 4, "values": [ 1.0, 1.0, 1.0, 1.0 ] },
+		{ "name": "RingParams", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 0.0 ] },
+		{ "name": "ArcParams", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 0.0 ] }
+	]
+}

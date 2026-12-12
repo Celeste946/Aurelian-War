@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "TST",
+    "SHS",
+    "TST"
+  ],
+  "key": {
+    "T": {
+      "item": "chinas-heavy-duty-steel-vehicles:titanium_alloy"
+    },
+    "S": {
+      "item": "chinas-heavy-duty-steel-vehicles:steel_plate"
+    },
+    "H": {
+      "item": "minecraft:honeycomb"
+    }
+  },
+  "result": {
+    "item": "chinas-heavy-duty-steel-vehicles:composite_panel",
+    "count": 2
+  }
+}

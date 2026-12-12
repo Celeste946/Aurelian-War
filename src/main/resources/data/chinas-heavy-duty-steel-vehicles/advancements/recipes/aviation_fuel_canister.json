@@ -1,0 +1,34 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipe": "chinas-heavy-duty-steel-vehicles:aviation_fuel_canister"
+      }
+    },
+    "has_gate": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "chinas-heavy-duty-steel-vehicles:steel_plate"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_gate"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "chinas-heavy-duty-steel-vehicles:aviation_fuel_canister"
+    ]
+  }
+}

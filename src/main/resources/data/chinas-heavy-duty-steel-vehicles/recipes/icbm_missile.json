@@ -1,0 +1,41 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "BNJ",
+    "TRC",
+    "FMS"
+  ],
+  "key": {
+    "B": {
+      "item": "chinas-heavy-duty-steel-vehicles:missile_bus"
+    },
+    "N": {
+      "item": "chinas-heavy-duty-steel-vehicles:warhead_nuclear"
+    },
+    "J": {
+      "item": "chinas-heavy-duty-steel-vehicles:radar_module"
+    },
+    "T": {
+      "item": "chinas-heavy-duty-steel-vehicles:titanium_alloy"
+    },
+    "R": {
+      "item": "chinas-heavy-duty-steel-vehicles:rocket_motor"
+    },
+    "C": {
+      "item": "chinas-heavy-duty-steel-vehicles:circuit_board"
+    },
+    "F": {
+      "item": "chinas-heavy-duty-steel-vehicles:steel_frame"
+    },
+    "M": {
+      "item": "chinas-heavy-duty-steel-vehicles:composite_panel"
+    },
+    "S": {
+      "item": "chinas-heavy-duty-steel-vehicles:servo_motor"
+    }
+  },
+  "result": {
+    "item": "chinas-heavy-duty-steel-vehicles:icbm_missile",
+    "count": 1
+  }
+}

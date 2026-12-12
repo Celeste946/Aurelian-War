@@ -1,0 +1,41 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "REJ",
+    "DAC",
+    "FMS"
+  ],
+  "key": {
+    "R": {
+      "item": "chinas-heavy-duty-steel-vehicles:rotor_assembly"
+    },
+    "E": {
+      "item": "chinas-heavy-duty-steel-vehicles:jet_engine"
+    },
+    "J": {
+      "item": "chinas-heavy-duty-steel-vehicles:radar_module"
+    },
+    "D": {
+      "item": "chinas-heavy-duty-steel-vehicles:airframe_kit_light"
+    },
+    "A": {
+      "item": "chinas-heavy-duty-steel-vehicles:cannon_ammo"
+    },
+    "C": {
+      "item": "chinas-heavy-duty-steel-vehicles:circuit_board"
+    },
+    "F": {
+      "item": "chinas-heavy-duty-steel-vehicles:steel_frame"
+    },
+    "M": {
+      "item": "chinas-heavy-duty-steel-vehicles:composite_panel"
+    },
+    "S": {
+      "item": "chinas-heavy-duty-steel-vehicles:servo_motor"
+    }
+  },
+  "result": {
+    "item": "chinas-heavy-duty-steel-vehicles:ah64",
+    "count": 1
+  }
+}

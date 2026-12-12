@@ -1,0 +1,43 @@
+[1/3] synthesising 19 line(s) with en-US-AriaNeural
+  [tts] cache hit  warn_pull_up
+  [tts] cache hit  warn_terrain
+  [tts] cache hit  warn_stall
+  [tts] cache hit  warn_missile
+  [tts] cache hit  warn_radar_lock
+  [tts] cache hit  warn_fire
+  [tts] cache hit  warn_overspeed
+  [tts] cache hit  warn_altitude
+  [tts] cache hit  sys_eject
+  [tts] cache hit  sys_gear
+  [tts] cache hit  sys_flaps
+  [tts] cache hit  sys_ammo_out
+  [tts] cache hit  sys_reloading
+  [tts] cache hit  sys_fuel_low
+  [tts] cache hit  sys_bingo
+  [tts] cache hit  sys_overheat
+  [tts] cache hit  sys_enemy_six
+  [tts] cache hit  sys_target_destroyed
+  [tts] cache hit  flavor_wing_hole
+[2/3] processing
+  warn_pull_up              2.51s    23.9 KB  gated   -9.7  rms  -12.7  peak  -0.5
+  warn_terrain              2.53s    23.7 KB  gated  -10.3  rms  -13.1  peak  -0.5
+  warn_stall                2.56s    23.8 KB  gated   -9.6  rms  -13.2  peak  -0.5
+  warn_missile              2.78s    26.1 KB  gated   -9.6  rms  -12.1  peak  -0.5
+  warn_radar_lock           2.83s    27.2 KB  gated   -9.8  rms  -12.4  peak  -0.5
+  warn_fire                 2.92s    26.3 KB  gated  -11.2  rms  -13.8  peak  -0.5
+  warn_overspeed            2.89s    27.7 KB  gated   -9.6  rms  -11.9  peak  -0.5
+  warn_altitude             2.74s    25.4 KB  gated  -13.4  rms  -16.1  peak  -0.5
+  sys_eject                 2.51s    23.9 KB  gated  -11.8  rms  -14.9  peak  -0.5
+  sys_gear                  1.28s    14.5 KB  gated  -10.0  rms  -11.2  peak  -0.5
+  sys_flaps                 0.96s    11.6 KB  gated  -11.4  rms  -13.9  peak  -0.5
+  sys_ammo_out              1.46s    16.2 KB  gated  -12.1  rms  -13.3  peak  -0.5
+  sys_reloading             1.61s    17.6 KB  gated  -10.2  rms  -10.9  peak  -0.5
+  sys_fuel_low              1.08s    12.6 KB  gated   -7.9  rms   -9.0  peak  -0.5
+  sys_bingo                 1.21s    14.0 KB  gated   -8.2  rms   -9.5  peak  -0.5
+  sys_overheat              1.51s    17.2 KB  gated  -10.7  rms  -11.7  peak  -0.5
+  sys_enemy_six             1.54s    17.1 KB  gated  -11.1  rms  -12.3  peak  -0.5
+  sys_target_destroyed      1.38s    14.9 KB  gated  -11.4  rms  -12.7  peak  -0.5
+  flavor_wing_hole          1.76s    17.2 KB  gated  -11.6  rms  -12.5  peak  -0.5
+  rendered in 3.7s
+[3/3] done -> E:\实战项目\3D模型\模组开发\chinas-heavy-duty-steel-vehicles-template-1.20.1\wt_aircraft_alerts
+  verify: 19/19 ok

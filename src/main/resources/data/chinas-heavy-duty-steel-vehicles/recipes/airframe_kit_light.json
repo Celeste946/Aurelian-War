@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "FCF",
+    "CTC",
+    "FCF"
+  ],
+  "key": {
+    "F": {
+      "item": "chinas-heavy-duty-steel-vehicles:steel_frame"
+    },
+    "C": {
+      "item": "chinas-heavy-duty-steel-vehicles:composite_panel"
+    },
+    "T": {
+      "item": "chinas-heavy-duty-steel-vehicles:titanium_alloy"
+    }
+  },
+  "result": {
+    "item": "chinas-heavy-duty-steel-vehicles:airframe_kit_light",
+    "count": 1
+  }
+}

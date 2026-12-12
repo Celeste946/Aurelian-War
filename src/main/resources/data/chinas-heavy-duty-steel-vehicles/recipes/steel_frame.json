@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " P ",
+    "PIP",
+    " P "
+  ],
+  "key": {
+    "P": {
+      "item": "chinas-heavy-duty-steel-vehicles:steel_plate"
+    },
+    "I": {
+      "item": "chinas-heavy-duty-steel-vehicles:steel_ingot"
+    }
+  },
+  "result": {
+    "item": "chinas-heavy-duty-steel-vehicles:steel_frame",
+    "count": 1
+  }
+}

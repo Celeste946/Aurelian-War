@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "TWT",
+    "RCR",
+    "TWT"
+  ],
+  "key": {
+    "T": {
+      "item": "chinas-heavy-duty-steel-vehicles:tungsten_ingot"
+    },
+    "W": {
+      "item": "minecraft:redstone"
+    },
+    "R": {
+      "item": "minecraft:redstone_block"
+    },
+    "C": {
+      "item": "chinas-heavy-duty-steel-vehicles:circuit_board"
+    }
+  },
+  "result": {
+    "item": "chinas-heavy-duty-steel-vehicles:power_cell",
+    "count": 1
+  }
+}

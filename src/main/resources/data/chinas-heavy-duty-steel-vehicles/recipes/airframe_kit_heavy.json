@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "chinas-heavy-duty-steel-vehicles:airframe_kit_light"
+    },
+    {
+      "item": "chinas-heavy-duty-steel-vehicles:airframe_kit_light"
+    },
+    {
+      "item": "chinas-heavy-duty-steel-vehicles:composite_panel"
+    },
+    {
+      "item": "chinas-heavy-duty-steel-vehicles:composite_panel"
+    },
+    {
+      "item": "chinas-heavy-duty-steel-vehicles:titanium_alloy"
+    },
+    {
+      "item": "chinas-heavy-duty-steel-vehicles:ram_coating"
+    }
+  ],
+  "result": {
+    "item": "chinas-heavy-duty-steel-vehicles:airframe_kit_heavy",
+    "count": 1
+  }
+}

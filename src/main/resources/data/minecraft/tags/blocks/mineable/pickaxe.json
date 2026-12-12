@@ -1,0 +1,29 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "chinas-heavy-duty-steel-vehicles:titanium_ore"
+    },
+    {
+      "id": "chinas-heavy-duty-steel-vehicles:deepslate_titanium_ore"
+    },
+    {
+      "id": "chinas-heavy-duty-steel-vehicles:tungsten_ore"
+    },
+    {
+      "id": "chinas-heavy-duty-steel-vehicles:deepslate_tungsten_ore"
+    },
+    {
+      "id": "chinas-heavy-duty-steel-vehicles:aviation_fuel_pump"
+    },
+    {
+      "id": "chinas-heavy-duty-steel-vehicles:power_supply"
+    },
+    {
+      "id": "chinas-heavy-duty-steel-vehicles:refinery"
+    },
+    {
+      "id": "chinas-heavy-duty-steel-vehicles:service_pipe"
+    }
+  ]
+}

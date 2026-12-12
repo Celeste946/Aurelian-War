@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CTC",
+    "SFS",
+    "CTC"
+  ],
+  "key": {
+    "C": {
+      "item": "chinas-heavy-duty-steel-vehicles:composite_panel"
+    },
+    "T": {
+      "item": "chinas-heavy-duty-steel-vehicles:titanium_alloy"
+    },
+    "S": {
+      "item": "chinas-heavy-duty-steel-vehicles:servo_motor"
+    },
+    "F": {
+      "item": "chinas-heavy-duty-steel-vehicles:steel_frame"
+    }
+  },
+  "result": {
+    "item": "chinas-heavy-duty-steel-vehicles:swing_wing_assembly",
+    "count": 1
+  }
+}

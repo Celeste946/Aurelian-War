@@ -1,0 +1,43 @@
+# Automatically build the project and run any configured tests for every push
+# and submitted pull request. This can help catch issues that only occur on
+# certain platforms or Java versions, and provides a first line of defence
+# against bad commits.
+
+name: build
+on: [pull_request, push]
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v6
+      - name: validate gradle wrapper
+        uses: gradle/actions/wrapper-validation@v6
+      - name: setup jdk
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - name: make gradle wrapper executable
+        run: chmod +x ./gradlew
+      # gradle.properties 里的 org.gradle.java.home=E:/java-25 是 Windows 本地路径，
+      # 在 Linux runner 上会让 Gradle 直接以「Java home supplied is invalid」失败 ——
+      # 也就是说这条 CI 此前从未真正跑通过。这里删掉该行，改用 setup-java 提供的 JDK。
+      # ⛔ 不要改成 `-Dorg.gradle.java.home=`：空值同样非法。
+      - name: neutralise windows-only jdk path
+        run: sed -i '/^org\.gradle\.java\.home/d' gradle.properties
+      # tools/verify_content.py 是仓库里唯一的内容一致性校验：注册 id / 配方 / 模型 /
+      # 贴图 / 成就 / 语言 六方对齐。它此前只能靠人手动跑，任何一处漏改都不会被拦住。
+      # 强制 UTF-8 输出：runner 默认 locale 是 C，中文日志会抛 UnicodeEncodeError。
+      - name: verify content consistency
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python3 tools/verify_content.py
+      - name: build
+        run: ./gradlew build
+      - name: capture build artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: Artifacts
+          path: build/libs/

@@ -1,0 +1,40 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.ram_mk49.traverse": {
+   "loop": true,
+   "animation_length": 6.0,
+   "bones": {
+    "Traverse": {
+     "rotation": {
+      "0.0": [
+       0,
+       -55,
+       0
+      ],
+      "2.0": [
+       0,
+       55,
+       0
+      ],
+      "2.8": [
+       0,
+       55,
+       0
+      ],
+      "4.8": [
+       0,
+       -55,
+       0
+      ],
+      "6.0": [
+       0,
+       -55,
+       0
+      ]
+     }
+    }
+   }
+  }
+ }
+}

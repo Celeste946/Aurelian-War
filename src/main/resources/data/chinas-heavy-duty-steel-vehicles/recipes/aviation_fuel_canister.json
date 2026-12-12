@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PSP",
+    "GCG",
+    " L "
+  ],
+  "key": {
+    "P": {
+      "item": "chinas-heavy-duty-steel-vehicles:steel_plate"
+    },
+    "S": {
+      "item": "chinas-heavy-duty-steel-vehicles:servo_motor"
+    },
+    "G": {
+      "item": "minecraft:glass"
+    },
+    "C": {
+      "item": "minecraft:copper_ingot"
+    },
+    "L": {
+      "item": "minecraft:leather"
+    }
+  },
+  "result": {
+    "item": "chinas-heavy-duty-steel-vehicles:aviation_fuel_canister",
+    "count": 1
+  }
+}

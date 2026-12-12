@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:blasting",
+  "ingredient": {
+    "item": "chinas-heavy-duty-steel-vehicles:titanium_mix"
+  },
+  "result": "chinas-heavy-duty-steel-vehicles:titanium_alloy",
+  "experience": 0.7,
+  "cookingtime": 200
+}

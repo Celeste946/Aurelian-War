@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "chinas-heavy-duty-steel-vehicles:steel_plate"
+    },
+    {
+      "item": "chinas-heavy-duty-steel-vehicles:steel_plate"
+    },
+    {
+      "item": "minecraft:copper_ingot"
+    }
+  ],
+  "result": {
+    "item": "chinas-heavy-duty-steel-vehicles:service_pipe",
+    "count": 4
+  }
+}

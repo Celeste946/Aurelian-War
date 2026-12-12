@@ -1,0 +1,21 @@
+{
+	"required": true,
+	"package": "chinese.steel.com.client.mixin",
+	"compatibilityLevel": "JAVA_17",
+	"client": [
+		"CameraMixin",
+		"GameRendererMixin",
+		"GuiMixin",
+		"KeyboardHandlerMixin",
+		"MouseHandlerAccessor",
+		"MouseHandlerMixin",
+		"PlayerModelPoseMixin",
+		"PlayerRendererMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

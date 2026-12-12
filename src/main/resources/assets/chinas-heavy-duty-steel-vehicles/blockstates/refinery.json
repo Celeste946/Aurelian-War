@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=south": {
+      "model": "chinas-heavy-duty-steel-vehicles:block/refinery",
+      "y": 0
+    },
+    "facing=west": {
+      "model": "chinas-heavy-duty-steel-vehicles:block/refinery",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "chinas-heavy-duty-steel-vehicles:block/refinery",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "chinas-heavy-duty-steel-vehicles:block/refinery",
+      "y": 270
+    }
+  }
+}

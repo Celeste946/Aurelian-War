@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CCC",
+    "PSP",
+    "TCT"
+  ],
+  "key": {
+    "C": {
+      "item": "chinas-heavy-duty-steel-vehicles:composite_panel"
+    },
+    "P": {
+      "item": "chinas-heavy-duty-steel-vehicles:steel_plate"
+    },
+    "S": {
+      "item": "chinas-heavy-duty-steel-vehicles:servo_motor"
+    },
+    "T": {
+      "item": "chinas-heavy-duty-steel-vehicles:titanium_alloy"
+    }
+  },
+  "result": {
+    "item": "chinas-heavy-duty-steel-vehicles:rotor_assembly",
+    "count": 1
+  }
+}

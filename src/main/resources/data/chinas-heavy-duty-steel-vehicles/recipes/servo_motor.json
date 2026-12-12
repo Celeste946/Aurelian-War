@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "chinas-heavy-duty-steel-vehicles:steel_ingot"
+    },
+    {
+      "item": "chinas-heavy-duty-steel-vehicles:steel_ingot"
+    },
+    {
+      "item": "minecraft:copper_ingot"
+    },
+    {
+      "item": "minecraft:redstone"
+    },
+    {
+      "item": "chinas-heavy-duty-steel-vehicles:circuit_board"
+    }
+  ],
+  "result": {
+    "item": "chinas-heavy-duty-steel-vehicles:servo_motor",
+    "count": 1
+  }
+}

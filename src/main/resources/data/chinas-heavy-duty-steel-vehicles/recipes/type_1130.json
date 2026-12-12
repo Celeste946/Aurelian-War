@@ -1,0 +1,41 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "DGJ",
+    "ASC",
+    "FMT"
+  ],
+  "key": {
+    "D": {
+      "item": "chinas-heavy-duty-steel-vehicles:launch_chassis"
+    },
+    "G": {
+      "item": "chinas-heavy-duty-steel-vehicles:gatling_assembly"
+    },
+    "J": {
+      "item": "chinas-heavy-duty-steel-vehicles:radar_module"
+    },
+    "A": {
+      "item": "chinas-heavy-duty-steel-vehicles:cannon_ammo"
+    },
+    "S": {
+      "item": "chinas-heavy-duty-steel-vehicles:servo_motor"
+    },
+    "C": {
+      "item": "chinas-heavy-duty-steel-vehicles:circuit_board"
+    },
+    "F": {
+      "item": "chinas-heavy-duty-steel-vehicles:steel_frame"
+    },
+    "M": {
+      "item": "chinas-heavy-duty-steel-vehicles:composite_panel"
+    },
+    "T": {
+      "item": "chinas-heavy-duty-steel-vehicles:titanium_alloy"
+    }
+  },
+  "result": {
+    "item": "chinas-heavy-duty-steel-vehicles:type_1130",
+    "count": 1
+  }
+}

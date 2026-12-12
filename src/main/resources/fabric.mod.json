@@ -1,0 +1,55 @@
+{
+	"schemaVersion": 1,
+	"id": "chinas-heavy-duty-steel-vehicles",
+	"version": "${version}",
+	"name": "Aurelian War",
+	"description": "Aurelian War 2.1 — adds a J-20 fighter, an AH-64 attack helicopter, a B-2 stealth bomber, a transporter-erector-launcher (TEL) with a three-stage intercontinental ballistic missile, a Type-1130 CIWS, nuclear detonation effects and vehicle HUDs.",
+	"authors": [
+		"chinese-steel expansion"
+	],
+	"contact": {
+		"homepage": "https://fabricmc.net/"
+	},
+	"license": "GPL-3.0-or-later",
+	"accessWidener": "chinas-heavy-duty-steel-vehicles.accesswidener",
+	"icon": "assets/chinas-heavy-duty-steel-vehicles/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			{
+				"value": "chinese.steel.com.ChinaSHeavyDutySteelVehicles"
+			}
+		],
+		"client": [
+			{
+				"value": "chinese.steel.com.client.ChinaSHeavyDutySteelVehiclesClient"
+			}
+		]
+	},
+	"mixins": [
+		"chinas-heavy-duty-steel-vehicles.mixins.json",
+		{
+			"config": "chinas-heavy-duty-steel-vehicles.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.16.1",
+		"minecraft": "~1.20.1",
+		"java": ">=17",
+		"fabric-api-base": "*",
+		"fabric-networking-api-v1": "*",
+		"fabric-lifecycle-events-v1": "*",
+		"fabric-resource-loader-v0": "*",
+		"fabric-item-group-api-v1": "*",
+		"fabric-command-api-v2": "*",
+		"fabric-registry-sync-v0": "*",
+		"fabric-screen-handler-api-v1": "*",
+		"fabric-object-builder-api-v1": "*",
+		"fabric-biome-api-v1": "*",
+		"geckolib": ">=4.4.9"
+	},
+	"recommends": {
+		"chinese-steel": ">=1.0.2"
+	}
+}

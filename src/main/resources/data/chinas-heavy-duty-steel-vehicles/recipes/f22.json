@@ -1,0 +1,41 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "HEJ",
+    "RAC",
+    "FMS"
+  ],
+  "key": {
+    "H": {
+      "item": "chinas-heavy-duty-steel-vehicles:airframe_kit_heavy"
+    },
+    "E": {
+      "item": "chinas-heavy-duty-steel-vehicles:jet_engine"
+    },
+    "J": {
+      "item": "chinas-heavy-duty-steel-vehicles:radar_module"
+    },
+    "R": {
+      "item": "chinas-heavy-duty-steel-vehicles:ram_coating"
+    },
+    "A": {
+      "item": "chinas-heavy-duty-steel-vehicles:aim120_missile"
+    },
+    "C": {
+      "item": "chinas-heavy-duty-steel-vehicles:circuit_board"
+    },
+    "F": {
+      "item": "chinas-heavy-duty-steel-vehicles:steel_frame"
+    },
+    "M": {
+      "item": "chinas-heavy-duty-steel-vehicles:composite_panel"
+    },
+    "S": {
+      "item": "chinas-heavy-duty-steel-vehicles:servo_motor"
+    }
+  },
+  "result": {
+    "item": "chinas-heavy-duty-steel-vehicles:f22",
+    "count": 1
+  }
+}

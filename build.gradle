@@ -1,0 +1,217 @@
+plugins {
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+	id 'maven-publish'
+}
+
+// 编译产物的基础名（2026-11-28 改名：模组名 → Aurelian War）。
+// 产物文件名要求固定为 "Aurelian War2.1.jar"：版本号已写进 archivesName，
+// 因此下面把 Jar 任务的 archiveVersion 置空（否则会变成 "Aurelian War2.1-2.1.jar"）。
+// ⚠️ fabric.mod.json 的 "id"（chinas-heavy-duty-steel-vehicles）与资源命名空间
+//    保持不变 —— 那是注册表/贴图路径的一部分，改了整个模组会静默丢资源。
+// 注意：Gradle 9 已废弃 archivesBaseName，必须用 base.archivesName。
+base {
+	archivesName = 'Aurelian War2.1'
+}
+
+// 去掉所有归档任务的 "-<version>" 后缀：产物名 = archivesName + 扩展名。
+// sourcesJar 同理得到 "Aurelian War2.1-sources.jar"。
+tasks.withType(AbstractArchiveTask).configureEach {
+	archiveVersion = ''
+}
+
+repositories {
+	// Add repositories to retrieve artifacts from in here.
+	// You should only use this when depending on other mods because
+	// Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
+	// See https://docs.gradle.org/current/userguide/declaring_repositories.html
+	// for more information about repositories.
+	// GeckoLib：项目内本地 Maven 仓库（libs/maven），离线可用且兼容 configuration cache。
+	// 不用 cloudsmith 网络坐标：4.8.6 jar 已随仓库提供。
+	maven {
+		name = 'LocalGeckoLib'
+		url = uri('libs/maven')
+	}
+}
+
+loom {
+	splitEnvironmentSourceSets()
+
+	// 核爆蘑菇云的自建透明 RenderType 需要调用 RenderType.create 的排序重载
+	// （官方映射为包级可见）。访问放宽文件同时登记在 fabric.mod.json 里。
+	accessWidenerPath = file("src/main/resources/chinas-heavy-duty-steel-vehicles.accesswidener")
+
+	mods {
+		"chinas-heavy-duty-steel-vehicles" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+dependencies {
+	// To change the versions see the gradle.properties file
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+
+	// 只引入实际用到的 Fabric API 子模块。
+	//
+	// 为什么不用 `fabric-api` 元包：元包会把 ~55 个子模块（common + client 两份）全部
+	// 放进 dev 运行类路径；Windows 的命令行上限 32766 字符一旦被突破，Gradle 会把
+	// classpath 折叠成 pathing JAR，而 Fabric 的 dev launch（Knot）无法在这种
+	// classpath 下正确分层类加载器 —— 表现为 MixinExtras/Indigo 插件 ClassCastException
+	// 并崩溃。裁剪到本模组真正使用的 10 个模块后，命令行长度回落到安全范围。
+	def apiModules = [
+			"fabric-api-base",
+			"fabric-networking-api-v1",
+			"fabric-lifecycle-events-v1",
+			"fabric-key-binding-api-v1",
+			"fabric-rendering-v1",
+			// 服务管道：BlockRenderLayerMap 注册 cutout 层（贴花透明背景）
+			"fabric-blockrenderlayer-v1",
+			// 服务管道：油柱动画的三份独立模型（无 blockstate 引用）靠 ModelLoadingPlugin 烘焙
+			"fabric-model-loading-api-v1",
+			"fabric-resource-loader-v0",
+			"fabric-item-group-api-v1",
+			"fabric-command-api-v2",
+			// 必须：fabric-registry-sync 阻止原版在模组入口前 freeze 注册表，
+			// 否则 EntityType.Builder.build() 会抛 "can't create intrusive holders"。
+			"fabric-registry-sync-v0",
+			// 机载弹药舱菜单：ExtendedScreenHandlerType / ExtendedScreenHandlerFactory
+			"fabric-screen-handler-api-v1",
+			// 方块实体类型：FabricBlockEntityTypeBuilder（1.20.1 的 Builder.of 参数类型不可见）
+			"fabric-object-builder-api-v1",
+			// 矿物世界生成：fabric:add_features biome modifier
+			"fabric-biome-api-v1",
+	]
+	apiModules.each { modImplementation fabricApi.module(it, project.fabric_api_version) }
+
+	// GeckoLib：只用来驱动 RAM-MK49 的 Bedrock 骨骼模型与动画。
+	// ⛔ 必须排除它传递依赖的 fabric-api 元包：元包会把 ~55 个子模块塞进 dev
+	//    classpath，Windows 命令行超限后 Gradle 折叠成 pathing JAR，Knot 分层类加载
+	//    崩溃（本项目已把 fabric-api 裁到 10 个模块，见上面的注释）。
+	// GeckoLib：本地 Maven 坐标（libs/maven）。modImplementation 让 Loom 把它 remap 到
+	// 开发环境映射；include 原样嵌套进产物，玩家不需要额外安装。
+	// ⛔ 不要写成 `include files(...)`：Loom 的 processIncludeJars 与 Gradle
+	//    configuration cache 不兼容（error writing value of type DefaultMapProperty）。
+	modImplementation("software.bernie.geckolib:geckolib-fabric-${project.minecraft_version}:${project.geckolib_version}") {
+		exclude group: 'net.fabricmc.fabric-api'
+	}
+	include "software.bernie.geckolib:geckolib-fabric-${project.minecraft_version}:${project.geckolib_version}"
+
+	// GeckoLib 内部依赖 mclib（数学表达式库）。正式环境由 GeckoLib 自己的
+	// fabric.mod.json "jars" 展开；dev 环境不会自动展开嵌套 jar，
+	// 必须单独挂到 classpath，否则 JsonUtil 初始化抛 NoClassDefFoundError。
+	modImplementation "com.eliotlash.mclib:mclib:20"
+}
+
+// 原始源资产（glTF / Sketchfab 包 / Blockbench 导出）只用于离线烘焙
+// （tools/bake_gltf_assets.py、tools/bake_aircraft.py、tools/bake_m1a2.py …），
+// 不进产物：运行时只读烘焙后的 entity/*_mesh.json + textures/entity/*.png。
+//
+// ⛔ jar 与 sourcesJar 必须共用这一张表。此前两处各抄了一份，已经漂移出两个后果：
+//    ① RAM-MK49 原始资产包只从 jar 排除了，sourcesJar 仍在打包它；
+//    ② M1A2-Abrams 目录整条漏登记 —— 806 KB 的源 glTF、两张预览 PNG，
+//       以及混在里面的烘焙脚本残留 ModelM1A2Abrams.java 都被打进了 jar。
+def rawAssetPatterns = [
+        // 39 MB 的 scene.bin + 原始贴图，体积失控的主因
+        "assets/sapsan/**",
+        "assets/intercontinental missile/**",
+        // 法塔赫：scene.bin + 3 张 4096² PBR 贴图共 6.4 MB
+        "assets/fattah_hypersonic_missile/**",
+        // type_1130_aa：2026-10-23 新放进来的 Sketchfab 包（3.5 MB 贴图 + glTF）
+        "assets/type_1130_aa/**",
+        // AH-64 / B-2 原始 glTF（贴图内嵌 base64，1.2 MB / 2.3 MB）
+        "assets/AH-64/**",
+        "assets/b-2/**",
+        // 弹药原始 glTF
+        "assets/nuclearbomb/**",
+        "assets/gbu57/**",
+        // RAM-MK49：Bedrock geo + 1024 贴图已复制到 geo/animations/textures
+        "assets/RAM-MK49/**",
+        // 降落伞原始 GeckoLib 资产（geo.json + png）
+        "assets/parachute/**",
+        // RAM 导弹原始资产包（Bedrock geo / 动画 / Java 物品模型）
+        "assets/RAM-RIM116A/**",
+        // M1A2：源 glTF + 烘焙脚本残留（含一个 .java 源文件）+ 预览图，运行期一律不读
+        "assets/M1A2-Abrams/**",
+        // F-22 / F-14 / J-20 的源几何：Bedrock geo.json 与 Sketchfab glTF。
+        // 运行期只读 modid 命名空间下的 entity/*_mesh.json（IcbmMeshLibrary 的唯一入口），
+        // 这些目录里只有烘焙输入（含 *_wl.png / *_glow.png 原图）。
+        "assets/F-22/**",
+        "assets/f-14/**",
+        "assets/j-20/**",
+        // AIM-9 / AIM-120 原始 glTF（tools/bake_aircraft.py 的输入）
+        "assets/aim9/**",
+        "assets/aim120/**",
+        // PL 系列原始 Blockbench cube 导出（tools/bake_pl_missile.py 的输入）
+        "assets/pl10/**",
+        "assets/pl11/**",
+        "assets/pl12/**",
+        "assets/pl15/**",
+        // 资源根目录下的 F-22/ 是 assets/F-22/ 的逐字节重复副本（误复制到根目录），
+        // 会被打进 JAR 根，任何 ResourceLocation 都指不到它。
+        "F-22/**",
+]
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+
+	rawAssetPatterns.each { pattern -> exclude pattern }
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 17
+}
+
+java {
+	// Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
+	// if it is present.
+	// If you remove this line, sources will not be generated.
+	withSourcesJar()
+
+	// runClient / runServer 使用 JDK 17：Minecraft 1.20.1 的 Mixin 0.8.7 在 JDK 25
+	// 上会以错误的类加载器初始化（插件 ClassCastException）。构建本身仍跑在 JDK 25。
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(17)
+	}
+	sourceCompatibility = JavaVersion.VERSION_17
+	targetCompatibility = JavaVersion.VERSION_17
+}
+
+jar {
+	def projectName = project.name
+	inputs.property "projectName", projectName
+
+	from("LICENSE") {
+		rename { "${it}_$projectName"}
+	}
+}
+
+// configure the maven publication
+publishing {
+	publications {
+		create("mavenJava", MavenPublication) {
+			from components.java
+		}
+	}
+
+	// See https://docs.gradle.org/current/userguide/publishing_maven.html for information on how to set up publishing.
+	repositories {
+		// Add repositories to publish to here.
+		// Notice: This block does NOT have the same function as the block in the top level.
+		// The repositories here will be used for publishing your artifact, not for
+		// retrieving dependencies.
+	}
+}
+
+// sourcesJar 默认会把 resources 一并打包，这里按与 jar / processResources 完全相同的
+// 表剔除原始资产（见文件上方 rawAssetPatterns 的说明）。
+tasks.matching { it.name == 'sourcesJar' }.configureEach {
+	rawAssetPatterns.each { pattern -> exclude pattern }
+}

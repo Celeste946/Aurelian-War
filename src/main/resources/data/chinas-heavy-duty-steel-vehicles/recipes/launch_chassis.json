@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "FFF",
+    "PSP",
+    "ICI"
+  ],
+  "key": {
+    "F": {
+      "item": "chinas-heavy-duty-steel-vehicles:steel_frame"
+    },
+    "P": {
+      "item": "chinas-heavy-duty-steel-vehicles:steel_plate"
+    },
+    "S": {
+      "item": "chinas-heavy-duty-steel-vehicles:servo_motor"
+    },
+    "I": {
+      "item": "minecraft:iron_block"
+    },
+    "C": {
+      "item": "chinas-heavy-duty-steel-vehicles:composite_panel"
+    }
+  },
+  "result": {
+    "item": "chinas-heavy-duty-steel-vehicles:launch_chassis",
+    "count": 1
+  }
+}

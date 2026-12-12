@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "FTF",
+    "TCT",
+    "FRW"
+  ],
+  "key": {
+    "F": {
+      "item": "chinas-heavy-duty-steel-vehicles:steel_frame"
+    },
+    "T": {
+      "item": "chinas-heavy-duty-steel-vehicles:tungsten_ingot"
+    },
+    "C": {
+      "item": "chinas-heavy-duty-steel-vehicles:circuit_board"
+    },
+    "R": {
+      "item": "minecraft:redstone_block"
+    },
+    "W": {
+      "item": "minecraft:copper_block"
+    }
+  },
+  "result": {
+    "item": "chinas-heavy-duty-steel-vehicles:power_supply",
+    "count": 1
+  }
+}

@@ -1,0 +1,11 @@
+Model Information:
+* title:	Type 1130 AA
+* source:	https://sketchfab.com/3d-models/type-1130-aa-eeeeddd4f1e24790bec914d95448831c
+* author:	Lemper_Studio (https://sketchfab.com/Lemper_Studio)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Type 1130 AA" (https://sketchfab.com/3d-models/type-1130-aa-eeeeddd4f1e24790bec914d95448831c) by Lemper_Studio (https://sketchfab.com/Lemper_Studio) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

@@ -1,0 +1,41 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "DEJ",
+    "PSC",
+    "FMT"
+  ],
+  "key": {
+    "D": {
+      "item": "chinas-heavy-duty-steel-vehicles:launch_chassis"
+    },
+    "E": {
+      "item": "chinas-heavy-duty-steel-vehicles:jet_engine"
+    },
+    "J": {
+      "item": "chinas-heavy-duty-steel-vehicles:radar_module"
+    },
+    "P": {
+      "item": "minecraft:piston"
+    },
+    "S": {
+      "item": "chinas-heavy-duty-steel-vehicles:servo_motor"
+    },
+    "C": {
+      "item": "chinas-heavy-duty-steel-vehicles:circuit_board"
+    },
+    "F": {
+      "item": "chinas-heavy-duty-steel-vehicles:steel_frame"
+    },
+    "M": {
+      "item": "chinas-heavy-duty-steel-vehicles:composite_panel"
+    },
+    "T": {
+      "item": "chinas-heavy-duty-steel-vehicles:titanium_alloy"
+    }
+  },
+  "result": {
+    "item": "chinas-heavy-duty-steel-vehicles:icbm_tel",
+    "count": 1
+  }
+}

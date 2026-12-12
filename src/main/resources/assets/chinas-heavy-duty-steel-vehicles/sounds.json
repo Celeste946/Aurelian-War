@@ -1,0 +1,303 @@
+{
+  "fire_1": {
+    "category": "neutral",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:fire_1"
+    ]
+  },
+  "fire_2": {
+    "category": "neutral",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:fire_2"
+    ]
+  },
+  "warn/radar/radar_lock": {
+    "category": "player",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.radar_lock",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:warn/radar/radar_lock"
+    ]
+  },
+  "warn/radar/radar_lock_hold": {
+    "category": "player",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.radar_lock_hold",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:warn/radar/radar_lock_hold"
+    ]
+  },
+  "warn/rwr/rwr_clear": {
+    "category": "player",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.rwr_clear",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:warn/rwr/rwr_clear"
+    ]
+  },
+  "weapon/cannon_fire": {
+    "category": "neutral",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.cannon_fire",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:weapon/cannon_fire"
+    ]
+  },
+  "weapon/ciws_fire": {
+    "category": "hostile",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.ciws_fire",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:weapon/ciws_fire"
+    ]
+  },
+  "vehicle/heli_rotor": {
+    "category": "neutral",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.heli_rotor",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:vehicle/heli_rotor"
+    ]
+  },
+  "warn/rwr/rwr_search": {
+    "category": "player",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.rwr_search",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:warn/rwr/rwr_search"
+    ]
+  },
+  "warn/rwr/rwr_track": {
+    "category": "player",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.rwr_track",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:warn/rwr/rwr_track"
+    ]
+  },
+  "warn/rwr/rwr_lock": {
+    "category": "player",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.rwr_lock",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:warn/rwr/rwr_lock"
+    ]
+  },
+  "warn/rwr/rwr_launch": {
+    "category": "player",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.rwr_launch",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:warn/rwr/rwr_launch"
+    ]
+  },
+  "vehicle/j20_engine": {
+    "category": "neutral",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.j20_engine",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:vehicle/j20_engine"
+    ]
+  },
+  "weapon/missile_shot": {
+    "category": "neutral",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.missile_shot",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:weapon/missile_shot"
+    ]
+  },
+  "warn/aircraft/voice/pull_up": {
+    "category": "player",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.aircraft_pull_up",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:warn/aircraft/voice/pull_up"
+    ]
+  },
+  "warn/aircraft/voice/terrain": {
+    "category": "player",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.aircraft_terrain",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:warn/aircraft/voice/terrain"
+    ]
+  },
+  "warn/aircraft/voice/stall": {
+    "category": "player",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.aircraft_stall",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:warn/aircraft/voice/stall"
+    ]
+  },
+  "warn/aircraft/voice/missile": {
+    "category": "player",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.aircraft_missile",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:warn/aircraft/voice/missile"
+    ]
+  },
+  "warn/aircraft/voice/radar_lock": {
+    "category": "player",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.aircraft_lock",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:warn/aircraft/voice/radar_lock"
+    ]
+  },
+  "warn/aircraft/voice/fire": {
+    "category": "player",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.aircraft_fire",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:warn/aircraft/voice/fire"
+    ]
+  },
+  "warn/aircraft/voice/overspeed": {
+    "category": "player",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.aircraft_overspeed",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:warn/aircraft/voice/overspeed"
+    ]
+  },
+  "warn/aircraft/voice/altitude": {
+    "category": "player",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.aircraft_altitude",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:warn/aircraft/voice/altitude"
+    ]
+  },
+  "warn/aircraft/voice/eject": {
+    "category": "player",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.aircraft_eject",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:warn/aircraft/voice/eject"
+    ]
+  },
+  "warn/aircraft/voice/gear": {
+    "category": "player",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.aircraft_gear",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:warn/aircraft/voice/gear"
+    ]
+  },
+  "warn/aircraft/voice/flaps": {
+    "category": "player",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.aircraft_flaps",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:warn/aircraft/voice/flaps"
+    ]
+  },
+  "warn/aircraft/voice/ammo_out": {
+    "category": "player",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.aircraft_ammo_out",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:warn/aircraft/voice/ammo_out"
+    ]
+  },
+  "warn/aircraft/voice/reloading": {
+    "category": "player",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.aircraft_reloading",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:warn/aircraft/voice/reloading"
+    ]
+  },
+  "warn/aircraft/voice/fuel_low": {
+    "category": "player",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.aircraft_fuel_low",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:warn/aircraft/voice/fuel_low"
+    ]
+  },
+  "warn/aircraft/voice/bingo": {
+    "category": "player",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.aircraft_bingo",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:warn/aircraft/voice/bingo"
+    ]
+  },
+  "warn/aircraft/voice/overheat": {
+    "category": "player",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.aircraft_overheat",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:warn/aircraft/voice/overheat"
+    ]
+  },
+  "warn/aircraft/voice/enemy_six": {
+    "category": "player",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.aircraft_enemy_six",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:warn/aircraft/voice/enemy_six"
+    ]
+  },
+  "warn/aircraft/voice/target_destroyed": {
+    "category": "player",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.aircraft_kill",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:warn/aircraft/voice/target_destroyed"
+    ]
+  },
+  "warn/aircraft/voice/wing_hole": {
+    "category": "player",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.aircraft_wing_hole",
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:warn/aircraft/voice/wing_hole"
+    ]
+  },
+  "tank/engine_idle": {
+    "category": "neutral",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.tank_engine_idle",
+    "attenuation_distance": 24,
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:tank/engine_idle"
+    ]
+  },
+  "tank/engine_rev": {
+    "category": "neutral",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.tank_engine_rev",
+    "attenuation_distance": 24,
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:tank/engine_rev"
+    ]
+  },
+  "tank/track_roll": {
+    "category": "neutral",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.tank_track_roll",
+    "attenuation_distance": 20,
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:tank/track_roll"
+    ]
+  },
+  "tank/turret_slew": {
+    "category": "neutral",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.tank_turret_slew",
+    "attenuation_distance": 12,
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:tank/turret_slew"
+    ]
+  },
+  "tank/cannon_fire": {
+    "category": "neutral",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.tank_cannon_fire",
+    "attenuation_distance": 56,
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:tank/cannon_fire"
+    ]
+  },
+  "tank/impact_explode": {
+    "category": "neutral",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.tank_impact_explode",
+    "attenuation_distance": 40,
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:tank/impact_explode"
+    ]
+  },
+  "tank/brake_stop": {
+    "category": "neutral",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.tank_brake_stop",
+    "attenuation_distance": 24,
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:tank/brake_stop"
+    ]
+  },
+  "tank/engine_start": {
+    "category": "neutral",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.tank_engine_start",
+    "attenuation_distance": 28,
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:tank/engine_start"
+    ]
+  },
+  "tank/engine_stop": {
+    "category": "neutral",
+    "subtitle": "subtitles.chinas-heavy-duty-steel-vehicles.tank_engine_stop",
+    "attenuation_distance": 28,
+    "sounds": [
+      "chinas-heavy-duty-steel-vehicles:tank/engine_stop"
+    ]
+  }
+}
