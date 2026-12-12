@@ -44,14 +44,11 @@ replay_*.log
 artifacts/*
 !artifacts/README.md
 
+# 本机开发工具（验证脚本 / 仿真 / 素材烘焙 / 离线门禁）：仅本地使用，不入库
+/tools/
+
 # 旧产物约定遗留（防止回潮）
 _tmp_*/
-tools/preview/
-tools/harness/
-tools/_synth_rwr/
-tools/mesh_backup/
-tools/.camera-test/
-tools/__pycache__/
 
 # 本机工作产物（设计稿导出 / 生成图 / 打包投递），不是源码，不入库
 # 注：libs/maven 是离线构建所需的本地 Maven 仓库，必须保留在版本控制里。
@@ -66,4 +63,3 @@ wt_aircraft_alerts.zip
 .workbuddy/
 .screenshots/
 logs/
-tools/__pycache__/
