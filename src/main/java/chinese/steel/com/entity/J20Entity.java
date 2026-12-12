@@ -2,6 +2,7 @@ package chinese.steel.com.entity;
 
 import chinese.steel.com.entity.flight.AircraftAttitudeCodec;
 import chinese.steel.com.entity.flight.AircraftDismount;
+import chinese.steel.com.entity.flight.AttitudeIntegrator;
 import chinese.steel.com.entity.flight.OrientationInterp;
 import chinese.steel.com.entity.flight.PositionAuthority;
 import chinese.steel.com.entity.hitbox.OBB;
@@ -65,7 +66,8 @@ import java.util.List;
  * - 可拦截 {@link IcbmMissileEntity} 与其他航空器（含另一架 J-20）。
  */
 public class J20Entity extends Entity implements RadarSignature, FlightBody, ManeuverHost,
-        JetCockpit, SeekLockable, ObbEntity, AmmoBayHost, AircraftService , chinese.steel.com.entity.ai.BotFlyable {
+        JetCockpit, SeekLockable, ObbEntity, AmmoBayHost, AircraftService, WreckBody,
+        chinese.steel.com.entity.ai.BotFlyable {
 
     // ---------------------------------------------------------------- AI 驾驶
 
@@ -158,12 +160,21 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
         AmmoBayHost.Group[] layout = new AmmoBayHost.Group[AircraftAmmoBay.SIZE];
         Arrays.fill(layout, 0, 4, AmmoBayHost.Group.SRAM);
         Arrays.fill(layout, 4, 12, AmmoBayHost.Group.MRAAM);
+        // 原 12..25 的 14 个灰色禁用格改为中距弹槽（机腹弹舱挂点），容量 4 格斗 + 22 中距
+        Arrays.fill(layout, 12, 26, AmmoBayHost.Group.MRAAM);
         // 最后一格固定放降落伞（应急装备，与弹药容量互不影响）
         layout[AircraftAmmoBay.SIZE - 1] = AmmoBayHost.Group.PARACHUTE;
         return layout;
     }
     private static final int AAM_COOLDOWN = 30;
     private static final int SRAM_COOLDOWN = 12;
+
+    /**
+     * 导弹槽序号 ≥ 该值的槽位于机腹弹舱内（挂点表 12..25）。
+     * 槽位布局是 0..3 格斗 + 4..25 中距（全部是导弹格），所以槽号 == 导弹槽序号。
+     * 这些槽<b>只参与数量逻辑</b>（装填 / 发射），不渲染挂载模型。
+     */
+    public static final int BELLY_SLOT_START = 12;
 
     // ---- 热诱弹投放----
     /** 一波投放持续时间（tick）。 */
@@ -297,6 +308,14 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
      * 混装后「每分区一个型号」已经表达不了挂载，渲染器必须逐槽知道弹种。声明在静态字段块末尾：1.20.1 的访问器 id 按声明顺序递增，插在中间会让既有槽的 id 整体后移。
      */
     private static final EntityDataAccessor<Long> DATA_SLOT_KINDS =
+            SynchedEntityData.defineId(J20Entity.class, EntityDataSerializers.LONG);
+    /**
+     * 导弹槽弹种第 2 段（导弹槽序号 21..25）。
+     *
+     * <p>26 个导弹槽 × 3bit = 78bit，单个 long 装不下（与 F-22 同一情况）。
+     * ⚠️ 必须声明在静态字段块<b>末尾</b>：1.20.1 访问器 id 按声明序递增，插中间会挤占既有槽。
+     */
+    private static final EntityDataAccessor<Long> DATA_SLOT_KINDS_HI =
             SynchedEntityData.defineId(J20Entity.class, EntityDataSerializers.LONG);
 
     public static final int FLAG_GEAR_DOWN = 1;
@@ -770,7 +789,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
     @Override
     public AmmoBayHost.Group ammoGroup(AmmoKind kind) {
         return switch (kind) {
-            // 格斗弹槽（4 格）：AIM-9 / PL-10；中距弹槽（8 格）：AIM-120 / PL-11 /
+            // 格斗弹槽（4 格）：AIM-9 / PL-10；中距弹槽（22 格：翼下 8 + 机腹弹舱 14）：AIM-120 / PL-11 /
             // PL-12 / PL-15。同一分区只允许一种型号（见 AircraftAmmoBay#canPlaceItem）。
             case AIM9, PL10 -> AmmoBayHost.Group.SRAM;
             case AIM120, PL11, PL12, PL15 -> AmmoBayHost.Group.MRAAM;
@@ -789,7 +808,8 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
 
     /** 第 {@code word} 段导弹槽弹种打包值（客户端渲染逐槽选网格用）。 */
     public long slotKinds(int word) {
-        return word == 0 ? this.entityData.get(DATA_SLOT_KINDS) : 0L;
+        return word == 0 ? this.entityData.get(DATA_SLOT_KINDS)
+                : word == 1 ? this.entityData.get(DATA_SLOT_KINDS_HI) : 0L;
     }
 
     /**
@@ -813,6 +833,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
         this.entityData.set(DATA_SRAM, this.sramLeft);
         this.entityData.set(DATA_AAM, this.aamLeft);
         this.entityData.set(DATA_SLOT_KINDS, this.ammoBay.packKinds(0));
+        this.entityData.set(DATA_SLOT_KINDS_HI, this.ammoBay.packKinds(1));
     }
 
     /** 格斗弹槽当前装填的弹种（空槽回落 AIM-9）。 */
@@ -1679,6 +1700,33 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
         return (float) Math.toDegrees(Math.asin(Mth.clamp(n.y, -1.0F, 1.0F)));
     }
 
+    // ---------------------------------------------------------------- 残骸刚体（服务端）
+
+    /** 残骸翻滚 / 停稳的临时四元数与向量（服务端每 tick 复用）。 */
+    private final Quaternionf wreckQ = new Quaternionf();
+    private final Vector3f wreckV = new Vector3f();
+
+    @Override
+    public void wreckRotate(float pitchDeg, float rollDeg, float yawDeg) {
+        AttitudeIntegrator.applyBodyRates(this.orient, pitchDeg, rollDeg, yawDeg,
+                Mth.DEG_TO_RAD, this.wreckQ);
+        this.syncOrientation();
+    }
+
+    @Override
+    public void wreckSettle(float k, float restPitchDeg, float restRollDeg) {
+        // 目标姿态 = 保留当前机头的水平航向 + 机腹贴地 + 残姿态：
+        // 本项目约定 Q = Ry(180°−yaw)·Rx(pitch)·Rz(roll)，yaw 取 computeNoseYaw 的同一口径。
+        this.orient.transform(new Vector3f(0.0F, 0.0F, -1.0F), this.wreckV);
+        float yaw = (float) Math.toDegrees(Math.atan2(-this.wreckV.x, this.wreckV.z));
+        this.wreckQ.identity()
+                .rotateY((float) Math.toRadians(180.0F - yaw))
+                .rotateX((float) Math.toRadians(restPitchDeg))
+                .rotateZ((float) Math.toRadians(restRollDeg));
+        this.orient.slerp(this.wreckQ, Mth.clamp(k, 0.0F, 1.0F)).normalize();
+        this.syncOrientation();
+    }
+
     // ---------------------------------------------------------------- 武器
 
     /** 发射方向：驾驶员视线（含俯仰），无输入时沿机头。 */
@@ -1825,8 +1873,8 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
 
     /** 服务端每 tick：推进波次 + 弹尽自动补满。 */
     private void tickFlares() {
-        // 驾驶员离开即中止本波（无人载具不该继续抛诱饵）
-        if (this.getControllingPassenger() == null) {
+        // 驾驶员离开即中止本波（无人载具不该继续抛诱饵）；人机驾驶时放行
+        if (this.getControllingPassenger() == null && !this.botAiPiloted()) {
             this.flareBurstRemaining = 0;
         }
         if (this.flareBurstRemaining > 0) {
@@ -2255,6 +2303,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
         this.entityData.define(DATA_AAM_MODEL, AAM_MODEL_AIM120);
         this.entityData.define(DATA_FLARE_COUNT, (byte) FLARE_COUNT);
         this.entityData.define(DATA_SLOT_KINDS, 0L);
+        this.entityData.define(DATA_SLOT_KINDS_HI, 0L);
         VehicleResources.define(this.entityData, this);
     }
 

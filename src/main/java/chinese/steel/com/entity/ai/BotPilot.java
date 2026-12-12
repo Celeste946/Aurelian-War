@@ -127,6 +127,27 @@ public final class BotPilot {
         return n;
     }
 
+    /** 诊断：每架人机的状态摘要（{@code /icbm bot status}），用于排查「不追击 / 不规避」。 */
+    public static java.util.List<String> describe() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (Brain b : BRAINS.values()) {
+            if (b.craft.isRemoved()) {
+                continue;
+            }
+            Entity t = b.combat.target();
+            out.add(String.format(java.util.Locale.ROOT,
+                    "%s @(%.0f,%.0f,%.0f) state=%s target=%s dist=%s threat=%s evade=%s pvp=%s",
+                    b.craft.getName().getString(),
+                    b.craft.getX(), b.craft.getY(), b.craft.getZ(),
+                    b.jet ? b.stack.state().toString() : "AXES",
+                    t == null ? "none" : t.getName().getString(),
+                    t == null ? "-" : String.format(java.util.Locale.ROOT, "%.0f",
+                            t.position().distanceTo(b.craft.position())),
+                    b.combat.hasThreat(), b.combat.evading(), PvpRules.enabled()));
+        }
+        return out;
+    }
+
     /** 写 NBT（由各机型的 {@code addAdditionalSaveData} 调用）。 */
     public static void save(Entity craft, CompoundTag tag) {
         if (craft instanceof BotFlyable host && host.botAiPiloted()) {

@@ -58,7 +58,7 @@ import java.util.List;
  * 自行结算，不采信客户端。
  */
 public abstract class AbstractAircraftEntity extends Entity
-        implements AircraftService, RadarSignature, ParkableVehicle,
+        implements AircraftService, RadarSignature, ParkableVehicle, WreckBody,
         chinese.steel.com.entity.ai.BotFlyable {
 
     /**
@@ -521,6 +521,32 @@ public abstract class AbstractAircraftEntity extends Entity
 
     public float roll(float partialTicks) {
         return this.rollRender.get(partialTicks);
+    }
+
+    // ---------------------------------------------------------------- 残骸刚体（服务端）
+
+    /**
+     * 残骸翻滚：欧拉姿态通道（俯仰钳制 ±90°、滚转 ±180° 环绕、偏航走原版 yaw），并写回 {@code DATA_PITCH} / {@code DATA_ROLL}。
+     *
+     * 与三型喷气机的四元数通道不同，这里做不了完整的筋斗式翻滚（俯仰通道的既有边界），残骸的「翻」主要靠滚转体现。
+     */
+    @Override
+    public void wreckRotate(float pitchDeg, float rollDeg, float yawDeg) {
+        this.pitchLocal = Mth.clamp(this.pitchLocal + pitchDeg, -90.0F, 90.0F);
+        this.rollLocal = Mth.wrapDegrees(this.rollLocal + rollDeg);
+        this.setYRot(this.getYRot() + yawDeg);
+        this.entityData.set(DATA_PITCH, this.pitchLocal);
+        this.entityData.set(DATA_ROLL, this.rollLocal);
+    }
+
+    @Override
+    public void wreckSettle(float k, float restPitchDeg, float restRollDeg) {
+        float kk = Mth.clamp(k, 0.0F, 1.0F);
+        this.pitchLocal += (restPitchDeg - this.pitchLocal) * kk;
+        this.rollLocal = Mth.wrapDegrees(
+                this.rollLocal + Mth.wrapDegrees(restRollDeg - this.rollLocal) * kk);
+        this.entityData.set(DATA_PITCH, this.pitchLocal);
+        this.entityData.set(DATA_ROLL, this.rollLocal);
     }
 
     public float gunYaw(float partialTicks) {

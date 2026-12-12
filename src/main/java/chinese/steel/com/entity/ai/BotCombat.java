@@ -128,6 +128,11 @@ final class BotCombat {
         return this.evadeTicks > 0;
     }
 
+    /** 是否有导弹正朝本机制导（诊断用）。 */
+    boolean hasThreat() {
+        return this.threat != null;
+    }
+
     /** 规避航向（垂直于威胁来向，左右交替由调用方 / 规避分支决定）。 */
     float evadeHeading() {
         return this.evadeHeading;
@@ -136,33 +141,18 @@ final class BotCombat {
     // ---------------------------------------------------------------- 主循环
 
     /**
-     * 每 tick 推进（PVP 关闭时只清状态，零开销直接返回）。
+     * 每 tick 推进。
+     *
+     * <p><b>防御与 PVP 开关无关</b>：玩家随时可以锁人机并发射导弹，人机必须能自保
+     * （威胁扫描 → 规避 → 干扰弹）。PVP 开关只管<b>进攻侧</b>（索敌 / 追击 / 开火 / 补弹）。
+     *
      * @param airTargets true = 四型空战机（打飞行载具玩家）；false = B-2（打地面载具玩家）
      */
     void tick(ServerLevel level, Entity craft, BotProfile profile, BotFlyable host, boolean airTargets) {
-        if (!PvpRules.enabled()) {
-            this.target = null;
-            this.threat = null;
-            this.evadeTicks = 0;
-            return;
-        }
-        double acquireRange = airTargets ? ACQUIRE_RANGE_AIR : ACQUIRE_RANGE_GROUND;
-
-        // ---- 扫描（节流）----
-        if (--this.scanCooldown <= 0) {
-            this.scanCooldown = SCAN_INTERVAL_TICKS;
-            this.scan(level, craft, airTargets, acquireRange);
-        }
+        // ---- 防御：威胁扫描（节流）+ 复核 ----
         if (--this.threatCooldown <= 0) {
             this.threatCooldown = THREAT_INTERVAL_TICKS;
             this.scanThreat(level, craft);
-        }
-        // ---- 快速复核（每 tick，便宜）----
-        if (this.target != null
-                && (!validTarget(craft, this.target, airTargets)
-                || this.target.position().distanceToSqr(craft.position())
-                > acquireRange * acquireRange * LOSE_RANGE_FACTOR * LOSE_RANGE_FACTOR)) {
-            this.target = null;
         }
         if (this.threat != null && (this.threat.isRemoved()
                 || ((AircraftMissileEntity) this.threat).currentTarget() != craft)) {
@@ -186,6 +176,24 @@ final class BotCombat {
             this.evadeTicks--;
 
         }
+
+        // ---- 进攻侧：PVP 关闭时不索敌、不追击、不开火、不补弹 ----
+        if (!PvpRules.enabled()) {
+            this.target = null;
+            return;
+        }
+        double acquireRange = airTargets ? ACQUIRE_RANGE_AIR : ACQUIRE_RANGE_GROUND;
+        if (--this.scanCooldown <= 0) {
+            this.scanCooldown = SCAN_INTERVAL_TICKS;
+            this.scan(level, craft, airTargets, acquireRange);
+        }
+        if (this.target != null
+                && (!validTarget(craft, this.target, airTargets)
+                || this.target.position().distanceToSqr(craft.position())
+                > acquireRange * acquireRange * LOSE_RANGE_FACTOR * LOSE_RANGE_FACTOR)) {
+            this.target = null;
+        }
+
         // ---- 自动补弹 ----
         if (host.botHasAmmo()) {
             this.rearmTimer = -1;

@@ -602,6 +602,8 @@ public final class IcbmClient {
         IcbmTracerFx.tick(mc);
         MissileTrackStore.tick();
         chinese.steel.com.client.track.RadarContactStore.tick();
+        // AH-64 的 Tab 换座（SEAT_SWITCH）：滚轮换座在 MouseHandlerMixin 里，另走这里
+        HelicopterSeatSwitch.tick(mc);
 
         Player player = mc.player;
         if (player == null) {

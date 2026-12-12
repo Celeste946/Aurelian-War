@@ -380,14 +380,13 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
     private int lastSeatSwitchTick = -SEAT_SWITCH_COOLDOWN;
 
     /**
-     * 换座请求（鼠标滚轮，服务端权威）。
+     * 换座请求（Tab / 鼠标滚轮，服务端权威）。
      *
      * 只允许换到空座位，不做两人对调：
      * - 对调意味着一个人就能强行把另一个人从驾驶位挪走、并夺走飞控，多人服里这是抢机，不是换座；
-     * - 驾驶位的同伴离机/掉线后座位变空，剩下的人滚一下就能接管，需要接管的场景本来就已被覆盖。
+     * - 驾驶位的同伴离机/掉线后座位变空，剩下的人按一下就能接管。
      *
-     * 另一个限制：飞行中不能离开驾驶位。驾驶员移到空着的武器官位会让 {@code getControllingPassenger()} 立刻变 null，飞机当场失去控制往下掉，那不是「换座」，那是跳机。地面上（已
-     * 驻机）允许，方便先坐进后座等别人来开。
+     * 另一个限制：只能在地面换。飞行中驾驶员移到空着的武器官位会让 {@code getControllingPassenger()} 立刻变 null，飞机当场失去控制往下掉，那不是「换座」，那是跳机。
      *
      * 换座只改 {@link #DATA_PILOT}，不动乘客表：{@code positionRider} 每 tick 按归属重算位置，所以下一 tick 人就落到对应座位了。
      */
@@ -905,7 +904,7 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
         if (this.level().isClientSide) {
             return;
         }
-        if (this.flareBurstRemaining > 0 && !this.hasCrew()) {
+        if (this.flareBurstRemaining > 0 && !this.hasCrew() && !this.botAiPiloted()) {
             this.flareBurstRemaining = 0;
         }
         if (this.flareBurstRemaining > 0) {

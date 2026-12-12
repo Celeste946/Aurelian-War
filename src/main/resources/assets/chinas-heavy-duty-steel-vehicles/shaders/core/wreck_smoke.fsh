@@ -60,15 +60,23 @@ void main() {
     vec2 p = texCoord0 * 2.0 - 1.0;
     float t = Time;
 
+    // 每团烟有自己的噪声朝向：同一个滚动噪声被旋转后，轮廓与翻滚方向各不相同，
+    // 不会出现「整根烟柱由同一种絮状图案拼成」的重复感
+    float ang = fract(vertexColor.r * 7.31) * 6.2831853;
+    float ca = cos(ang);
+    float sa = sin(ang);
+    vec2 q = vec2(p.x * ca - p.y * sa, p.x * sa + p.y * ca);
+
     // 翻滚：两层不同速度的噪声沿 y 向上滚动（烟往上翻卷）
-    float n = fbm(vec2(p.x * 1.45 + seed, p.y * 1.45 - t * 0.55));
-    float n2 = vnoise(vec2(p.x * 3.5 - seed * 2.3, p.y * 3.5 - t * 1.25));
+    float n = fbm(vec2(q.x * 1.45 + seed, q.y * 1.45 - t * 0.55));
+    float n2 = vnoise(vec2(q.x * 3.5 - seed * 2.3, q.y * 3.5 - t * 1.25));
     float puff = n * 0.68 + n2 * 0.32;
 
-    // 圆团轮廓：随年龄向外扩散，边缘被噪声撕开成絮状
+    // 圆团轮廓：随年龄向外扩散，边缘被噪声撕开成絮状（越老撕得越碎）
     float radius = length(p);
     float spread = mix(0.60, 1.04, age);
-    float body = 1.0 - smoothstep(spread * 0.34, spread, radius + (puff - 0.5) * 0.55);
+    float erode = 0.55 + 0.45 * age;
+    float body = 1.0 - smoothstep(spread * 0.34, spread, radius + (puff - 0.5) * erode);
     // 下密上疏：烟从下方升上来，底部更实
     body *= 0.78 + 0.22 * (1.0 - clamp(texCoord0.y, 0.0, 1.0));
 
@@ -79,10 +87,12 @@ void main() {
         discard;
     }
 
-    // 颜色：刚升起时被火光照成暖橙，很快冷却成黑灰
-    vec3 warm = vec3(0.66, 0.30, 0.12);
+    // 颜色：刚升起时被火光照成暖橙，很快冷却成黑灰，末段随扩散被空气稀释成浅灰
+    vec3 warm = vec3(0.72, 0.34, 0.12);
     vec3 ash = vec3(0.11, 0.105, 0.10);
-    vec3 col = mix(warm, ash, smoothstep(0.02, 0.36, age));
+    vec3 grey = vec3(0.27, 0.26, 0.25);
+    vec3 col = mix(warm, ash, smoothstep(0.02, 0.34, age));
+    col = mix(col, grey, smoothstep(0.45, 1.0, age) * 0.60);
     // 受光面略亮，增加体积感
     col = mix(col, col * 1.45, smoothstep(0.42, 0.86, puff));
 

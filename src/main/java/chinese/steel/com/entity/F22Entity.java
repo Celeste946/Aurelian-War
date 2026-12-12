@@ -2,6 +2,7 @@ package chinese.steel.com.entity;
 
 import chinese.steel.com.entity.flight.AircraftAttitudeCodec;
 import chinese.steel.com.entity.flight.AircraftDismount;
+import chinese.steel.com.entity.flight.AttitudeIntegrator;
 import chinese.steel.com.entity.flight.OrientationInterp;
 import chinese.steel.com.entity.flight.PositionAuthority;
 import chinese.steel.com.entity.hitbox.OBB;
@@ -62,7 +63,8 @@ import java.util.List;
  * 弹种只支持 AIM-9 / AIM-120（项目硬约束：本模组挂载导弹仅这两种）。
  */
 public class F22Entity extends Entity implements RadarSignature, FlightBody, ManeuverHost,
-        JetCockpit, SeekLockable, ObbEntity, AmmoBayHost, AircraftService , chinese.steel.com.entity.ai.BotFlyable {
+        JetCockpit, SeekLockable, ObbEntity, AmmoBayHost, AircraftService, WreckBody,
+        chinese.steel.com.entity.ai.BotFlyable {
 
     // ---------------------------------------------------------------- AI 驾驶
 
@@ -1713,6 +1715,32 @@ public class F22Entity extends Entity implements RadarSignature, FlightBody, Man
         return (float) Math.toDegrees(Math.asin(Mth.clamp(n.y, -1.0F, 1.0F)));
     }
 
+    // ---------------------------------------------------------------- 残骸刚体（服务端）
+
+    /** 残骸翻滚 / 停稳的临时四元数与向量（服务端每 tick 复用）。 */
+    private final Quaternionf wreckQ = new Quaternionf();
+    private final Vector3f wreckV = new Vector3f();
+
+    @Override
+    public void wreckRotate(float pitchDeg, float rollDeg, float yawDeg) {
+        AttitudeIntegrator.applyBodyRates(this.orient, pitchDeg, rollDeg, yawDeg,
+                Mth.DEG_TO_RAD, this.wreckQ);
+        this.syncOrientation();
+    }
+
+    @Override
+    public void wreckSettle(float k, float restPitchDeg, float restRollDeg) {
+        // 目标姿态 = 保留当前机头的水平航向 + 机腹贴地 + 残姿态（Q = Ry(180°−yaw)·Rx(pitch)·Rz(roll)）。
+        this.orient.transform(new Vector3f(0.0F, 0.0F, -1.0F), this.wreckV);
+        float yaw = (float) Math.toDegrees(Math.atan2(-this.wreckV.x, this.wreckV.z));
+        this.wreckQ.identity()
+                .rotateY((float) Math.toRadians(180.0F - yaw))
+                .rotateX((float) Math.toRadians(restPitchDeg))
+                .rotateZ((float) Math.toRadians(restRollDeg));
+        this.orient.slerp(this.wreckQ, Mth.clamp(k, 0.0F, 1.0F)).normalize();
+        this.syncOrientation();
+    }
+
     // ---------------------------------------------------------------- 武器
 
     /** 发射方向：驾驶员视线（含俯仰），无输入时沿机头。 */
@@ -2060,8 +2088,8 @@ public class F22Entity extends Entity implements RadarSignature, FlightBody, Man
 
     /** 服务端每 tick：推进波次 + 弹尽自动补满。 */
     private void tickFlares() {
-        // 驾驶员离开即中止本波（无人载具不该继续抛诱饵）
-        if (this.getControllingPassenger() == null) {
+        // 驾驶员离开即中止本波（无人载具不该继续抛诱饵）；人机驾驶时放行
+        if (this.getControllingPassenger() == null && !this.botAiPiloted()) {
             this.flareBurstRemaining = 0;
         }
         if (this.flareBurstRemaining > 0) {

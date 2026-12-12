@@ -45,6 +45,8 @@ public final class BotCommand {
         return Commands.literal("bot")
                 .requires(src -> src.hasPermission(2))
                 .executes(ctx -> status(ctx.getSource()))
+                .then(Commands.literal("status")
+                        .executes(ctx -> diagnose(ctx.getSource())))
                 .then(Commands.argument("model", StringArgumentType.word())
                         .suggests((ctx, builder) -> {
                             String rest = builder.getRemaining().toLowerCase(Locale.ROOT);
@@ -63,8 +65,21 @@ public final class BotCommand {
         int n = BotPilot.activeCount();
         src.sendSuccess(() -> Component.literal(
                 "当前人机 " + n + " 架。用法：/icbm bot <机型>（可用："
-                        + BotProfile.keyList() + "）"), false);
+                        + BotProfile.keyList() + "）· /icbm bot status 查看逐架状态"), false);
         return 1;
+    }
+
+    /** {@code /icbm bot status}：逐架打印状态机 / 目标 / 威胁 / 规避 / PVP 开关。 */
+    private static int diagnose(CommandSourceStack src) {
+        java.util.List<String> lines = BotPilot.describe();
+        if (lines.isEmpty()) {
+            src.sendSuccess(() -> Component.literal("当前没有人机"), false);
+            return 0;
+        }
+        for (String line : lines) {
+            src.sendSuccess(() -> Component.literal(line), false);
+        }
+        return lines.size();
     }
 
     private static int spawn(CommandSourceStack src, String model) {

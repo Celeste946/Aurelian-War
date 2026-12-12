@@ -41,7 +41,18 @@ public final class PvpRules {
             return false;
         }
         Entity e = targetCraft.getControllingPassenger();
-        if (!(e instanceof Player player)) {
+        Player player = e instanceof Player p ? p : null;
+        if (player == null) {
+            // 驾驶位不是玩家时再看有没有玩家乘客（如 F-14 后座武器官单人乘坐）：
+            // 旧判据只看驾驶位，这种情况下人机会把目标当成无人载具放过。
+            for (Entity passenger : targetCraft.getPassengers()) {
+                if (passenger instanceof Player p) {
+                    player = p;
+                    break;
+                }
+            }
+        }
+        if (player == null) {
             return false;
         }
         Team a = bot.getTeam();

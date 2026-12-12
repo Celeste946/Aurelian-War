@@ -1,6 +1,7 @@
 package chinese.steel.com.client.fx;
 
 import chinese.steel.com.client.ClientEntityIndex;
+import chinese.steel.com.entity.Ah64Entity;
 import chinese.steel.com.entity.WreckFx;
 import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -17,28 +18,32 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 载具残骸机身着火（着色器版，2026-12-11 重写），GPU 程序化火焰替换原版粒子。
+ * 载具残骸机身着火（着色器版）。2026-12-12 起只画「贴着机体的几团火」，不再用火焰覆盖周围。
  *
- * 几何：从「机身中线的一圈竖片」改成「锚点火源 + 贴地火床 + 地面暖光」
- * 旧实现只在 {@code burnRadius} 内撒一圈竖直 billboard，而半径来自实体 hitbox：F-22 实体宽 5.5、真实翼展 14，机翼外侧 4 格完全没有火，俯视/侧视一眼穿帮。现在：
- * - 尺寸来自烘焙网格包围盒（{@link WreckShell#extents}），不是 hitbox；
- * - 锚点：机身中线、左右翼根、左右翼尖、尾段各自起一团火，火焰跟着机体形状走，而不是均匀撒在圆里；
- * - 贴地火床：落地后铺一层水平朝上的火焰面片盖住机腹/翼下（着色器 mode=1，用 UV 当平面坐标）；否则俯视时翼面上是空的；
- * - 地面暖光贴片：火床外再铺一圈加色暖光（mode=2），让地形看起来被火照亮，不碰光照引擎/区块重绘，光影包下也不会打架。
+ * 移除了什么（用户要求：火焰不再盖住周围）
+ * 旧实现除了机身火舌，还在机体投影上环形铺一圈火舌、落地后再铺一层水平「贴地火床」和一圈「地面暖光」，俯视时整片地面都被火盖住。现在这三样全部移除：
+ * - 环形火舌（按椭圆均匀撒在 {@code halfSpan × halfLen} 范围内）
+ * - 贴地火床（水平火面片）
+ * - 地面暖光（加色光晕盘）
+ *
+ * 保留什么
+ * 机身中部一团核心火 + 两翼翼根各两团 + 尾段一团（远处再减）。火团锚在模型空间的固定点上并随残骸姿态一起翻滚，所以机体怎么翻火就跟着在哪，不会「机体飞走了火留在原地」。
  *
  * 四段式相位
- * 燃烧进度来自 {@link WreckShell#progress}：0~2 s 火焰从 38% 半径长满，70% 之后火势收小（余烬阶段交给烟柱与焦黑），与「稳定燃烧」段形成节奏差。
+ * 燃烧进度来自 {@link WreckShell#progress}：0~2 s 火焰长起来，70% 之后火势收小（余烬阶段交给烟柱与焦黑），与「稳定燃烧」段形成节奏差。
  *
  * LOD（三档 + 同屏上限）
  *
- * - &lt; 64，全部锚点 + 火床 + 暖光
- * - 64~160，锚点减半、去掉尾段、火床保留
- * - 160~320，只剩 4 团主火 + 淡暖光（远景不再「瞬灭」）
+ * - &lt; 64，核心火 + 两翼翼根 + 尾段 + 机头
+ * - 64~160，核心火 + 两翼翼根 + 尾段
+ * - 160~320，只剩核心火 + 两翼翼根
  * - &gt; 320，整场跳过（只看得到一个亮点）
  * 同屏超过 {@link #MAX_FULL} 个残骸时，超出的降一档绘制。
  */
@@ -48,13 +53,11 @@ public final class WreckFireFx {
     private static final double MAX_DIST = 320.0D;
     /** 全质量绘制的残骸数量上限。 */
     private static final int MAX_FULL = 4;
-    /** 火焰铺满整机所需秒数。 */
+    /** 火焰长到最大所需秒数。 */
     private static final float GROW_SECONDS = 2.0F;
 
-    /** 着色器顶点色 b 通道的「几何模式」编码（0 = 竖直火舌 / 1 = 水平火床 / 2 = 地面暖光）。 */
+    /** 着色器顶点色 b 通道的「几何模式」编码（0 = 竖直火舌；着色器仍认得 1 = 水平火床 / 2 = 地面暖光，本类不再提交这两种几何）。 */
     private static final int MODE_FLAME = 0;
-    private static final int MODE_BED = 64;
-    private static final int MODE_GLOW = 128;
 
     /** 每帧复用的残骸列表。 */
     private static final List<Entity> WRECKS = new ArrayList<>();
@@ -62,6 +65,10 @@ public final class WreckFireFx {
     /** 光影直绘路径的提交缓冲（渲染线程独占）。 */
     private static final MultiBufferSource.BufferSource POST_BUFFERS =
             MultiBufferSource.immediate(new BufferBuilder(16384));
+
+    /** 渲染线程独占的临时量。 */
+    private static final Quaternionf SCRATCH_Q = new Quaternionf();
+    private static final Vector3f SCRATCH_V = new Vector3f();
 
     private static boolean initialized;
 
@@ -184,90 +191,71 @@ public final class WreckFireFx {
         float grow = burnGrow(e);
         // 衰减段：70% 之后火势收小，让位给烟与余烬（避免「整场一样旺」）
         float fade = 1.0F - 0.72F * Mth.clamp((progress - 0.70F) / 0.30F, 0.0F, 1.0F);
+        // 起火头两秒：从很小的火苗长到满尺寸
+        float size = (0.35F + 0.65F * grow) * fade;
 
         float halfSpan = ext.halfSpan();
         float halfLen = ext.halfLen();
         float top = Math.max(1.2F, ext.top());
-        float radius = halfSpan * (0.42F + 0.58F * grow);
-        float flameH = (top * 1.30F + 1.0F) * (0.55F + 0.45F * grow) * fade;
+        // 火团高度跟着机高走（垂尾高的机型火也高），但不再铺满整机
+        float flameH = (top * 0.95F + 0.7F) * size;
+        // 锚点高度：机腹上方一点（模型空间）
+        float bodyY = ext.bottom() + (top - ext.bottom()) * 0.30F;
+        float scale = e instanceof Ah64Entity ? (float) Ah64Entity.MODEL_SCALE : 1.0F;
         int id = e.getId();
-        boolean grounded = e.onGround();
 
-        // ---- 中心核心：从机身中部拔起，最高最亮 ----
-        crossed(vc, mat, ex, ey - 0.12D, ez,
-                radius * 0.34F + 0.55F, flameH * 1.35F, 0.50F, 1.0F, MODE_FLAME,
-                left, forward);
+        Quaternionf rot = WreckShell.orientation(e, partial, SCRATCH_Q);
 
-        // ---- 环形火舌：铺在机体投影上（椭圆，不是正圆） ----
-        int fullCount = Mth.clamp(Math.round(halfSpan * 1.15F + halfLen * 0.45F), 8, 26);
-        int count = Math.max(4, Math.round(fullCount * (0.45F + 0.55F * grow)));
-        if (lod >= 1) {
-            count = Math.max(3, count / 2);
-        }
-        if (lod >= 2) {
-            count = Math.min(count, 4);
-        }
-        for (int i = 0; i < count; i++) {
-            int seed = id * 7919 + i * 104729;
-            float r1 = hash01(seed + 11);
-            float r2 = hash01(seed + 37);
-            float r3 = hash01(seed + 71);
-            float r4 = hash01(seed + 113);
-            float r5 = hash01(seed + 157);
-            float r6 = hash01(seed + 211);
+        // ---- 机身中部：核心火，最高最亮 ----
+        anchor(vc, mat, rot, scale, ex, ey, ez, 0.0F, bodyY, 0.0F,
+                (1.5F + halfSpan * 0.09F) * size, flameH * 1.25F,
+                hash01(id * 7919 + 11), 0.95F * fade, 0.0F, timeSec, left, forward);
 
-            double angle = i * 2.399963D + r1 * 0.55D;
-            double rr = Math.sqrt(r2);
-            double x = ex + Math.cos(angle) * halfSpan * rr * 0.92D;
-            double z = ez + Math.sin(angle) * halfLen * rr * 0.80D;
-            double y = ey - 0.15D + r3 * top * 0.42D;
-            float pulse = 1.0F + 0.11F * Mth.sin(timeSec * 1.7F + i * 1.31F);
-            float h = flameH * (0.50F + 0.72F * r4) * pulse;
-            float w = (0.80F + 1.30F * r5) * (1.0F + 0.07F * Mth.sin(timeSec * 2.3F + i * 2.17F));
-            float gain = (0.40F + 0.32F * r6) * fade;
-            crossed(vc, mat, x, y, z, w, h, r1, gain, MODE_FLAME, left, forward);
-        }
-
-        // ---- 翼尖锚点：外侧翼面必须有火，否则俯视像「中间一根火柱」 ----
-        if (lod == 0 && halfSpan > 3.5F) {
-            for (int s = -1; s <= 1; s += 2) {
-                for (int k = 0; k < 2; k++) {
-                    int seed = id * 3137 + s * 977 + k * 521;
-                    float r1 = hash01(seed + 13);
-                    float r2 = hash01(seed + 59);
-                    double x = ex + s * halfSpan * (0.80D + 0.12D * r1);
-                    double z = ez + (r2 - 0.5D) * halfLen * 0.35D;
-                    float w = 0.75F + 0.65F * hash01(seed + 97);
-                    float h = flameH * (0.42F + 0.40F * r1);
-                    crossed(vc, mat, x, ey - 0.10D, z, w, h, r2, 0.55F * fade,
-                            MODE_FLAME, left, forward);
-                }
-            }
-            // 尾段：发动机舱与尾翼起火，把火焰沿机身拉满
-            for (int k = 0; k < 2; k++) {
-                int seed = id * 6131 + k * 383;
-                float r1 = hash01(seed + 29);
-                double x = ex + (r1 - 0.5D) * halfSpan * 0.30D;
-                double z = ez + halfLen * (0.52D + 0.22D * hash01(seed + 71));
-                crossed(vc, mat, x, ey - 0.05D, z, 1.0F + 0.8F * r1,
-                        flameH * (0.55F + 0.35F * r1), r1, 0.60F * fade,
-                        MODE_FLAME, left, forward);
+        // ---- 两翼翼根：火跟着机翼根部走，翼面外侧不再铺火 ----
+        for (int s = -1; s <= 1; s += 2) {
+            int seed = id * 3137 + (s + 1) * 977;
+            float r1 = hash01(seed + 13);
+            float r2 = hash01(seed + 59);
+            anchor(vc, mat, rot, scale, ex, ey, ez,
+                    s * halfSpan * (0.30F + 0.10F * r1), bodyY, halfLen * (0.02F + 0.10F * r2),
+                    (1.0F + 0.45F * r2) * size, flameH * (0.62F + 0.22F * r1),
+                    r1, 0.62F * fade, s * 1.7F, timeSec, left, forward);
+            if (lod == 0) {
+                anchor(vc, mat, rot, scale, ex, ey, ez,
+                        s * halfSpan * (0.42F + 0.10F * r2), bodyY, halfLen * (0.40F + 0.10F * r1),
+                        (0.9F + 0.40F * r1) * size, flameH * (0.50F + 0.20F * r2),
+                        r2, 0.55F * fade, s * 3.1F, timeSec, left, forward);
             }
         }
 
-        // ---- 贴地火床：水平朝上的火面片，盖住机腹与翼下 ----
-        if (grounded && lod <= 1 && grow > 0.35F) {
-            float bedR = halfSpan * (0.62F + 0.30F * grow);
-            float alpha = 0.55F * fade * Mth.clamp((grow - 0.35F) / 0.4F, 0.0F, 1.0F);
-            bed(vc, mat, ex, ey + 0.06D, ez, bedR, halfLen * 0.9F, alpha,
-                    hash01(id * 131), MODE_BED);
-            // 地面暖光：一圈很淡的加色盘，让地形看起来被火照亮
-            glow(vc, mat, ex, ey + 0.04D, ez, halfSpan * 1.45F, halfLen * 1.25F,
-                    0.20F * fade, MODE_GLOW);
-        } else if (grounded && lod == 2) {
-            glow(vc, mat, ex, ey + 0.04D, ez, halfSpan * 1.45F, halfLen * 1.25F,
-                    0.10F * fade, MODE_GLOW);
+        if (lod <= 1) {
+            // ---- 尾段：发动机舱起火 ----
+            float r1 = hash01(id * 6131 + 29);
+            anchor(vc, mat, rot, scale, ex, ey, ez,
+                    (r1 - 0.5F) * halfSpan * 0.16F, bodyY, halfLen * (0.58F + 0.08F * r1),
+                    (1.1F + 0.5F * r1) * size, flameH * (0.70F + 0.20F * r1),
+                    r1, 0.66F * fade, 4.3F, timeSec, left, forward);
         }
+        if (lod == 0) {
+            // ---- 机头：座舱前段 ----
+            float r1 = hash01(id * 4409 + 53);
+            anchor(vc, mat, rot, scale, ex, ey, ez,
+                    (r1 - 0.5F) * halfSpan * 0.10F, bodyY, -halfLen * (0.50F + 0.06F * r1),
+                    (0.8F + 0.3F * r1) * size, flameH * (0.45F + 0.15F * r1),
+                    r1, 0.50F * fade, 5.9F, timeSec, left, forward);
+        }
+    }
+
+    /** 在模型空间锚点上起一团火：锚点先按残骸姿态转到世界系，火舌始终竖直朝上。 */
+    private static void anchor(VertexConsumer vc, Matrix4f mat, Quaternionf rot, float scale,
+                               double ex, double ey, double ez,
+                               float mx, float my, float mz, float w, float h,
+                               float seed, float gain, float phase, float timeSec,
+                               Vec3 left, Vec3 forward) {
+        Vector3f p = rot.transform(SCRATCH_V.set(mx * scale, my * scale, mz * scale));
+        float pulse = 1.0F + 0.10F * Mth.sin(timeSec * 1.7F + phase + seed * 6.283F);
+        crossed(vc, mat, ex + p.x, ey + p.y, ez + p.z, w * pulse, h * pulse, seed, gain,
+                MODE_FLAME, left, forward);
     }
 
     /** 两片互相垂直的竖直 billboard（同一位置/尺寸/种子）。 */
@@ -300,43 +288,6 @@ public final class WreckFireFx {
         vc.vertex(mat, x0 + ax, y1, z0 + az).color(sr, sg, mode, 255)
                 .uv(1.0F, 1.0F).overlayCoords(0, 0).uv2(240, 240).normal(0.0F, 1.0F, 0.0F).endVertex();
         vc.vertex(mat, x0 - ax, y1, z0 - az).color(sr, sg, mode, 255)
-                .uv(0.0F, 1.0F).overlayCoords(0, 0).uv2(240, 240).normal(0.0F, 1.0F, 0.0F).endVertex();
-    }
-
-    /** 水平火床：朝上的一片椭圆面（UV 直接当平面坐标给着色器）。 */
-    private static void bed(VertexConsumer vc, Matrix4f mat,
-                            double x, double y, double z,
-                            float rx, float rz, float gain, float seed, int mode) {
-        int sr = Mth.clamp(Math.round(seed * 255.0F), 0, 255);
-        int sg = Mth.clamp(Math.round(gain * 255.0F), 0, 255);
-        float fx = (float) x;
-        float fy = (float) y;
-        float fz = (float) z;
-        vc.vertex(mat, fx - rx, fy, fz - rz).color(sr, sg, mode, 255)
-                .uv(0.0F, 0.0F).overlayCoords(0, 0).uv2(240, 240).normal(0.0F, 1.0F, 0.0F).endVertex();
-        vc.vertex(mat, fx + rx, fy, fz - rz).color(sr, sg, mode, 255)
-                .uv(1.0F, 0.0F).overlayCoords(0, 0).uv2(240, 240).normal(0.0F, 1.0F, 0.0F).endVertex();
-        vc.vertex(mat, fx + rx, fy, fz + rz).color(sr, sg, mode, 255)
-                .uv(1.0F, 1.0F).overlayCoords(0, 0).uv2(240, 240).normal(0.0F, 1.0F, 0.0F).endVertex();
-        vc.vertex(mat, fx - rx, fy, fz + rz).color(sr, sg, mode, 255)
-                .uv(0.0F, 1.0F).overlayCoords(0, 0).uv2(240, 240).normal(0.0F, 1.0F, 0.0F).endVertex();
-    }
-
-    /** 地面暖光：同样水平朝上，但着色器按模式 2 走径向衰减。 */
-    private static void glow(VertexConsumer vc, Matrix4f mat,
-                             double x, double y, double z,
-                             float rx, float rz, float gain, int mode) {
-        int sg = Mth.clamp(Math.round(gain * 255.0F), 0, 255);
-        float fx = (float) x;
-        float fy = (float) y;
-        float fz = (float) z;
-        vc.vertex(mat, fx - rx, fy, fz - rz).color(128, sg, mode, 255)
-                .uv(0.0F, 0.0F).overlayCoords(0, 0).uv2(240, 240).normal(0.0F, 1.0F, 0.0F).endVertex();
-        vc.vertex(mat, fx + rx, fy, fz - rz).color(128, sg, mode, 255)
-                .uv(1.0F, 0.0F).overlayCoords(0, 0).uv2(240, 240).normal(0.0F, 1.0F, 0.0F).endVertex();
-        vc.vertex(mat, fx + rx, fy, fz + rz).color(128, sg, mode, 255)
-                .uv(1.0F, 1.0F).overlayCoords(0, 0).uv2(240, 240).normal(0.0F, 1.0F, 0.0F).endVertex();
-        vc.vertex(mat, fx - rx, fy, fz + rz).color(128, sg, mode, 255)
                 .uv(0.0F, 1.0F).overlayCoords(0, 0).uv2(240, 240).normal(0.0F, 1.0F, 0.0F).endVertex();
     }
 

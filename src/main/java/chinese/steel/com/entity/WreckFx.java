@@ -30,6 +30,11 @@ import java.util.WeakHashMap;
  * 客户端自行决定演出等级（见 {@code AircraftCrashFx}）。
  *
  * 计时与二次爆燃由服务端权威推进；客户端只看同步血量（{@link #isWrecked}）与本地首帧时刻，不需要新同步槽，也不会破坏现有协议。
+ *
+ * 喷气式飞机的翻滚坠毁（2026-12-12 新增）
+ * 旧实现对所有载具一律「清零水平速度 + 竖直匀速下坠（上限 0.35 格/tick）+ 姿态冻结」，空中被击落的飞机于是像块石头一样笔直掉下去。喷气式飞机（J-20 / F-14 / F-22 / B-2）现在走
+ * {@link #tickTumble}：保留击毁瞬间的惯性、重力 + 二次阻力（终端速度约 1.4 格/tick）积分、按体轴角速度翻滚、触地反弹 / 滑行 / 停稳，第一次硬着陆额外播一次落地冲击演出。姿态经
+ * {@link WreckBody} 写回既有同步槽，客户端不预测、只读同步值。直升机与地面载具保持旧行为不变。
  */
 public final class WreckFx {
 
@@ -38,6 +43,33 @@ public final class WreckFx {
 
     /** 二次爆燃触发进度（占总时长比例）。 */
     private static final float[] POP_AT = {0.22F, 0.42F, 0.62F};
+
+    // ---------------------------------------------------------------- 翻滚坠毁物理（仅喷气式飞机）
+
+    /** 重力加速度（格/tick²）：略小于原版实体 0.08，让残骸的下坠在目视上留得住。 */
+    public static final double GRAVITY = 0.07D;
+    /** 二次阻力系数：终端速度 = sqrt(GRAVITY / AIR_DRAG) ≈ 1.41 格/tick。 */
+    public static final double AIR_DRAG = 0.035D;
+    /** 单 tick 阻力最多吃掉的速度比例（防止极高速时把速度一把清零）。 */
+    private static final double MAX_DRAG_STEP = 0.5D;
+    /** 触地时竖直速度超过该值算硬着陆（播落地冲击演出 + 反弹），否则直接转为地面滑行。 */
+    public static final double HARD_IMPACT = 0.45D;
+    /** 硬着陆的竖直恢复系数。 */
+    public static final double RESTITUTION = 0.22D;
+    /** 硬着陆 / 软着陆的水平速度保留比例。 */
+    public static final double IMPACT_KEEP_HARD = 0.60D;
+    public static final double IMPACT_KEEP_SOFT = 0.80D;
+    /** 地面滑行的水平摩擦（每 tick 保留比例）。 */
+    public static final double GROUND_FRICTION = 0.80D;
+    /** 触地时角速度保留比例。 */
+    private static final float IMPACT_SPIN_KEEP = 0.45F;
+    /** B-2 点头往复的相位步长（弧度/tick）：周期约 60 tick，俯仰摆幅 ≈ 幅度×60/2π ≈ 17°，不会顶到 ±90° 钳位。 */
+    private static final float PITCH_OSC_STEP = 0.1047F;
+    /** 地面滑行 / 停稳时每 tick 的姿态收敛比例。 */
+    private static final float SETTLE_SLIDE = 0.10F;
+    private static final float SETTLE_REST = 0.25F;
+    /** 滑行速度低于该值（格/tick）判定停稳。 */
+    private static final double REST_SPEED_SQR = 1.0E-4D;
 
     /**
      * 定距爆炸声：{@code getRange(volume)} 对 {@code createVariableRangeEvent} 返回 {@code 16×volume}，{@code ServerLevel.playSound} 用它决定广播半径，原版
@@ -56,6 +88,59 @@ public final class WreckFx {
     private static final class State {
         int ticks;
         int nextPop;
+        // ---- 翻滚坠毁（仅喷气式飞机；其余载具保持旧行为）----
+        /** 是否走 {@link WreckFx#tickTumble}。 */
+        boolean tumble;
+        /** 残骸速度（格/tick）。 */
+        Vec3 vel = Vec3.ZERO;
+        /** 体轴角速度（度/tick）：俯仰正 = 抬头、滚转正 = 右翼下沉、偏航正 = 机头右偏。 */
+        float pitchRate;
+        float rollRate;
+        float yawRate;
+        /** B-2 的俯仰通道钳制 ±90°：改成「点头」式往复（幅度 + 相位），不让机头顶死在竖直位置。 */
+        boolean pitchOsc;
+        float pitchAmp;
+        float pitchPhase;
+        /** 停稳后的残姿态（度）。 */
+        float restPitch;
+        float restRoll;
+        /** 已触地（不再做空中积分）。 */
+        boolean grounded;
+        /** 第一次硬着陆的冲击演出已播。 */
+        boolean impactSent;
+        /** 已停稳（只剩姿态收敛）。 */
+        boolean atRest;
+    }
+
+    /** 残骸是否走翻滚坠毁物理：三型喷气战斗机 + B-2 轰炸机。 */
+    private static boolean tumbles(Entity vehicle) {
+        return vehicle instanceof WreckBody
+                && (vehicle instanceof J20Entity || vehicle instanceof F14Entity
+                || vehicle instanceof F22Entity || vehicle instanceof B2BomberEntity);
+    }
+
+    /**
+     * 空中一步：重力 + 二次阻力（显式欧拉，dt = 1 tick）。
+     *
+     * 阻力按合速度算（水平与竖直分量一起衰减），所以残骸保留击毁瞬间的惯性沿抛物线下坠，而不是被单独钉住竖直方向。
+     * 重力必须在阻力之后减：写成 {@code (v−g)·(1−k|v|)} 时离散映射没有不动点（判别式 g²−4g/k < 0），速度会在终端值附近来回抖。
+     */
+    public static Vec3 airStep(Vec3 v) {
+        double keep = 1.0D - Math.min(MAX_DRAG_STEP, AIR_DRAG * v.length());
+        return new Vec3(v.x * keep, v.y * keep - GRAVITY, v.z * keep);
+    }
+
+    /** 触地一步：硬着陆按恢复系数反弹并损失大部分水平速度，软着陆直接转为地面滑行。 */
+    public static Vec3 impactStep(Vec3 v, boolean hard) {
+        if (hard) {
+            return new Vec3(v.x * IMPACT_KEEP_HARD, -v.y * RESTITUTION, v.z * IMPACT_KEEP_HARD);
+        }
+        return new Vec3(v.x * IMPACT_KEEP_SOFT, 0.0D, v.z * IMPACT_KEEP_SOFT);
+    }
+
+    /** 地面滑行一步：水平摩擦。 */
+    public static Vec3 slideStep(Vec3 v) {
+        return new Vec3(v.x * GROUND_FRICTION, 0.0D, v.z * GROUND_FRICTION);
     }
 
     private WreckFx() {
@@ -115,11 +200,30 @@ public final class WreckFx {
         vehicle.ejectPassengers();
         // 撞击来向必须在清零速度之前取：清零后再读只会得到 (0,0,0)，
         // 碎块就永远朝正上方飞。
+        Vec3 v0 = vehicle.getDeltaMovement();
         Vec3 dir = impactDir(vehicle);
-        vehicle.setDeltaMovement(Vec3.ZERO);
+        State st = new State();
+        st.tumble = tumbles(vehicle);
+        if (st.tumble) {
+            // 喷气式飞机：保留惯性，交给 tickTumble 积分
+            st.vel = v0;
+            st.grounded = vehicle.onGround();
+            var rnd = vehicle.level().random;
+            st.rollRate = (rnd.nextBoolean() ? 1.0F : -1.0F) * (3.0F + rnd.nextFloat() * 3.5F);
+            st.pitchRate = (rnd.nextBoolean() ? 1.0F : -1.0F) * (0.8F + rnd.nextFloat() * 1.6F);
+            st.yawRate = (rnd.nextBoolean() ? 1.0F : -1.0F) * (0.3F + rnd.nextFloat() * 0.9F);
+            st.restPitch = -4.0F + rnd.nextFloat() * 10.0F;
+            st.restRoll = (rnd.nextBoolean() ? 1.0F : -1.0F) * (6.0F + rnd.nextFloat() * 22.0F);
+            st.pitchOsc = vehicle instanceof B2BomberEntity;
+            st.pitchAmp = st.pitchRate;
+            st.pitchPhase = rnd.nextFloat() * 6.2832F;
+            vehicle.setDeltaMovement(v0);
+        } else {
+            vehicle.setDeltaMovement(Vec3.ZERO);
+        }
         vehicle.setNoGravity(true);
         vehicle.setInvulnerable(true);
-        WRECKS.put(vehicle, new State());
+        WRECKS.put(vehicle, st);
 
         if (vehicle.level() instanceof ServerLevel sl) {
             double x = vehicle.getX();
@@ -165,17 +269,19 @@ public final class WreckFx {
             vehicle.ejectPassengers();
         }
 
-        // 空中残骸缓慢下坠；落地后停在原地燃烧
-        if (!vehicle.onGround()) {
+        if (!(vehicle.level() instanceof ServerLevel sl)) {
+            WRECKS.remove(vehicle);
+            return;
+        }
+
+        if (st.tumble) {
+            tickTumble(sl, vehicle, st);
+        } else if (!vehicle.onGround()) {
+            // 直升机 / 地面载具：空中残骸缓慢下坠；落地后停在原地燃烧（既有行为）
             Vec3 motion = vehicle.getDeltaMovement();
             double vy = Math.max(motion.y - 0.04D, -0.35D);
             vehicle.setDeltaMovement(0.0D, vy, 0.0D);
             vehicle.move(MoverType.SELF, vehicle.getDeltaMovement());
-        }
-
-        if (!(vehicle.level() instanceof ServerLevel sl)) {
-            WRECKS.remove(vehicle);
-            return;
         }
 
         // ③ 二次爆燃：燃油 / 弹舱 / 液压罐在燃烧中逐次炸开
@@ -197,6 +303,72 @@ public final class WreckFx {
         if (st.ticks >= total) {
             explodeAndRemove(sl, vehicle);
         }
+    }
+
+    /**
+     * 喷气式飞机残骸的刚体推进（服务端权威，每 tick 一次）。
+     *
+     * 三段状态机
+     * - 空中：{@link #airStep} 积分（惯性 + 重力 + 二次阻力）→ {@code move()} → 按体轴角速度翻滚；触地时按落地速度分「硬着陆」（反弹 + 首次落地冲击演出）与「软着陆」（转滑行）
+     * - 滑行：水平摩擦衰减，同时姿态向「机腹贴地 + 残姿态」收敛；滑出地形边缘则回到空中
+     * - 停稳：不再位移，只收敛姿态
+     *
+     * 姿态只经 {@link WreckBody} 写回既有同步槽，不新增槽；客户端在残骸态只读同步位置 / 姿态，不参与预测。
+     */
+    private static void tickTumble(ServerLevel sl, Entity vehicle, State st) {
+        WreckBody body = (WreckBody) vehicle;
+        Vec3 v = st.vel;
+        if (st.atRest) {
+            body.wreckSettle(SETTLE_REST, st.restPitch, st.restRoll);
+            return;
+        }
+        if (!st.grounded) {
+            Vec3 before = v;
+            v = airStep(before);
+            vehicle.setDeltaMovement(v);
+            vehicle.move(MoverType.SELF, v);
+            if (st.pitchOsc) {
+                st.pitchPhase += PITCH_OSC_STEP;
+                st.pitchRate = st.pitchAmp * (float) Math.cos(st.pitchPhase);
+            }
+            body.wreckRotate(st.pitchRate, st.rollRate, st.yawRate);
+            boolean landed = vehicle.onGround() || (vehicle.verticalCollision && v.y < 0.0D);
+            if (landed) {
+                boolean hard = before.y < -HARD_IMPACT;
+                if (hard && !st.impactSent) {
+                    st.impactSent = true;
+                    Vec3 at = vehicle.position();
+                    WeaponFxBus.queueWreckFx(sl, at, before.normalize(),
+                            WeaponFxBus.WRECK_BURST, burnRadius(vehicle));
+                    sl.playSound(null, at.x, at.y, at.z, BOOM, SoundSource.NEUTRAL, 3.5F, 0.75F);
+                }
+                v = impactStep(before, hard);
+                st.pitchRate *= IMPACT_SPIN_KEEP;
+                st.pitchAmp *= IMPACT_SPIN_KEEP;
+                st.rollRate *= IMPACT_SPIN_KEEP;
+                st.yawRate *= IMPACT_SPIN_KEEP;
+                if (!hard) {
+                    st.grounded = true;
+                }
+            } else if (vehicle.horizontalCollision) {
+                // 撞墙：水平速度被墙吃掉，只剩竖直分量继续掉
+                v = new Vec3(0.0D, v.y, 0.0D);
+            }
+        } else {
+            v = slideStep(v);
+            if (v.horizontalDistanceSqr() < REST_SPEED_SQR) {
+                v = Vec3.ZERO;
+                st.atRest = true;
+            }
+            vehicle.setDeltaMovement(v);
+            vehicle.move(MoverType.SELF, v);
+            if (!vehicle.onGround()) {
+                st.grounded = false;
+            } else {
+                body.wreckSettle(SETTLE_SLIDE, st.restPitch, st.restRoll);
+            }
+        }
+        st.vel = v;
     }
 
     /** 时长到点：终爆演出 + 爆炸声，然后移除模型。 */

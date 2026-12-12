@@ -1,6 +1,8 @@
 package chinese.steel.com.client;
 
 import chinese.steel.com.entity.Ah64Entity;
+import chinese.steel.com.client.input.VehicleInputMode;
+import chinese.steel.com.client.input.VehicleKey;
 import chinese.steel.com.net.SeatSwitchPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
@@ -51,6 +53,35 @@ public final class HelicopterSeatSwitch {
         lastSendNanos = now;
         ClientPlayNetworking.send(new SeatSwitchPayload(vehicle.getId()));
         return true;
+    }
+
+    /**
+     * 客户端每 tick 调用：AH-64 上按 {@link VehicleKey#SEAT_SWITCH}（默认 Tab）换座。
+     *
+     * <p>此前 AH-64 只接了滚轮（{@link #onScroll}），Tab 完全没消费 —— F-14 的 Tab 换座
+     * 由 {@code F14ControlHandler} 处理，AH-64 被漏掉了。与滚轮共用同一个 2 秒客户端冷却。
+     *
+     * <p>⛔ 只有坐在 AH-64 上才 {@code consumeClick}：否则会把 F-14 等其它机型的那次
+     * Tab 点击偷走（{@code consumeClick} 是一次性消费）。
+     */
+    public static void tick(Minecraft mc) {
+        LocalPlayer player = mc.player;
+        if (player == null || mc.screen != null) {
+            return;
+        }
+        Entity vehicle = player.getVehicle();
+        if (!(vehicle instanceof Ah64Entity) || vehicle.isRemoved()) {
+            return;
+        }
+        if (!VehicleInputMode.consumeClick(VehicleKey.SEAT_SWITCH)) {
+            return;
+        }
+        long now = System.nanoTime();
+        if (now - lastSendNanos < COOLDOWN_NS) {
+            return;
+        }
+        lastSendNanos = now;
+        ClientPlayNetworking.send(new SeatSwitchPayload(vehicle.getId()));
     }
 
     private HelicopterSeatSwitch() {

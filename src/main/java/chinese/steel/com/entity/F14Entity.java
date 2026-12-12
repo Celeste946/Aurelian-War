@@ -3,6 +3,7 @@ package chinese.steel.com.entity;
 import chinese.steel.com.entity.flight.AircraftAttitudeCodec;
 import chinese.steel.com.entity.flight.AircraftDismount;
 import chinese.steel.com.entity.flight.AircraftInputCodec;
+import chinese.steel.com.entity.flight.AttitudeIntegrator;
 import chinese.steel.com.entity.flight.OrientationInterp;
 import chinese.steel.com.entity.flight.PositionAuthority;
 import chinese.steel.com.entity.hitbox.OBB;
@@ -80,7 +81,8 @@ import java.util.List;
  *   Shift     离机（地面单击；空中需二次确认；双击弹射）
  */
 public class F14Entity extends Entity implements RadarSignature, FlightBody, JetCockpit,
-        SeekLockable, ObbEntity, AmmoBayHost, AircraftService , chinese.steel.com.entity.ai.BotFlyable {
+        SeekLockable, ObbEntity, AmmoBayHost, AircraftService, WreckBody,
+        chinese.steel.com.entity.ai.BotFlyable {
 
     // ---------------------------------------------------------------- AI 驾驶
 
@@ -186,8 +188,14 @@ public class F14Entity extends Entity implements RadarSignature, FlightBody, Jet
     // 不再各写一套。挂载显示在机身中间底部（2×2 机腹挂架）；
     // 几何依据与调整目标都写在那个类的注释里，改动前先读它。
 
-    /** 后掠翼角速度（度/tick）：12°/秒 ÷ 20 = 0.6。 */
-    public static final float SWEEP_RATE = 0.6F;
+    /**
+     * 后掠翼角速度（度/tick）：30°/秒 ÷ 20 = 1.5。
+     *
+     * <p>2026-12-12 由 0.6（12°/秒）提速 2.5 倍：原先全行程约 4 秒，机动中收放翼太迟钝。
+     * 只影响按住收翼/展翼键的推进速度；甲板位自动压回用 {@code SWEEP_RATE × 2}，同比例加快。
+     * 客户端不预测（读 {@code DATA_SWEEP} 同步槽），改这一个常量两端自动一致。
+     */
+    public static final float SWEEP_RATE = 1.5F;
 
     /** 武器容量（对应用户方案的挂点布局）。 */
     public static final int AIM9_CAPACITY = 20;
@@ -1393,7 +1401,7 @@ public class F14Entity extends Entity implements RadarSignature, FlightBody, Jet
     /**
      * 后掠角推进（服务端，每 tick）。
      * - 输入 {@code ACT_SWEEP_IN} 收翼（角度增大）、{@code ACT_SWEEP_OUT} 展翼；
-     * - 速率固定 {@link #SWEEP_RATE}（12°/秒），与用户方案一致；
+     * - 速率固定 {@link #SWEEP_RATE}（30°/秒）；
      * - 过度后掠位（68~75°）只在地面可达：空中自动压回 68°，
      * - 无驾驶员时角度冻结（不被风吹、不被读档重置）。
      */
@@ -1741,8 +1749,8 @@ public class F14Entity extends Entity implements RadarSignature, FlightBody, Jet
 
     /** 服务端每 tick：推进波次 + 弹尽自动补满。 */
     private void tickFlares() {
-        // 驾驶员离开即中止本波（无人载具不该继续抛诱饵）
-        if (this.getControllingPassenger() == null) {
+        // 驾驶员离开即中止本波（无人载具不该继续抛诱饵）；人机驾驶时放行
+        if (this.getControllingPassenger() == null && !this.botAiPiloted()) {
             this.flareBurstRemaining = 0;
         }
         if (this.flareBurstRemaining > 0) {
@@ -2164,6 +2172,32 @@ public class F14Entity extends Entity implements RadarSignature, FlightBody, Jet
     private float computeNosePitch(Quaternionf q) {
         Vector3f nose = q.transform(new Vector3f(0.0F, 0.0F, -1.0F));
         return (float) (Math.atan2(nose.y, Math.hypot(nose.x, nose.z)) * (180.0D / Math.PI));
+    }
+
+    // ---------------------------------------------------------------- 残骸刚体（服务端）
+
+    /** 残骸翻滚 / 停稳的临时四元数与向量（服务端每 tick 复用）。 */
+    private final Quaternionf wreckQ = new Quaternionf();
+    private final Vector3f wreckV = new Vector3f();
+
+    @Override
+    public void wreckRotate(float pitchDeg, float rollDeg, float yawDeg) {
+        AttitudeIntegrator.applyBodyRates(this.orient, pitchDeg, rollDeg, yawDeg,
+                Mth.DEG_TO_RAD, this.wreckQ);
+        this.syncOrientation();
+    }
+
+    @Override
+    public void wreckSettle(float k, float restPitchDeg, float restRollDeg) {
+        // 目标姿态 = 保留当前机头的水平航向 + 机腹贴地 + 残姿态（Q = Ry(180°−yaw)·Rx(pitch)·Rz(roll)）。
+        this.orient.transform(new Vector3f(0.0F, 0.0F, -1.0F), this.wreckV);
+        float yaw = (float) Math.toDegrees(Math.atan2(-this.wreckV.x, this.wreckV.z));
+        this.wreckQ.identity()
+                .rotateY((float) Math.toRadians(180.0F - yaw))
+                .rotateX((float) Math.toRadians(restPitchDeg))
+                .rotateZ((float) Math.toRadians(restRollDeg));
+        this.orient.slerp(this.wreckQ, Mth.clamp(k, 0.0F, 1.0F)).normalize();
+        this.syncOrientation();
     }
 
     @Override

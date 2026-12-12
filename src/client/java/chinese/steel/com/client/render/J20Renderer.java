@@ -316,7 +316,9 @@ public class J20Renderer extends EntityRenderer<J20Entity> {
      */
     private static void drawWingOrdnance(J20Entity entity, PoseStack pose,
                                          MultiBufferSource buffers, int light) {
-        for (int i = 0; i < J20Stations.SLOT_STATIONS.length; i++) {
+        // 机腹弹舱的弹（挂点 12..25）不渲染：只参与数量逻辑（装填 / 发射），
+        // 翼下 12 个挂点照常显示。
+        for (int i = 0; i < J20Entity.BELLY_SLOT_START; i++) {
             AmmoKind kind = AircraftAmmoBay.unpackKind(
                     entity.slotKinds(i / AircraftAmmoBay.SLOTS_PER_WORD),
                     i % AircraftAmmoBay.SLOTS_PER_WORD);

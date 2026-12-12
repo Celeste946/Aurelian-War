@@ -408,6 +408,9 @@ public final class IcbmMesh {
         public void drawFlatShaded(Matrix4f pose, Matrix3f normalMat, VertexConsumer vc, int light,
                                    float camX, float camY, float camZ, VertexShader shader) {
             boolean wreck = wreckMode;
+            if (wreck && wreckHidden.contains(this.name)) {
+                return;   // 该部件已被拆走（与 drawShaded / drawImpl 同一规则）
+            }
             for (int t = 0; t < this.triCount; t++) {
                 int base = t * 24;
                 float p0x = this.data[base], p0y = this.data[base + 1], p0z = this.data[base + 2];

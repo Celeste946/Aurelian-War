@@ -1,6 +1,7 @@
 package chinese.steel.com.client.fx;
 
 import chinese.steel.com.client.ClientEntityIndex;
+import chinese.steel.com.entity.Ah64Entity;
 import chinese.steel.com.entity.WreckFx;
 import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -17,28 +18,34 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 /**
- * 载具残骸燃烧烟柱（着色器版，2026-12-11 重写），替换原版 SMOKE / LARGE_SMOKE。
+ * 载具残骸燃烧烟（着色器版，2026-12-12 重写）：从「围着实体算的循环 billboard」改成世界空间里真正有状态的烟团。
+ *
+ * 旧实现为什么不像烟
+ * 每个烟团的位置是「实体当前位置 + 循环相位 × 固定柱高」，实体一移动整根烟柱跟着平移 —— 下坠的残骸身后没有拖尾，烟像被拴在机体上的一根杆子；而且烟团起点均匀撒在一个
+ * 水平椭圆里，没有「从哪烧起来就从哪冒」的对应关系。
+ *
+ * 现在的烟团
+ * - 发射点锚在模型空间的机身中线与翼根上，随残骸姿态翻滚；脱离后完全留在世界坐标里 → 下坠的残骸会拉出一条斜的烟迹。
+ * - 继承一小部分机体速度（很快被空气吃掉），所以烟迹沿航迹有厚度而不是一条细线。
+ * - 上升速度随年龄松弛（底部冲得快、越高越慢），水平速度向「风 × 高度切变」松弛 → 烟柱先竖直上升、再被风压弯，而不是一根斜线。
+ * - 叠加两路不同频率的横向摆动（湍流），尺寸按 √年龄 膨胀，密度按燃烧相位走（余烬段更浓）。
  *
  * 与火焰的分工
- * {@link WreckFireFx} 画贴着机身的火；本类画火焰上方翻腾上升的烟。两者共用同一套「渲染阶段分流」（无光影 AFTER_TRANSLUCENT / 光影 END 直绘），但混合方式不同：火用加法（发光），烟
- * 用 alpha（遮挡）。
- *
- * 相位联动
- * 烟团强度与尺寸跟着 {@link WreckShell#progress} 走：
- * - 0~2 s：烟团从无到有（与火势蔓延同步）；
- * - 2 s~70%：稳定烟柱；
- * - 70%~100%：火焰收小，烟反而变浓（余烬阶段的主视觉），末段淡出，这一段把「烧完了」和「还在烧」区分开；
- *
- * 烟柱的运动
- * 每个烟团一条独立的循环时间轴：从机体各处升起 → 上升中扩散 → 淡出，相位错开，整体形成持续的烟柱；上升过程叠加固定风向的横向漂移，避免烟柱笔直得像根杆子。
+ * {@link WreckFireFx} 画贴着机身的几团火；本类画火上方翻腾上升的烟。两者共用同一套「渲染阶段分流」（无光影 AFTER_TRANSLUCENT / 光影 END 直绘），但混合方式不同：火用加法（发光），
+ * 烟用 alpha（遮挡）。烟团按离相机由远到近排序后再画，alpha 叠加的层次才正确。
  *
  * LOD
- * 与火焰同三档：&lt;64 格 12 团、64~160 格 7 团、160~320 格 4 团；&gt;320 跳过。
+ * 与火焰同三档：&lt;64 格 9 团/秒（上限 56 团）、64~160 格 5 团/秒（上限 30 团）、160~320 格 2.5 团/秒（上限 14 团）；&gt;320 格不发射。机体高速运动时额外加密布点，保证拖尾连续。
  */
 public final class WreckSmokeFx {
 
@@ -46,15 +53,43 @@ public final class WreckSmokeFx {
     private static final double MAX_DIST = 320.0D;
     /** 全质量绘制的残骸数量上限（与火焰同一口径）。 */
     private static final int MAX_FULL = 4;
+    /** 全局烟团硬上限：超出后不再发射，已有烟团自然消散。 */
+    private static final int MAX_PUFFS = 280;
 
-    /** 满质量烟团数量（要连成整条柱，太少会散成几团浮灰）。 */
-    private static final int PUFFS = 12;
+    /** 固定风（世界系，格/秒）。 */
+    private static final float WIND_X = 1.05F;
+    private static final float WIND_Z = 0.40F;
+    /** 风速从 25% 线性涨到 100% 所需的高度（格）。 */
+    private static final float WIND_SHEAR_HEIGHT = 10.0F;
+    /** 烟团出生 / 老化后的目标上升速度（格/秒）。 */
+    private static final float RISE_BIRTH = 2.3F;
+    private static final float RISE_OLD = 0.9F;
+    /** 上升速度向目标松弛的速率（1/秒）。 */
+    private static final float RISE_RELAX = 1.6F;
+    /** 水平速度向风松弛的速率（1/秒）：继承来的机体速度由此被空气吃掉。 */
+    private static final float WIND_RELAX = 2.4F;
+    /** 湍流摆动幅度（格/秒）。 */
+    private static final float WOBBLE = 0.35F;
+    /** 烟团继承机体速度的比例。 */
+    private static final float INHERIT = 0.25F;
+    /** 发射时相对机体速度的额外加密系数（团/秒 每 格/秒）。 */
+    private static final float SPEED_EMIT = 0.16F;
+    /** 单帧最多补算的时间（秒）。 */
+    private static final float MAX_DT = 0.1F;
 
+    private static final List<Puff> PUFFS = new ArrayList<>();
+    private static final Map<Entity, Emitter> EMITTERS = new WeakHashMap<>();
     private static final List<Entity> WRECKS = new ArrayList<>();
 
     /** 光影直绘路径的提交缓冲（渲染线程独占）。 */
     private static final MultiBufferSource.BufferSource POST_BUFFERS =
-            MultiBufferSource.immediate(new BufferBuilder(8192));
+            MultiBufferSource.immediate(new BufferBuilder(16384));
+
+    private static final Quaternionf SCRATCH_Q = new Quaternionf();
+    private static final Vector3f SCRATCH_V = new Vector3f();
+
+    /** 上一帧的世界时间（秒）：时间基与帧率无关。 */
+    private static float lastTime = -1.0F;
 
     private static boolean initialized;
 
@@ -73,6 +108,42 @@ public final class WreckSmokeFx {
     private WreckSmokeFx() {
     }
 
+    /** 一团烟的运行态（世界空间）。 */
+    private static final class Puff {
+        double x;
+        double y;
+        double z;
+        float vx;
+        float vy;
+        float vz;
+        /** 出生高度：风切变按「离出生点多高」算。 */
+        double y0;
+        float age;
+        float life;
+        float size0;
+        float size1;
+        float seed;
+        float density;
+        /** 离相机的距离平方（排序用，每帧刷新）。 */
+        double dist2;
+        Emitter owner;
+    }
+
+    /** 一架残骸的发射器状态（弱键：实体被移除后自动回收）。 */
+    private static final class Emitter {
+        float acc;
+        int live;
+        int seq;
+        boolean hasLast;
+        double lastX;
+        double lastY;
+        double lastZ;
+        /** 机体速度估计（格/秒），用于加密布点与速度继承。 */
+        float vx;
+        float vy;
+        float vz;
+    }
+
     private static void render(WorldRenderContext ctx, boolean post) {
         if (IcbmShaderCompat.useCompatPath() != post) {
             return;
@@ -89,28 +160,73 @@ public final class WreckSmokeFx {
         PoseStack pose = ctx.matrixStack();
         Camera camera = ctx.camera();
         if (level == null || pose == null || camera == null) {
+            PUFFS.clear();
+            EMITTERS.clear();
+            lastTime = -1.0F;
             return;
         }
         Vec3 cam = camera.getPosition();
         float partial = ctx.tickDelta();
+        float timeSec = (level.getGameTime() + partial) / 20.0F;
+        float dt = lastTime < 0.0F ? 0.0F : timeSec - lastTime;
+        lastTime = timeSec;
+        if (dt < 0.0F) {
+            // 世界重载 / 时间回拨：丢弃旧烟团重新开始
+            PUFFS.clear();
+            EMITTERS.clear();
+            dt = 0.0F;
+        }
+        dt = Math.min(dt, MAX_DT);
 
+        // ---- 发射：每架残骸按自己的 LOD 速率往世界里放烟团 ----
         WRECKS.clear();
         for (Entity e : ClientEntityIndex.all()) {
             if (e.isRemoved() || !WreckFx.isWrecked(e)) {
                 continue;
             }
-            if (e.distanceToSqr(cam.x, cam.y, cam.z) > MAX_DIST * MAX_DIST) {
+            double d2 = e.distanceToSqr(cam.x, cam.y, cam.z);
+            if (d2 > MAX_DIST * MAX_DIST) {
                 continue;
             }
             WRECKS.add(e);
         }
-        if (WRECKS.isEmpty()) {
+        if (dt > 0.0F) {
+            for (int i = 0; i < WRECKS.size(); i++) {
+                Entity e = WRECKS.get(i);
+                double dist = Math.sqrt(e.distanceToSqr(cam.x, cam.y, cam.z));
+                int lod = dist < 64.0D ? 0 : dist < 160.0D ? 1 : 2;
+                if (i >= MAX_FULL) {
+                    lod = Math.min(2, lod + 1);
+                }
+                emit(e, level, partial, dt, lod);
+            }
+        }
+
+        // ---- 推进 + 清理 ----
+        for (int i = PUFFS.size() - 1; i >= 0; i--) {
+            Puff p = PUFFS.get(i);
+            p.age += dt;
+            if (p.age >= p.life) {
+                if (p.owner != null) {
+                    p.owner.live--;
+                }
+                PUFFS.remove(i);
+                continue;
+            }
+            if (dt > 0.0F) {
+                advance(p, dt);
+            }
+            p.dist2 = dist2(p, cam);
+        }
+        if (PUFFS.isEmpty()) {
             return;
         }
+        // alpha 混合必须由远到近画
+        PUFFS.sort(Comparator.comparingDouble((Puff p) -> p.dist2).reversed());
 
         Uniform time = shader.getUniform("Time");
         if (time != null) {
-            time.set((level.getGameTime() + partial) / 20.0F);
+            time.set(timeSec);
         }
 
         MultiBufferSource buffers = post ? POST_BUFFERS : ctx.consumers();
@@ -124,16 +240,15 @@ public final class WreckSmokeFx {
 
         Vec3 left = new Vec3(camera.getLeftVector());
         Vec3 up = new Vec3(camera.getUpVector());
-
-        float timeSec = (level.getGameTime() + partial) / 20.0F;
-        for (int i = 0; i < WRECKS.size(); i++) {
-            Entity e = WRECKS.get(i);
-            double dist = Math.sqrt(e.distanceToSqr(cam.x, cam.y, cam.z));
-            int puffs = dist < 64.0D ? PUFFS : dist < 160.0D ? 7 : 4;
-            if (i >= MAX_FULL) {
-                puffs = Math.min(puffs, 6);
+        double cull = (MAX_DIST + 48.0D) * (MAX_DIST + 48.0D);
+        for (int i = 0; i < PUFFS.size(); i++) {
+            Puff p = PUFFS.get(i);
+            if (p.dist2 > cull) {
+                continue;
             }
-            drawWreck(vc, mat, e, partial, left, up, timeSec, puffs);
+            float k = p.age / p.life;
+            float size = Mth.lerp(p.size0, p.size1, (float) Math.sqrt(k));
+            puff(vc, mat, p.x, p.y, p.z, size, p.seed, k, p.density, left, up);
         }
         pose.popPose();
 
@@ -142,51 +257,110 @@ public final class WreckSmokeFx {
         }
     }
 
-    /** 一架残骸：若干条循环上升的烟团。位置/相位由实体 id 哈希确定（逐帧稳定）。 */
-    private static void drawWreck(VertexConsumer vc, Matrix4f mat, Entity e, float partial,
-                                  Vec3 left, Vec3 up, float timeSec, int puffs) {
+    /** 一架残骸本帧的发射。 */
+    private static void emit(Entity e, ClientLevel level, float partial, float dt, int lod) {
+        Emitter em = EMITTERS.computeIfAbsent(e, k -> new Emitter());
         double ex = Mth.lerp(partial, e.xo, e.getX());
         double ey = Mth.lerp(partial, e.yo, e.getY());
         double ez = Mth.lerp(partial, e.zo, e.getZ());
+        if (em.hasLast) {
+            float vx = (float) ((ex - em.lastX) / dt);
+            float vy = (float) ((ey - em.lastY) / dt);
+            float vz = (float) ((ez - em.lastZ) / dt);
+            if (Math.abs(vx) + Math.abs(vy) + Math.abs(vz) < 200.0F) {
+                em.vx = vx;
+                em.vy = vy;
+                em.vz = vz;
+            }
+        }
+        em.lastX = ex;
+        em.lastY = ey;
+        em.lastZ = ez;
+        em.hasLast = true;
+
+        int cap = lod == 0 ? 56 : lod == 1 ? 30 : 14;
+        float rate = lod == 0 ? 9.0F : lod == 1 ? 5.0F : 2.5F;
+        float speed = (float) Math.sqrt(em.vx * em.vx + em.vy * em.vy + em.vz * em.vz);
+        rate += Math.min(8.0F, speed * SPEED_EMIT);
+        if (em.live >= cap || PUFFS.size() >= MAX_PUFFS) {
+            return;
+        }
+        em.acc += rate * dt;
 
         WreckShell.Extents ext = WreckShell.extents(e);
         float progress = WreckShell.progress(e);
         float total = Math.max(1.0F, WreckFx.burnTicks(e) / 20.0F);
         float grow = Mth.clamp(progress * total / 2.0F, 0.0F, 1.0F);
-
-        // 烟柱高度：比火焰高得多，形成「火在下、烟在上」的层次；翼展越大柱子越粗
-        float columnH = Math.max(2.0F, ext.top()) * 1.35F + 3.6F + ext.halfSpan() * 0.12F;
-        // 余烬段（70% 之后）烟更浓：火收小后由烟承担主视觉；末段 12% 淡出
+        // 余烬段（65% 之后）火收小、烟更浓；末段 12% 淡出
         float ember = Mth.clamp((progress - 0.65F) / 0.25F, 0.0F, 1.0F);
-        float density = Mth.clamp(0.62F + 0.38F * ember
+        float density = Mth.clamp(0.58F + 0.34F * ember
                 - 0.45F * Mth.clamp((progress - 0.88F) / 0.12F, 0.0F, 1.0F), 0.0F, 1.0F);
+        float scale = e instanceof Ah64Entity ? (float) Ah64Entity.MODEL_SCALE : 1.0F;
+        Quaternionf rot = WreckShell.orientation(e, partial, SCRATCH_Q);
+        float bodyY = ext.bottom() + (ext.top() - ext.bottom()) * 0.45F;
         int id = e.getId();
 
-        for (int i = 0; i < puffs; i++) {
-            int seed = id * 5279 + i * 23497;
+        int n = 0;
+        while (em.acc >= 1.0F && n < 4) {
+            em.acc -= 1.0F;
+            n++;
+            int seed = id * 5279 + (++em.seq) * 23497;
             float r1 = hash01(seed + 17);
             float r2 = hash01(seed + 43);
             float r3 = hash01(seed + 89);
             float r4 = hash01(seed + 131);
             float r5 = hash01(seed + 179);
 
-            // 循环时间轴：相位均匀错开 + 速度小幅差异 → 烟柱连续但不呆板
-            float speed = 0.100F + 0.040F * r1;
-            float prog = (timeSec * speed + i / (float) puffs + r2 * 0.05F) % 1.0F;
+            // 锚点：六成落在机身中线、四成落在两翼翼根（模型空间），再按残骸姿态转到世界系
+            float mx;
+            if (r1 < 0.60F) {
+                mx = (r2 - 0.5F) * ext.halfSpan() * 0.24F;
+            } else {
+                mx = (r2 < 0.5F ? -1.0F : 1.0F) * ext.halfSpan() * (0.22F + 0.30F * r3);
+            }
+            float mz = (-0.50F + 1.25F * r4) * ext.halfLen() * 0.80F;
+            Vector3f p = rot.transform(SCRATCH_V.set(mx * scale, bodyY * scale, mz * scale));
 
-            // 起点集中在机体中部附近；整体随统一风向漂移，形成一条斜烟柱
-            double ox = (r3 * 2.0D - 1.0D) * ext.halfSpan() * 0.42D;
-            double oz = (r4 * 2.0D - 1.0D) * ext.halfLen() * 0.32D;
-            double spread = 1.0D + 0.55D * prog;
-            double x = ex + ox * spread + 1.70D * prog;
-            double z = ez + oz * spread + 0.45D * prog;
-            double y = ey + 0.35D + prog * columnH;
-
-            // 尺寸：随年龄扩散变大；底部也要有体量，否则烟柱根部会「断」在空中
-            float size = (1.30F + 0.90F * r5 + ext.halfSpan() * 0.10F)
-                    * (1.00F + 1.55F * prog) * (0.45F + 0.55F * grow);
-            puff(vc, mat, x, y, z, size, r1, prog, density, left, up);
+            Puff puff = new Puff();
+            puff.x = ex + p.x;
+            puff.y = ey + p.y;
+            puff.z = ez + p.z;
+            puff.y0 = puff.y;
+            puff.vx = em.vx * INHERIT;
+            puff.vy = Math.max(em.vy, 0.0F) * INHERIT + RISE_BIRTH * (0.80F + 0.40F * r5);
+            puff.vz = em.vz * INHERIT;
+            puff.life = (lod == 0 ? 6.2F : lod == 1 ? 5.4F : 4.4F) + 2.3F * r5;
+            puff.size0 = (0.75F + ext.halfSpan() * 0.07F) * (0.85F + 0.40F * r3) * (0.50F + 0.50F * grow);
+            puff.size1 = puff.size0 * (3.4F + 1.0F * r4);
+            puff.seed = r1;
+            puff.density = density;
+            puff.owner = em;
+            em.live++;
+            PUFFS.add(puff);
         }
+    }
+
+    /** 一团烟的推进：浮力松弛 + 风切变 + 湍流摆动。 */
+    private static void advance(Puff p, float dt) {
+        float k = p.age / p.life;
+        float rise = RISE_BIRTH + (RISE_OLD - RISE_BIRTH) * k;
+        p.vy += (rise - p.vy) * (1.0F - (float) Math.exp(-RISE_RELAX * dt));
+
+        float shear = 0.25F + 0.75F * Mth.clamp((float) (p.y - p.y0) / WIND_SHEAR_HEIGHT, 0.0F, 1.0F);
+        float relax = 1.0F - (float) Math.exp(-WIND_RELAX * dt);
+        p.vx += (WIND_X * shear - p.vx) * relax;
+        p.vz += (WIND_Z * shear - p.vz) * relax;
+
+        p.x += (p.vx + Mth.sin(p.age * 1.9F + p.seed * 41.0F) * WOBBLE) * dt;
+        p.z += (p.vz + Mth.cos(p.age * 1.5F + p.seed * 57.0F) * WOBBLE) * dt;
+        p.y += p.vy * dt;
+    }
+
+    private static double dist2(Puff p, Vec3 cam) {
+        double dx = p.x - cam.x;
+        double dy = p.y - cam.y;
+        double dz = p.z - cam.z;
+        return dx * dx + dy * dy + dz * dz;
     }
 
     /** 一个面向相机的柔和烟团 billboard。 */

@@ -298,6 +298,10 @@ public final class FlightStack {
         if (this.state == State.MANEUVER && !this.skills.busy()) {
             this.state = State.CRUISE;
         }
+        // 追击优先于表演：目标出现时立刻中止机动（否则 MANEUVER 分支会一直吃掉追击目标）
+        if (this.pursuing && this.state == State.MANEUVER) {
+            this.skills.abort("目标出现");
+        }
 
         // ---- 目标合成 ----
         float hdgTarget;
