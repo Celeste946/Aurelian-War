@@ -1,5 +1,7 @@
 package chinese.steel.com.entity.tank;
 
+import chinese.steel.com.entity.AbstractAircraftEntity;
+import chinese.steel.com.entity.KillFeedEvents;
 import chinese.steel.com.entity.WreckFx;
 import chinese.steel.com.audio.TankAudioState;
 import chinese.steel.com.net.M1A2ControlPayload;
@@ -1044,12 +1046,28 @@ public class M1A2Entity extends Entity implements chinese.steel.com.entity.Aircr
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        if (this.level().isClientSide || this.isInvulnerable() || WreckFx.isWrecked(this)) {
+        if (this.level().isClientSide || this.isInvulnerable()) {
+            return false;
+        }
+        // 创造模式玩家的直接攻击：一击摧毁（与飞机同一判据，弹丸不算）。
+        // 必须排在残骸判断之前 —— 否则烧着的残骸在创造模式里永远拆不掉（残骸再打一下直接移除）。
+        if (AbstractAircraftEntity.isCreativeDirectAttack(source)) {
+            if (WreckFx.isWrecked(this)) {
+                this.discard();
+                return true;
+            }
+            this.entityData.set(DATA_HEALTH, 0.0F);
+            KillFeedEvents.vehicleDestroyed(this, source);
+            WreckFx.begin(this);
+            return true;
+        }
+        if (WreckFx.isWrecked(this)) {
             return false;
         }
         float health = this.health() - amount;
         this.entityData.set(DATA_HEALTH, Math.max(0.0F, health));
         if (health <= 0.0F) {
+            KillFeedEvents.vehicleDestroyed(this, source);
             WreckFx.begin(this);
         }
         return true;

@@ -31,6 +31,8 @@ public final class ChinaSHeavyDutySteelVehicles implements ModInitializer {
         chinese.steel.com.command.J20ManeuverCommand.register();
         // RAM Mk 49：手动模式下的 /ram confirm <pos> 发射授权
         chinese.steel.com.command.RamMk49Command.register();
+        // MH-60M：聊天栏「[索降]」点击后的 /mh60 rope <L|R>（放绳后不自动下人）
+        chinese.steel.com.command.Mh60Command.register();
         logOptionalMainMod();
         IcbmMod.LOGGER.info("[ICBM] China's heavy-duty steel vehicles expansion initialized");
     }

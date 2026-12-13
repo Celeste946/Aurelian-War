@@ -2,6 +2,7 @@ package chinese.steel.com.client.fx;
 
 import chinese.steel.com.client.ClientEntityIndex;
 import chinese.steel.com.entity.Ah64Entity;
+import chinese.steel.com.entity.Mh60Entity;
 import chinese.steel.com.entity.WreckFx;
 import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -201,7 +202,8 @@ public final class WreckFireFx {
         float flameH = (top * 0.95F + 0.7F) * size;
         // 锚点高度：机腹上方一点（模型空间）
         float bodyY = ext.bottom() + (top - ext.bottom()) * 0.30F;
-        float scale = e instanceof Ah64Entity ? (float) Ah64Entity.MODEL_SCALE : 1.0F;
+        float scale = e instanceof Ah64Entity && !(e instanceof Mh60Entity)
+                ? (float) Ah64Entity.MODEL_SCALE : 1.0F;
         int id = e.getId();
 
         Quaternionf rot = WreckShell.orientation(e, partial, SCRATCH_Q);

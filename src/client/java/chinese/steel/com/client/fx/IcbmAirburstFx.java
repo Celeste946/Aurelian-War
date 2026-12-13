@@ -30,7 +30,10 @@ import java.util.List;
  * - 基浪，0~110，贴地尘埃环，半径 10→80
  * - 云内闪电，50~160，伞盖内部短促白闪 + 电弧
  * - 落灰/余火，70~340，灰烬飘落 + 弹坑余火，收尾不“空”
- * 性能：单场约 8k~10k 粒子 / 18 秒，峰值同屏约 60 个/tick；距离 &gt;260 格时发射量降到 1/3；同时最多 2 场（浓烟比体积云更吃填充率）。
+ *
+ * 2026-12-13：轮廓/光影交给体积层 {@link IcbmBurstFx}（复用 {@code icbm_plume} 程序的 layer 7/8），
+ * 本类只保留粒子独有的东西（火球碎屑、飞散团块、落灰、云内闪电、弹坑余火），粒子密度同步下调。
+ * 性能：单场约 5k 粒子 / 18 秒；距离 &gt;260 格时发射量降到 1/3；同时最多 2 场。
  */
 public final class IcbmAirburstFx {
 
@@ -40,8 +43,14 @@ public final class IcbmAirburstFx {
     private static final int MAX_BURSTS = 2;
     /** 超过该距离降低粒子密度。 */
     private static final double FAR_DIST = 260.0D;
-    /** 粒子密度系数：浓烟需要足够多的团块，但不宜把原版 16k 粒子池打满。 */
-    private static final double DENSITY = 1.15D;
+    /**
+     * 粒子密度系数。
+     *
+     * 2026-12-13：体积云 {@link IcbmBurstFx} 接手轮廓与光影后，粒子层只需提供近场颗粒感
+     * （火球碎屑、飞散团块、落灰、闪电），因此从 1.15 降到 0.80 —— 两层都按旧密度堆
+     * 会把同体积的烟画两遍，远处糊成一团不透光的灰。
+     */
+    private static final double DENSITY = 0.80D;
 
     private static final List<Burst> BURSTS = new ArrayList<>();
 
@@ -189,7 +198,7 @@ public final class IcbmAirburstFx {
         // ---------------- 柱身（6~170）：底部宽、腰部收窄、顶部重新外扩 ----------------
         if (t >= 6 && t <= 170) {
             double top = Math.min(capY - 4.0D, b.y + 8.0D + (t - 6) * 0.62D);
-            int n = count(9, scale);
+            int n = count(5, scale);
             for (int i = 0; i < n; i++) {
                 double h = rnd.nextDouble() * Math.max(1.0D, top - b.y);
                 double frac = h / Math.max(1.0D, top - b.y);
@@ -216,7 +225,7 @@ public final class IcbmAirburstFx {
         // ---------------- 伞盖（26~260）：外环 + 中央穹顶 + 暗色下沿 + 裙摆 ----------------
         if (t >= 26 && t <= 260) {
             // 外环：蘑菇伞的外缘，最厚的一圈浓烟
-            int outer = count(12, scale);
+            int outer = count(7, scale);
             for (int i = 0; i < outer; i++) {
                 double a = rnd.nextDouble() * Math.PI * 2.0D;
                 double r = capR * (0.78D + rnd.nextDouble() * 0.34D);
@@ -235,7 +244,7 @@ public final class IcbmAirburstFx {
                         Math.sin(a) * 0.14D);
             }
             // 中央穹顶：把伞盖中心堆高，避免只看到一圈“甜甜圈”
-            int dome = count(6, scale);
+            int dome = count(4, scale);
             for (int i = 0; i < dome; i++) {
                 double a = rnd.nextDouble() * Math.PI * 2.0D;
                 double r = capR * 0.55D * (0.2D + rnd.nextDouble() * 0.8D);
@@ -249,7 +258,7 @@ public final class IcbmAirburstFx {
                         Math.cos(a) * 0.05D, 0.03D, Math.sin(a) * 0.05D);
             }
             // 暗色下沿：伞盖底部，真实蘑菇云下面通常更暗、更脏
-            int under = count(4, scale);
+            int under = count(3, scale);
             for (int i = 0; i < under; i++) {
                 double a = rnd.nextDouble() * Math.PI * 2.0D;
                 double r = capR * (0.55D + rnd.nextDouble() * 0.40D);
@@ -263,7 +272,7 @@ public final class IcbmAirburstFx {
             }
             // 裙摆：高当量核爆在伞盖下方常见的薄环/裙状云
             if (t >= 70 && t <= 190) {
-                int skirt = count(3, scale);
+                int skirt = count(2, scale);
                 for (int i = 0; i < skirt; i++) {
                     double a = rnd.nextDouble() * Math.PI * 2.0D;
                     double r = capR * 0.72D * (0.85D + rnd.nextDouble() * 0.25D);

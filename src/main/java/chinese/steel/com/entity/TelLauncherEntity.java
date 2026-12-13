@@ -2395,6 +2395,7 @@ public class TelLauncherEntity extends Entity implements ParkableVehicle, Aircra
         float hp = Math.max(0.0F, this.health() - amount);
         this.entityData.set(DATA_HEALTH, hp);
         if (hp <= 0.0F) {
+            KillFeedEvents.vehicleDestroyed(this, source);
             this.ejectPassengers();
             // 残骸燃烧 15 s：不立即爆炸/移除（WreckFx 负责火焰粒子与最终爆炸）
             WreckFx.begin(this);

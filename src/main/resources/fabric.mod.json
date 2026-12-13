@@ -46,8 +46,8 @@
 		"fabric-registry-sync-v0": "*",
 		"fabric-screen-handler-api-v1": "*",
 		"fabric-object-builder-api-v1": "*",
-		"fabric-biome-api-v1": "*",
-		"geckolib": ">=4.4.9"
+		"fabric-biome-api-v1": "*"
+
 	},
 	"recommends": {
 		"chinese-steel": ">=1.0.2"

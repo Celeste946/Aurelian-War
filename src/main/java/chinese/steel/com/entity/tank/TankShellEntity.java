@@ -1,7 +1,9 @@
 package chinese.steel.com.entity.tank;
 
 import chinese.steel.com.entity.ImpactSurface;
+import chinese.steel.com.entity.KillFeedEvents;
 import chinese.steel.com.entity.MunitionRules;
+import chinese.steel.com.entity.OwnedProjectile;
 import chinese.steel.com.net.TankBlastFxPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -25,7 +27,7 @@ import java.util.List;
  * 初速 20 格/tick（400 格/s）下逐 tick 点检必然穿墙，因此用「上一位置 → 本位置」线段做方块裁剪 + 目标包围盒扫掠（与 {@code CiwsBulletEntity} 同一范式）。弹道只有重力（坦克炮初速
  * 极高，弹道近乎平直），命中结算全部在服务端。
  */
-public class TankShellEntity extends Entity {
+public class TankShellEntity extends Entity implements OwnedProjectile {
 
     public static final byte KIND_APFSDS = 0;
     public static final byte KIND_HEAT = 1;
@@ -73,6 +75,13 @@ public class TankShellEntity extends Entity {
 
     public byte kind() {
         return this.kind;
+    }
+
+    /** 发射者（坦克）。直击伤害源要带它，击杀播报才能沿「炮弹 → 坦克 → 驾驶员」回溯。 */
+    @Nullable
+    @Override
+    public Entity ownerEntity() {
+        return this.owner;
     }
 
     @Override
@@ -150,10 +159,12 @@ public class TankShellEntity extends Entity {
                 surface, blastPower());
         playImpactSound(sl, at);
         float damage = this.kind == KIND_HEAT ? HEAT_DAMAGE : APFSDS_DAMAGE;
+        // generic() 不带实体：补上「炮弹 → 坦克」，击杀播报与仇恨才能追溯到驾驶员
+        var source = KillFeedEvents.attributed(this.damageSources().generic(), this, this.owner);
         if (target instanceof LivingEntity living) {
-            living.hurt(this.damageSources().generic(), damage);
+            living.hurt(source, damage);
         } else {
-            target.hurt(this.damageSources().generic(), damage);
+            target.hurt(source, damage);
         }
         if (this.kind == KIND_HEAT) {
             explode(sl, at);

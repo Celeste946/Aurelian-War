@@ -43,7 +43,7 @@ import java.util.List;
  * 碰撞判定沿用 {@link AircraftRocketEntity} 的「上一 tick → 本 tick」线段裁剪：2 格/tick 的速度下逐 tick 点检会直接穿过薄墙。物理两端各算一份（与火箭弹一致，短寿命投射物不另做权
  * 威仲裁），爆炸/伤害只在服务端结算。
  */
-public class AircraftMissileEntity extends Entity {
+public class AircraftMissileEntity extends Entity implements OwnedProjectile {
 
     /** 每 tick 推进加速度（格/tick²，弹种默认值；RAM 等可经构造参数覆盖）。 */
     private static final double ACCEL = 0.09D;

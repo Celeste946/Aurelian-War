@@ -2,6 +2,7 @@ package chinese.steel.com.client.fx;
 
 import chinese.steel.com.IcbmMod;
 import chinese.steel.com.entity.IcbmMissileEntity;
+import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
@@ -12,6 +13,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -36,6 +38,12 @@ import java.util.Map;
  * - 3 发射台尘云，普通半透明，贴地外扩的暖褐烟环，被火光自下方照亮
  * - 4 再入等离子，加色，短锥尾迹，随再入加热值转紫白
  * - 5 高空凝结尾，普通半透明，亚轨道段的稀疏冷白细线
+ * - 6 喷口常亮强光，加色光晕 billboard（2026-12-13 新增），只在助推段画
+ *
+ * 消散（2026-12-13 用户反馈「要从尾部开始消散，不要整体一起慢慢散」）
+ * 烟团寿命 8 秒分两段：前 60% 是浓密段（只轻微变淡），后 40% 是侵蚀带（被噪声撕开并消失）。
+ * 侵蚀进度按**每个烟团自己的年龄**算 ⇒ 最老的轨迹远端先散，前沿向导弹推进；每团进入侵蚀带的时刻
+ * 再带随机偏移 ⇒ 前沿不规则。熄火 / 导弹消失后剩余部分按同一规则继续从远端收尾。
  *
  * 写实化
  * 在原有分层之上补了三处「实拍特征」：
@@ -43,6 +51,11 @@ import java.util.Map;
  * 会两发同姿态；
  * - 温度梯度：白热段只占前 1/4，之后橙 → 暗红余烬（着色器重标，旧实现整根射流保持白热，近场过曝成一整条白带）；
  * - 激波节距递增：马赫环越远越疏、幅度按 exp(-1.9t) 衰减，喷口 bloom 只贴 1/6 段，旧的常数节距 + 高增益在近场糊成一片。
+ *
+ * 2026-12-13（三处硬伤）
+ * - 激波胞格：片元里的马赫钻石乘 axisCore=(1-|N·V|)^1.7，只在视线穿过轴心处发亮，斜视角不再读成均匀横带；
+ * - 高空膨胀：环境压力按高度线性衰减，射流半径最大放到 2.1 倍并整体变暗（旧实现飞到 300 格高还是地面上那根细锥）；
+ * - 熄火残焰：{@link #BURNOUT_FADE} tick 的膨胀变淡钟形体，替掉「助推一结束尾焰突然消失」；时间基改用每帧写入的 {@code PlumeClock} 单调时钟，跨天不再整条抖动。
  *
  * 轨迹历史
  * 客户端 tick 按实体真实位移采样一条 ring buffer（{@value #MAX_POINTS} 点），每点带出生 tick / 阶段 / 加热值。烟团留在世界里而不是跟着弹体走，因此导弹飞出实体追踪范围后烟柱仍会在
@@ -78,6 +91,25 @@ public final class IcbmPlumeFx {
     private static final int SEGS = 12;
     /** 兼容路径整体不透明度缩放（没有自研片元的 1/|N·V| 体积厚度项）。 */
     private static final float COMPAT_ALPHA = 0.62F;
+
+    /**
+     * 消散两段式（2026-12-13 用户反馈「要从尾部开始消散，不要整体一起慢慢散」）：
+     * 前 {@value #DENSE_FRACTION} 寿命是浓密段，只轻微变淡；之后进入侵蚀带，被噪声撕开并消失。
+     * 侵蚀进度按**每个烟团自己的年龄**算，所以最老的一端（轨迹远端）总是先散，前沿向导弹推进；
+     * 每个烟团进入侵蚀带的时刻再带一个随机偏移，前沿因此不规则。
+     */
+    /** 浓密段占寿命的比例。 */
+    private static final float DENSE_FRACTION = 0.60F;
+    /** 侵蚀带长度（秒）：前沿附近从浓密到消失的过渡时间。 */
+    private static final float ERODE_BAND_SECONDS = 1.5F;
+    /** 侵蚀带占寿命的比例。 */
+    private static final float ERODE_BAND = ERODE_BAND_SECONDS * 20.0F / SMOKE_LIFE_F;
+    /** 前沿不规则：每团随机推迟进入侵蚀（占寿命比例）。 */
+    private static final float ERODE_JITTER = 0.12F;
+    /** 喷口常亮强光的光晕半径（格）：约 1.2 倍助推器直径（3.5 格）。 */
+    private static final float GLOW_RADIUS = 4.0F;
+    /** 熄火残焰持续 tick（助推结束后喷口余温 → 快速膨胀变淡，见 {@code emitAttachedFlame}）。 */
+    private static final int BURNOUT_FADE = 30;
 
     private static final Map<Integer, Trail> TRAILS = new LinkedHashMap<>();
     private static final float[] COLOR = new float[3];
@@ -192,6 +224,9 @@ public final class IcbmPlumeFx {
         }
         tr.points.addLast(new Sample(x, y, z, dir.x, dir.y, dir.z,
                 now, m.phase(), m.heat()));
+        if (m.phase() == IcbmMissileEntity.PHASE_BOOST) {
+            tr.lastBoostTick = now;
+        }
         while (tr.points.size() > MAX_POINTS) {
             tr.points.pollFirst();
         }
@@ -211,14 +246,23 @@ public final class IcbmPlumeFx {
     }
 
     private static void render(WorldRenderContext ctx) {
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        if (level == null) {
+            return;
+        }
+        // 时钟与太阳方向必须无条件写：IcbmBurstFx 复用同一程序，自己不带帧计时。
+        // 若放在 TRAILS.isEmpty() 之后，仅蘑菇云时（导弹已消失）动画会冻在最后一帧。
+        float partial = ctx.tickDelta();
+        float time = now + partial;
+        updateUniforms(level, time);
         if (TRAILS.isEmpty()) {
             return;
         }
         MultiBufferSource buffers = ctx.consumers();
         PoseStack pose = ctx.matrixStack();
         Camera camera = ctx.camera();
-        Minecraft mc = Minecraft.getInstance();
-        if (buffers == null || pose == null || camera == null || mc.level == null) {
+        if (buffers == null || pose == null || camera == null) {
             return;
         }
         RenderType fireType = IcbmPlumeRenderTypes.fire();
@@ -231,8 +275,6 @@ public final class IcbmPlumeFx {
         }
 
         Vec3 cam = camera.getPosition();
-        float partial = ctx.tickDelta();
-        float time = now + partial;
         pose.pushPose();
         pose.translate(-cam.x, -cam.y, -cam.z);
         Matrix4f mat = pose.last().pose();
@@ -259,11 +301,41 @@ public final class IcbmPlumeFx {
         pose.popPose();
     }
 
+    /**
+     * 每帧把太阳方向（世界空间）与单调时钟写进着色器。
+     *
+     * 太阳：烟团的体积光影按它算受光面 / 自阴影 / 逆光银边。按当天时间近似（正午在头顶、东西向日出日落），仰角下限 clamp 到 12°，
+     * 夜里不会变成贴地光把整根烟柱打平。
+     *
+     * 时钟：原版 {@code GameTime = (当天 tick + tickDelta) / 24000}，shader 里乘 2400 就是「当天 tick」，跨天从 2400 跳回 0
+     * ⇒ 湍流相位、激波胞格、噪声流速整条瞬移。改用本类自己累计的 tick 计数（单调）可彻底消掉这个断点。
+     */
+    private static void updateUniforms(ClientLevel level, float time) {
+        ShaderInstance shader = IcbmPlumeShaders.plumeShader();
+        if (shader == null) {
+            return;
+        }
+        float t = (level.getDayTime() % 24000L) / 24000.0F;
+        double a = t * Math.PI * 2.0D;
+        double sx = Math.cos(a);
+        double sy = Math.max(Math.sin(a), 0.20D);
+        double sz = 0.30D;
+        double len = Math.sqrt(sx * sx + sy * sy + sz * sz);
+        Uniform sun = shader.getUniform("SunDir");
+        if (sun != null) {
+            sun.set((float) (sx / len), (float) (sy / len), (float) (sz / len));
+        }
+        Uniform clock = shader.getUniform("PlumeClock");
+        if (clock != null) {
+            clock.set(time);
+        }
+    }
+
     /** 沿轨迹历史生成膨胀/上浮/冷却的烟团。 */
     private static void emitTrailSmoke(VertexConsumer vc, Matrix4f mat, Vec3 cam, Trail tr,
                                        float time, float fade, int lod, boolean compat) {
         int step = lod == 0 ? 1 : (lod == 1 ? 2 : 3);
-        int perPoint = lod == 0 ? 2 : 1;
+        int perPoint = lod == 0 ? 3 : 1;
         int index = 0;
         for (Sample s : tr.points) {
             if ((index++ % step) != 0) {
@@ -277,7 +349,7 @@ public final class IcbmPlumeFx {
             int layer;
             float heat;
             if (s.phase == IcbmMissileEntity.PHASE_BOOST) {
-                phaseAlpha = 0.52F;
+                phaseAlpha = 0.60F;
                 layer = 2;
                 heat = (1.0F - age) * 0.92F;
             } else if (s.phase == IcbmMissileEntity.PHASE_TERMINAL) {
@@ -290,16 +362,26 @@ public final class IcbmPlumeFx {
                 layer = 5;
                 heat = 0.0F;
             }
-            float grow = 1.0F + 3.4F * age;
-            float baseSize = layer == 5 ? 0.9F : 1.7F;
-            float alpha = phaseAlpha * (1.0F - age) * (1.0F - 0.45F * age) * fade;
+            // 粗细（2026-12-13 用户反馈「不要太厚也不要太薄」）：头部约 2.8 格（≈0.8 倍助推器直径），
+            // 膨胀到约 2.4 倍封顶（≈6.7 格），横向散布 ±1.2 格封顶 —— 旧实现 8 秒内膨胀到约 15 格。
+            float grow = 1.0F + 1.4F * Mth.clamp(age * 1.6F, 0.0F, 1.0F);
+            float baseSize = layer == 5 ? 0.9F : 1.4F;
+            // 浓密段只轻微变淡；真正的消散交给侵蚀带（见 DENSE_FRACTION）
+            float dense = 1.0F - 0.10F * Mth.clamp(age / DENSE_FRACTION, 0.0F, 1.0F);
+            float alpha = phaseAlpha * dense * fade;
             heatColor(heat, layer, COLOR);
 
             for (int k = 0; k < perPoint; k++) {
                 float h1 = rnd(index * 8 + k, tr.seed, 11);
                 float h2 = rnd(index * 8 + k, tr.seed, 12);
                 float h3 = rnd(index * 8 + k, tr.seed, 13);
-                float spread = age * (layer == 5 ? 0.5F : 2.6F);
+                float jitter = rnd(index * 8 + k, tr.seed, 14) * ERODE_JITTER;
+                float erode = Mth.clamp((age - DENSE_FRACTION - jitter) / ERODE_BAND, 0.0F, 1.0F);
+                if (erode >= 1.0F) {
+                    continue;   // 已被侵蚀干净
+                }
+                float spread = Math.min(age * (layer == 5 ? 0.5F : 2.6F),
+                        layer == 5 ? 0.5F : 2.4F);
                 // 高空风切变：按年龄平方漂移，柱头弯出去（见 Trail#windX）
                 double shear = (double) age * age * 22.0D;
                 double px = s.x + (h1 - 0.5D) * spread + s.dx * -age * 1.4D
@@ -309,8 +391,9 @@ public final class IcbmPlumeFx {
                 double pz = s.z + (h3 - 0.5D) * spread + s.dz * -age * 1.4D
                         + tr.windZ * shear;
                 float size = baseSize * grow * (0.78F + 0.45F * h1);
-                float a = alpha * (0.80F + 0.35F * h2);
-                puff(vc, mat, cam, px, py, pz, size, h3, age, layer, heat,
+                float a = alpha * (1.0F - smoothstep(0.0F, 1.0F, erode)) * (0.80F + 0.35F * h2);
+                // age 给旋转（烟团持续缓慢翻卷），erode 给着色器做噪声侵蚀
+                puff(vc, mat, cam, px, py, pz, size, h3, age, erode, layer, heat,
                         COLOR[0], COLOR[1], COLOR[2], a, index + k, tr.seed, compat);
             }
         }
@@ -344,7 +427,7 @@ public final class IcbmPlumeFx {
             double pz = tr.originZ + Math.sin(ang) * rr - tr.originDirZ * 2.0D;
             double py = tr.originY - 1.0D + h3 * (1.6D + 4.5D * k) + k * 2.0D;
             float size = (float) (3.4D + 8.0D * Math.sqrt(k)) * (0.72F + 0.60F * h3);
-            puff(vc, mat, cam, px, py, pz, size, h2, k, 3, heat,
+            puff(vc, mat, cam, px, py, pz, size, h2, k, k, 3, heat,
                     COLOR[0], COLOR[1], COLOR[2], alpha * (0.75F + 0.35F * h1),
                     i, tr.seed, compat);
         }
@@ -361,9 +444,26 @@ public final class IcbmPlumeFx {
         float heat = missile.heat();
         float power;
         int coreLayer;
+        /** 熄火残焰进度：0 = 刚熄火，1 = 完全消失（只有 PHASE_COAST 头部会用到）。 */
+        float burnK = 0.0F;
         if (phase == IcbmMissileEntity.PHASE_BOOST) {
-            power = 0.88F + 0.12F * Mth.sin((missile.tickCount + partial) * 0.35F);
+            // 亮度恒定（2026-12-13 用户反馈「加力处要有强光持续显示」）：闪烁压到 ±3%
+            power = 0.97F + 0.03F * Mth.sin((missile.tickCount + partial) * 0.35F);
             coreLayer = 0;
+        } else if (phase == IcbmMissileEntity.PHASE_COAST) {
+            // ⭐ 2026-12-13：旧实现在 COAST 直接 return，助推一结束尾焰「啪」地消失。
+            //   真实两级弹是可见的拖尾熄灭：喷口余气迅速膨胀、变红、变淡。这里补
+            //   {@value #BURNOUT_FADE} tick 的残焰，用等离子配色（没有白热核心）。
+            if (tr.lastBoostTick < 0) {
+                return;
+            }
+            int since = now - tr.lastBoostTick;
+            if (since < 0 || since > BURNOUT_FADE) {
+                return;
+            }
+            burnK = Mth.clamp(since / (float) BURNOUT_FADE, 0.0F, 1.0F);
+            power = 0.62F * (1.0F - burnK) * (1.0F - burnK);
+            coreLayer = 4;
         } else if (phase == IcbmMissileEntity.PHASE_TERMINAL) {
             // 再入没有发动机：只画一层被压缩加热的等离子体，强度随加热值
             power = 0.25F + 0.55F * heat;
@@ -409,23 +509,53 @@ public final class IcbmPlumeFx {
 
         double len = coreLayer == 4 ? 5.0D + 9.0D * heat : 9.0D + 13.0D * power;
         double r0 = coreLayer == 4 ? 0.55D : 1.05D * (0.72D + 0.28D * power);
+        // 高空稀薄大气（2026-12-13）：环境压力骤降 ⇒ 射流急剧膨胀、同时变暗。
+        // 真实火箭在 30 km 以上尾焰会摊成一个大得多的半透明钟形体，旧实现
+        // 无论飞多高都是同一条细锥 —— 飞出发射场几十秒后读起来「还是地面上那根火」。
+        float vac = Mth.clamp((float) ((ey - 90.0D) / 180.0D), 0.0F, 1.0F);
+        r0 *= 1.0D + 1.15D * vac;
+        len *= 1.0D + 0.55D * vac;
+        if (burnK > 0.0F) {
+            // 熄火：焰体摊开成钟形并缩短（余气往外扩而不是继续被压成柱）
+            r0 *= 1.0D + 3.4D * burnK;
+            len *= 1.0D - 0.45D * burnK;
+        }
+        float dim = 1.0F - 0.30F * vac;
         int seedByte = (missile.getId() * 17 + 5) & 255;
         int rings = lod == 2 ? RINGS / 2 : RINGS;
         int segs = lod == 2 ? SEGS / 2 : SEGS;
 
         // 外焰：橙红主体；内核：白热（再入段用等离子配色但不叠白核）
         emitCone(vc, mat, nozzle, axis, ux, uy, uz, wx, wy, wz,
-                r0, 1.0D, len, 1, power * 0.60F, power,
+                r0, 1.0D, len, 1, power * 0.60F * dim, power,
                 1.00F, 0.48F, 0.10F, seedByte, rings, segs, compat);
         if (coreLayer == 0) {
             emitCone(vc, mat, nozzle, axis, ux, uy, uz, wx, wy, wz,
-                    r0, 0.50D, len * 0.92D, 0, power * 0.92F, power,
+                    r0, 0.50D, len * 0.92D, 0, power * 0.92F * dim, power,
                     0.94F, 0.96F, 1.00F, seedByte, rings, segs, compat);
+            // 喷口常亮强光：独立加色光晕（layer 6），只在助推段画 —— 熄火后没有发动机，光也灭
+            emitNozzleGlow(vc, mat, cam, nozzle, power, seedByte, compat);
         } else {
             emitCone(vc, mat, nozzle, axis, ux, uy, uz, wx, wy, wz,
-                    r0, 0.62D, len * 0.78D, 4, power * 0.80F, heat,
+                    r0, 0.62D, len * 0.78D, 4, power * 0.80F * dim, heat,
                     1.00F, 0.42F, 0.18F, seedByte, rings, segs, compat);
         }
+    }
+
+    /**
+     * 喷口常亮强光：相机朝向的加色光晕（layer 6），半径约 1.2 倍助推器直径，核心白热、外圈橙黄。
+     *
+     * 与锥壳的 bloom 不同：这是一个不随射流形状变化的独立光源体量，亮度恒定，
+     * 远处看过去也能一眼读出「发动机在喷」。兼容路径走顶点色 + 贴图，同样生效。
+     */
+    private static void emitNozzleGlow(VertexConsumer vc, Matrix4f mat, Vec3 cam, Vec3 nozzle,
+                                       float power, int seedByte, boolean compat) {
+        // 核心光晕：半径约 1.2 倍助推器直径
+        puff(vc, mat, cam, nozzle.x, nozzle.y, nozzle.z, GLOW_RADIUS, 0.5F, 0.0F, 0.0F,
+                6, power, 1.00F, 0.95F, 0.85F, power, 0, seedByte, compat);
+        // 外圈大光晕：过曝感（bloom），半径约 2.6 倍助推器直径、亮度只有三成
+        puff(vc, mat, cam, nozzle.x, nozzle.y, nozzle.z, GLOW_RADIUS * 2.2F, 0.5F, 0.0F, 0.0F,
+                6, power, 1.00F, 0.72F, 0.36F, power * 0.30F, 1, seedByte, compat);
     }
 
     // ---------------------------------------------------------------- 几何
@@ -490,10 +620,14 @@ public final class IcbmPlumeFx {
                 tr, tg, tb, seedByte, rx, ry, rz, compat);
     }
 
-    /** 相机朝向的软烟团 billboard；v=0 为上边缘（片元据此做顶部受光）。 */
-    private static void puff(VertexConsumer vc, Matrix4f mat, Vec3 cam,
+    /**
+     * 相机朝向的软烟团 billboard；v=0 为上边缘（片元据此做顶部受光）。age 只管旋转，erode 才是给片元的侵蚀进度。
+     *
+     * 包级可见：{@link IcbmBurstFx} 复用同一程序与同一套顶点写入（NEW_ENTITY 顺序只有这一个入口）。
+     */
+    static void puff(VertexConsumer vc, Matrix4f mat, Vec3 cam,
                              double cx, double cy, double cz, float size,
-                             float seed, float age, int layer, float heat,
+                             float seed, float age, float erode, int layer, float heat,
                              float red, float green, float blue, float alpha,
                              int index, int trailSeed, boolean compat) {
         if (size <= 0.02F || alpha <= 0.004F) {
@@ -538,7 +672,7 @@ public final class IcbmPlumeFx {
         upy /= ul;
         upz /= ul;
 
-        float rot = seed * 6.2831855F + (age * 9.0F);
+        float rot = seed * 6.2831855F + (age * 3.0F);
         double cs = Math.cos(rot);
         double sn = Math.sin(rot);
         double arx = rx * cs + upx * sn;
@@ -568,8 +702,8 @@ public final class IcbmPlumeFx {
         int seedByte = ((trailSeed + index * 97) ^ (index * 0x9E37)) & 255;
         quad(vc, mat,
                 x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3,
-                layer, age, alpha, heat, red, green, blue, seedByte, compat,
-                vx, vy, vz);
+                layer, erode, alpha, heat, red, green, blue, seedByte, compat,
+                vx, vy, vz, aux, auy, auz);
     }
 
     private static void quad(VertexConsumer vc, Matrix4f mat,
@@ -577,18 +711,24 @@ public final class IcbmPlumeFx {
                              double x1, double y1, double z1,
                              double x2, double y2, double z2,
                              double x3, double y3, double z3,
-                             int layer, float age, float alpha, float strength,
+                             int layer, float erode, float alpha, float strength,
                              float red, float green, float blue,
                              int seedByte, boolean compat,
-                             double nx, double ny, double nz) {
-        vertex(vc, mat, x0, y0, z0, 0.0F, 0.0F, layer, age, alpha, strength,
-                red, green, blue, seedByte, nx, ny, nz, compat);
-        vertex(vc, mat, x1, y1, z1, 1.0F, 0.0F, layer, age, alpha, strength,
-                red, green, blue, seedByte, nx, ny, nz, compat);
-        vertex(vc, mat, x2, y2, z2, 1.0F, 1.0F, layer, age, alpha, strength,
-                red, green, blue, seedByte, nx, ny, nz, compat);
-        vertex(vc, mat, x3, y3, z3, 0.0F, 1.0F, layer, age, alpha, strength,
-                red, green, blue, seedByte, nx, ny, nz, compat);
+                             double nx, double ny, double nz,
+                             double ux, double uy, double uz) {
+        // 自研路径把 billboard 的 up 写进法线：片元据此重建 right / view 标架做体积光影
+        // （vAxis）；兼容路径保持原来的视线方向，原版发光程序不关心这个值
+        double ax = compat ? nx : ux;
+        double ay = compat ? ny : uy;
+        double az = compat ? nz : uz;
+        vertex(vc, mat, x0, y0, z0, 0.0F, 0.0F, layer, erode, alpha, strength,
+                red, green, blue, seedByte, ax, ay, az, compat);
+        vertex(vc, mat, x1, y1, z1, 1.0F, 0.0F, layer, erode, alpha, strength,
+                red, green, blue, seedByte, ax, ay, az, compat);
+        vertex(vc, mat, x2, y2, z2, 1.0F, 1.0F, layer, erode, alpha, strength,
+                red, green, blue, seedByte, ax, ay, az, compat);
+        vertex(vc, mat, x3, y3, z3, 0.0F, 1.0F, layer, erode, alpha, strength,
+                red, green, blue, seedByte, ax, ay, az, compat);
     }
 
     /**
@@ -642,9 +782,10 @@ public final class IcbmPlumeFx {
             return;
         }
         float k = smoothstep(0.05F, 0.78F, h);
-        out[0] = 0.27F + (0.90F - 0.27F) * k;
-        out[1] = 0.28F + (0.78F - 0.28F) * k;
-        out[2] = 0.30F + (0.64F - 0.30F) * k;
+        // 冷却后的烟是冷灰白（2026-12-13：写实化，取暖褐改为冷灰），高温段仍是暖白
+        out[0] = 0.40F + (0.90F - 0.40F) * k;
+        out[1] = 0.42F + (0.78F - 0.42F) * k;
+        out[2] = 0.46F + (0.64F - 0.46F) * k;
         float white = smoothstep(0.74F, 1.0F, h) * 0.62F;
         out[0] += (1.00F - out[0]) * white;
         out[1] += (0.96F - out[1]) * white;
@@ -714,6 +855,8 @@ public final class IcbmPlumeFx {
         double originDirY;
         double originDirZ;
         int originTick;
+        /** 最后一次见到助推段的 tick（{@link #BURNOUT_FADE} 熄火残焰的计时基准）。-1 = 还没见过助推段。 */
+        int lastBoostTick = -1;
 
         Trail(int entityId, int seed) {
             this.entityId = entityId;

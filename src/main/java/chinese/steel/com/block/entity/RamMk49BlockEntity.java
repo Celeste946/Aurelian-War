@@ -32,13 +32,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-import software.bernie.geckolib.animatable.GeoBlockEntity;
-import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
-import software.bernie.geckolib.core.object.PlayState;
-import software.bernie.geckolib.util.GeckoLibUtil;
 
 /**
  * RAM Mk 49 二十一联装发射装置，方块实体：弹药容器 + 敌我识别 + 两种发射模式。
@@ -52,10 +45,10 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  * 1 发，可从任意已装填的槽位取弹。
  *
  * 炮塔瞄准
- * 有目标时：{@code targetId} 同步到客户端，渲染器每帧按目标实时位置驱动 {@code Traverse}（偏航）与 {@code Elevation}（俯仰）两根骨骼，炮口始终指向目标。目标被摧毁或消失后：不再覆
- * 盖骨骼，恢复 {@code traverse} 循环扫描动画。
+ * 有目标时：{@code targetId} 同步到客户端，渲染器每帧按目标实时位置驱动偏航/俯仰，炮口始终指向目标。目标被摧毁或消失后：不再覆盖，恢复循环扫描。
+ * 模型渲染走 {@code RamMk49Renderer}（IcbmMesh 网格），本类不再依赖 GeckoLib 动画。
  */
-public class RamMk49BlockEntity extends BlockEntity implements GeoBlockEntity, Container {
+public class RamMk49BlockEntity extends BlockEntity implements Container {
 
     /** 弹槽数量（储量，与模型的 21 根发射管解耦）。 */
     public static final int BAYS = 60;
@@ -90,24 +83,13 @@ public class RamMk49BlockEntity extends BlockEntity implements GeoBlockEntity, C
     public static final int CONFIRM_TICKS = 20 * 20;
     /** 手动模式下重复提示的间隔（tick）。 */
     private static final int NOTICE_INTERVAL = 20 * 8;
-
-    /** 无目标时的循环扫描动画（Blockbench 完整键名）。 */
-    private static final RawAnimation TRAVERSE =
-            RawAnimation.begin().thenLoop("animation.ram_mk49.traverse");
     /**
-     * 发射动画：21 根发射管按行列顺序依次出管（7.6 s 单次）。
-     *
-     * 此前只注册了 {@link #TRAVERSE}，模型自带的 {@code fire} 动画从未播放，实机表现为「弹打出去了、发射架完全没有开火动作」。现在每发导弹触发一次：GeckoLib 的触发式动画在播放
-     * 期间重复触发不会重新开始，所以一轮 16 发只会从头播一次，形成连续的出管波浪。
+     * 目标失效后的再索敌延迟（tick）：目标在手期间不做全量重扫（见 serverTick），
+     * 失效瞬间先等这窗口再全表扫描，防止包线边缘的目标闪断触发连续全表扫描。
      */
-    private static final RawAnimation FIRE =
-            RawAnimation.begin().thenPlay("animation.ram_mk49.fire");
-    /** 触发式动画的控制器名 / 动画名。 */
-    private static final String FIRE_CONTROLLER = "fire";
-    private static final String FIRE_ANIM = "fire";
+    private static final int REACQUIRE_TICKS = 10;
 
     private final NonNullList<ItemStack> items = NonNullList.withSize(BAYS, ItemStack.EMPTY);
-    private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
     private int mode = MODE_AUTO;
     private int cooldown;
@@ -116,31 +98,14 @@ public class RamMk49BlockEntity extends BlockEntity implements GeoBlockEntity, C
     private int confirmTicks;
     private int noticeCooldown;
     private int targetId = -1;
+    /** 目标失效后的再索敌倒计时（见 {@link #REACQUIRE_TICKS}）。 */
+    private int rescanDelay;
     /** 客户端渲染用：平滑后的炮塔偏航/俯仰（弧度）。 */
     private float renderYaw;
     private float renderPitch;
 
     public RamMk49BlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.RAM_MK49, pos, state);
-    }
-
-    // ================================================================ GeckoLib
-
-    @Override
-    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        // 常驻扫描动画：有目标时渲染器覆盖 Traverse 骨骼做实时瞄准；
-        // 目标消失后不再覆盖，动画自然恢复循环扫描。
-        controllers.add(new AnimationController<>(this, "main", 2,
-                state -> state.setAndContinue(TRAVERSE)));
-        // 发射动画：默认 STOP，只由服务端 triggerAnim 触发（见 fire()）。
-        controllers.add(new AnimationController<>(this, "fire", 0,
-                state -> PlayState.STOP)
-                .triggerableAnim(FIRE_ANIM, FIRE));
-    }
-
-    @Override
-    public AnimatableInstanceCache getAnimatableInstanceCache() {
-        return this.cache;
     }
 
     // ================================================================ tick
@@ -159,19 +124,31 @@ public class RamMk49BlockEntity extends BlockEntity implements GeoBlockEntity, C
             be.noticeCooldown--;
         }
 
-        // 每 10 tick 重扫一次目标（20Hz 下不必每 tick 全量扫描）。
+        // 每 10 tick 检查一次索敌（20Hz 下不必每 tick 全量扫描）。
         // 弹仓空时不再扫：450 格实体表遍历是本方块唯一的大开销，
         // 没弹时（自动/手动）既不能发射也无需提示；清掉残留目标让炮塔回扫描动画。
+        // 目标在手时也不全量重扫：目标 id 的有效性由下方每 tick 校验维护
+        // （丢失即刻清零并进入 REACQUIRE_TICKS 再索敌窗口），锁定期
+        // 省掉的正是「已咬住目标仍每 0.5 s 全表扫一遍」的常态开销。
         // 原来是 `& 9L`（只清除 bit0/bit3，命中 1/4 的 tick），与注释的「每 10 tick」
         // 不符，findTarget 会多跑 2.5 倍。这里统一成 % 10。
         if ((serverLevel.getGameTime() + pos.asLong()) % 10L == 0L) {
-            be.setTarget(serverLevel, pos, state,
-                    be.ammoCount() > 0 ? be.findTarget(serverLevel) : -1);
+            if (be.ammoCount() <= 0) {
+                be.setTarget(serverLevel, pos, state, -1);
+            } else if (be.rescanDelay > 0) {
+                be.rescanDelay--;
+            } else if (be.targetId < 0) {
+                be.setTarget(serverLevel, pos, state, be.findTarget(serverLevel));
+            }
         }
 
         Entity target = be.targetId >= 0 ? serverLevel.getEntity(be.targetId) : null;
         if (target == null || !be.isEnemy(target) || target.isRemoved()) {
+            boolean lost = be.targetId >= 0;   // 有目标 → 失效才叫丢失；无目标本来就在正常索敌
             be.setTarget(serverLevel, pos, state, -1);
+            if (lost) {
+                be.rescanDelay = REACQUIRE_TICKS;
+            }
             return;
         }
 
@@ -239,14 +216,16 @@ public class RamMk49BlockEntity extends BlockEntity implements GeoBlockEntity, C
         Entity best = null;
         double bestDist = rangeSqr + 1.0D;
         for (Entity e : level.getAllEntities()) {
-            if (e.isRemoved() || !e.isAlive() || !this.isEnemy(e)) {
+            if (e.isRemoved() || !e.isAlive()) {
                 continue;
             }
+            // 先距离后类型：服务端实体表的大头是玩家/生物/掉落物，三次减乘
+            // 比 instanceof 链便宜，半径外的实体不必再走 isEnemy。
             double dx = e.getX() - this.scanX;
             double dy = e.getY() - this.scanY;
             double dz = e.getZ() - this.scanZ;
             double d = dx * dx + dy * dy + dz * dz;
-            if (d < bestDist) {
+            if (d < bestDist && this.isEnemy(e)) {
                 best = e;
                 bestDist = d;
             }
@@ -321,8 +300,6 @@ public class RamMk49BlockEntity extends BlockEntity implements GeoBlockEntity, C
         // 注入，RAM 走的是本构造，不注入就等于「免疫热诱弹」。
         missile.setDecoyChance(MISSILE_DECOY_CHANCE);
         level.addFreshEntity(missile);
-        // 发射架动作：21 管出管动画（客户端按触发包播放，播放中重复触发不重启）。
-        this.triggerAnim(FIRE_CONTROLLER, FIRE_ANIM);
         // 筒口燃气：每发只给一小团，齐射时会连成短促的烟柱（与 AH-64 火箭同一量级）。
         level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE,
                 origin.x, origin.y, origin.z, 6, 0.22D, 0.18D, 0.22D, 0.015D);
@@ -370,13 +347,13 @@ public class RamMk49BlockEntity extends BlockEntity implements GeoBlockEntity, C
 
     /**
      * 每渲染帧按当前目标的实时位置更新炮塔瞄准角（弧度）。
-     * @return {@code true} = 正在瞄准目标（渲染器应覆盖 {@code Traverse} 骨骼）； {@code false} = 没有目标（渲染器不覆盖，让 {@code traverse} 动画继续扫描）
+     * @return {@code true} = 正在瞄准目标（渲染器用 {@link #renderYawRad()} / {@link #renderPitchRad()} 覆盖扫描）； {@code false} = 没有目标（渲染器改用循环扫描，并调用 {@link #syncRenderYaw}）
      */
     public boolean updateRenderAim(float partialTick) {
         Entity target = this.level != null && this.targetId >= 0
                 ? this.level.getEntity(this.targetId) : null;
         if (target == null || !target.isAlive()) {
-            // 无目标：俯仰平滑回平；偏航由渲染器用动画当前角度回填
+            // 无目标：俯仰平滑回平；偏航由渲染器用扫描当前角度回填
             this.renderPitch = Mth.lerp(0.20F, this.renderPitch, 0.0F);
             return false;
         }
@@ -403,9 +380,9 @@ public class RamMk49BlockEntity extends BlockEntity implements GeoBlockEntity, C
         return true;
     }
 
-    /** 无目标时由渲染器回填：把循环动画的当前角度作为下次瞄准的平滑起点。 */
-    public void syncRenderYaw(float animationYaw) {
-        this.renderYaw = animationYaw;
+    /** 无目标时由渲染器回填：把循环扫描的当前角度作为下次瞄准的平滑起点。 */
+    public void syncRenderYaw(float sweepYaw) {
+        this.renderYaw = sweepYaw;
     }
 
     /** 渲染器读取：偏航（弧度，已含方块朝向补偿）。 */

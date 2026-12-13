@@ -121,7 +121,7 @@ public final class AamTrailFx {
                 ti.remove();
             }
         }
-        while (ORPHANS.size() > ORPHAN_MAX) {
+        while (ORPHANS.size() > Mth.ceil(ORPHAN_MAX * FxQuality.puffCap())) {
             ORPHANS.remove(0);
         }
 
@@ -144,7 +144,10 @@ public final class AamTrailFx {
         for (AircraftMissileEntity missile : missiles) {
             Trail tr = TRAILS.computeIfAbsent(missile.getId(),
                     id -> new Trail(missile.model() == AircraftMissileEntity.MODEL_RAM));
-            Vec3 tail = step(tr, missile, partial, now);
+            // 距离 LOD：远处布点间距放大（烟团密度线性下降）、光晕超距不画。
+            // 距离平方只算一次，step / 光晕共用。
+            double distSqr = camPos.distanceToSqr(missile.position());
+            Vec3 tail = step(tr, missile, partial, now, distSqr);
             stepAndDrawPuffs(tr.puffs, tr.dt, smokeVc, mat, left, up);
             drawExhaustGlow(glowVc, mat, left, up, tail, tr,
                     missile, camPos, partial);
@@ -173,9 +176,10 @@ public final class AamTrailFx {
      * 推进一枚导弹的烟团状态，返回本帧尾喷口位置（供光晕绘制）。
      *
      * 布点用线段重采样：累计「上一帧尾喷口 → 本帧尾喷口」的长度，每满 {@link #SPACING}（RAM 用 {@link #RAM_SPACING}）格在该距离处落一枚烟团，与 SW 的按位移回填同构，高速 3.2
-     * 格/tick 与低速 0.9 格/tick 拉出的烟带密度一致。
+     * 格/tick 与低速 0.9 格/tick 拉出的烟带密度一致。距离 LOD：{@code distSqr} 超出 {@link FxQuality} 的起点后布点间距线性放大（最多 3 倍），远处烟团数按比例下降、烟带仍连续。
      */
-    private static Vec3 step(Trail tr, AircraftMissileEntity m, float partial, long now) {
+    private static Vec3 step(Trail tr, AircraftMissileEntity m, float partial, long now,
+                             double distSqr) {
         float dt = tr.lastNanos == 0L ? (1.0F / 60.0F) : (now - tr.lastNanos) / 1.0E9F;
         tr.lastNanos = now;
         if (!(dt > 0.0F) || !Float.isFinite(dt)) {
@@ -183,7 +187,7 @@ public final class AamTrailFx {
         }
         dt = Math.min(dt, MAX_DT);
         tr.dt = dt;
-        double spacing = tr.ram ? RAM_SPACING : SPACING;
+        double spacing = (tr.ram ? RAM_SPACING : SPACING) * FxQuality.spacingScale(distSqr);
 
         Vec3 tail = tailOf(m, partial, tr);
 
@@ -216,7 +220,7 @@ public final class AamTrailFx {
         tr.lastY = tail.y;
         tr.lastZ = tail.z;
 
-        while (tr.puffs.size() > PUFF_MAX) {
+        while (tr.puffs.size() > Mth.ceil(PUFF_MAX * FxQuality.puffCap())) {
             tr.puffs.remove(0);
         }
         return tail;
@@ -296,12 +300,14 @@ public final class AamTrailFx {
     /**
      * 尾喷口发动机光晕：白热内核 + 橙色外晕两层加色方片，逐帧抖闪（羽流喘动感）。
      *
-     * RAM 分支：只画径向软边 billboard（几何上不可能出现方形），尺寸按小弹体收缩到约 55%，内核偏冷白；离筒前 {@value #RAM_FLASH_TICKS} tick 另叠一圈快速扩散、二次方淡出的白色
-     * 短闪，表现发射瞬间的喷焰。
+     * 距离 LOD：入口按 {@link FxQuality#glowVisible} 统一剔除——AIM 系此前无上限（远处亚像素光晕纯属闪烁噪点），RAM 系旧的 256 格判断并入同一入口。离筒短闪同受此剔除。
      */
     private static void drawExhaustGlow(VertexConsumer vc, Matrix4f mat, Vec3 left, Vec3 up,
                                         Vec3 tail, Trail tr, AircraftMissileEntity missile,
                                         Vec3 camPos, float partial) {
+        if (!FxQuality.glowVisible(camPos.distanceToSqr(tail))) {
+            return;
+        }
         float flick = 0.80F + 0.20F * tr.random.nextFloat();
         // 光影 HDR/Bloom 下加法热核容易过曝，乘统一衰减系数。
         float gs = IcbmShaderCompat.glowScale();
@@ -312,14 +318,11 @@ public final class AamTrailFx {
                     1.0F * gs, 0.96F * gs, 0.86F * gs, 0.85F * flick);
             return;
         }
-        // 远端只留烟：256 格外的光晕已经小于一个像素，纯属闪烁噪点。
-        if (camPos.distanceToSqr(tail) < 256.0D * 256.0D) {
-            // 常规小光晕：暖橙外晕 + 冷白内核（比 AIM 系小一档，不与弹体抢视觉）
-            quad(vc, mat, left, up, tail.x, tail.y, tail.z, 0.30F,
-                    1.0F * gs, 0.62F * gs, 0.32F * gs, 0.30F * flick);
-            quad(vc, mat, left, up, tail.x, tail.y, tail.z, 0.15F,
-                    1.0F * gs, 0.98F * gs, 0.94F * gs, 0.72F * flick);
-        }
+        // 常规小光晕：暖橙外晕 + 冷白内核（比 AIM 系小一档，不与弹体抢视觉）
+        quad(vc, mat, left, up, tail.x, tail.y, tail.z, 0.30F,
+                1.0F * gs, 0.62F * gs, 0.32F * gs, 0.30F * flick);
+        quad(vc, mat, left, up, tail.x, tail.y, tail.z, 0.15F,
+                1.0F * gs, 0.98F * gs, 0.94F * gs, 0.72F * flick);
         // 离筒短闪：前 5 tick 从 0.55 格扩散到 1.3 格，亮度二次方衰减。
         float launchAge = missile.tickCount + partial;
         if (launchAge < RAM_FLASH_TICKS) {

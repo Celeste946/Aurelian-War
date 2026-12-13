@@ -1,6 +1,8 @@
 package chinese.steel.com.entity.tank;
 
 import chinese.steel.com.entity.ImpactSurface;
+import chinese.steel.com.entity.KillFeedEvents;
+import chinese.steel.com.entity.OwnedProjectile;
 import chinese.steel.com.net.WeaponFxBus;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -26,7 +28,7 @@ import java.util.List;
  * 客户端不结算命中；曳光也不按实体位置画，而是用 {@link #tracerHead(float)} 复刻同一条解析弹道（见 {@code anchorReady} 的说明），位置同步包每 2 tick 才来一次，拿它当渲染位置会让
  * 曳光周期性地被拽回，表现为高频抽搐。
  */
-public class TankMgBulletEntity extends Entity {
+public class TankMgBulletEntity extends Entity implements OwnedProjectile {
 
     /** 最长寿命（tick）：6 格/tick × 60 tick = 360 格，覆盖机枪的有效交战距离。 */
     private static final int MAX_LIFE = 60;
@@ -113,7 +115,7 @@ public class TankMgBulletEntity extends Entity {
         if (hit != null) {
             WeaponFxBus.queueImpact((ServerLevel) this.level(), from.add(to).scale(0.5D),
                     this.backDirection(), ImpactSurface.METAL, 1.0F);
-            hit.hurt(this.damageSources().generic(), DAMAGE);
+            hit.hurt(KillFeedEvents.attributed(this.damageSources().generic(), this, this.owner), DAMAGE);
             this.discard();
             return;
         }

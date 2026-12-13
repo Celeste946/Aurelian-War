@@ -8,6 +8,7 @@ import chinese.steel.com.entity.F14Entity;
 import chinese.steel.com.entity.F22Entity;
 import chinese.steel.com.entity.J20Entity;
 import chinese.steel.com.entity.JetCockpit;
+import chinese.steel.com.entity.Mh60Entity;
 import chinese.steel.com.entity.WreckFx;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -167,6 +168,9 @@ public final class WreckShell {
         }
         if (e instanceof B2BomberEntity) {
             return IcbmMeshLibrary.B2;
+        }
+        if (e instanceof Mh60Entity) {
+            return IcbmMeshLibrary.MH60;
         }
         if (e instanceof Ah64Entity) {
             return IcbmMeshLibrary.AH64;
@@ -605,6 +609,11 @@ public final class WreckShell {
                     new float[]{-2.4F, 0.5F, -4.7F, 2.4F, 2.5F, -3.3F}, 4.0F, 7.0F, 2.6F));
             out.add(Spec.impact(new String[]{"body"}, false,
                     new float[]{-2.6F, 0.5F, 3.2F, 2.6F, 2.5F, 4.7F}, 4.0F, 6.0F, 2.6F));
+        } else if (e instanceof Mh60Entity) {
+            // 旋翼盘整体被打飞：绕盘面法线自转，落地后逐渐停转（盒 = tools/mh60_bake 实测的 rotor 部件包围盒）
+            out.add(Spec.killAxis(new String[]{"rotor"}, true,
+                    new float[]{-9.4F, 3.3F, -13.1F, 9.4F, 4.7F, 5.6F},
+                    2.8F, 4.4F, 0.0F, 7.0F, new float[]{0.0F, 1.0F, 0.0F}));
         } else if (e instanceof Ah64Entity) {
             // 旋翼盘整体被打飞：绕盘面法线自转，落地后逐渐停转
             out.add(Spec.killAxis(new String[]{"rotor"}, true,
@@ -643,7 +652,8 @@ public final class WreckShell {
         double ez = Mth.lerp(partial, e.zo, e.getZ());
         st.track(level, ex, ey, ez, t);
 
-        float scale = e instanceof Ah64Entity ? (float) Ah64Entity.MODEL_SCALE : 1.0F;
+        float scale = e instanceof Ah64Entity && !(e instanceof Mh60Entity)
+                ? (float) Ah64Entity.MODEL_SCALE : 1.0F;
         // 渲染器同源的机体姿态（世界系）与它的逆：世界位移 / 姿态要换算回模型空间
         Quaternionf rot = orientation(e, partial, SCRATCH_Q);
         Quaternionf inv = SCRATCH_Q2.set(rot).invert();

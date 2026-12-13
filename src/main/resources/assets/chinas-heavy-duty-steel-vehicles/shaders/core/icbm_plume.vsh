@@ -10,6 +10,12 @@ in vec3 Normal;
 uniform mat4 ModelViewMat;
 uniform mat4 ProjMat;
 uniform float GameTime;
+/* 单调帧时钟（tick，含 tickDelta），由 IcbmPlumeFx 每帧写入。
+ *
+ * 不要用 GameTime 推时间：原版把 GameTime 归一化成「当天 tick / 24000」，
+ * 乘 2400 后在跨天时从 2400 直接跳回 0 —— 湍流相位、激波胞格、噪声流速
+ * 全部瞬移一次（发射过程中刚好跨天就会看到整条尾焰「抖一下」）。 */
+uniform float PlumeClock;
 
 out vec4 vColor;
 out vec2 vUv;
@@ -17,6 +23,9 @@ out vec2 vUv;
 out vec4 vData;
 out vec3 vNView;
 out vec3 vVView;
+/* 世界空间（world − camera）位置与 billboard 标架轴：烟团层做体积光影用 */
+out vec3 vWorldPos;
+out vec3 vAxis;
 
 /* ICBM 尾羽顶点着色器。
  *
@@ -40,7 +49,7 @@ void main() {
     vUv = UV0;
     vColor = Color;
 
-    float time = GameTime * 2400.0;
+    float time = PlumeClock;
     float flame = 1.0 - step(1.5, layer);                              // layer 0/1
     float plasma = step(3.5, layer) * (1.0 - step(4.5, layer));        // layer 4
     float displace = max(flame, plasma);
@@ -58,4 +67,6 @@ void main() {
     gl_Position = ProjMat * view;
     vNView = mat3(ModelViewMat) * Normal;
     vVView = view.xyz;
+    vWorldPos = pos;
+    vAxis = Normal;
 }

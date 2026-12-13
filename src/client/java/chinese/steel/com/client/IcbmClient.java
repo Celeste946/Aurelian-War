@@ -7,6 +7,7 @@ import chinese.steel.com.client.camera.JetCameraController;
 import chinese.steel.com.client.camera.JetCameraFollower;
 import chinese.steel.com.client.fx.IcbmAirburstFx;
 import chinese.steel.com.client.fx.IcbmBlastFx;
+import chinese.steel.com.client.fx.IcbmBurstFx;
 import chinese.steel.com.client.fx.IcbmFlash;
 import chinese.steel.com.client.fx.IcbmTracerFx;
 import chinese.steel.com.client.fx.IcbmPlumeFx;
@@ -34,6 +35,7 @@ import chinese.steel.com.client.render.F14Renderer;
 import chinese.steel.com.client.render.F22Renderer;
 import chinese.steel.com.client.render.J20Renderer;
 import chinese.steel.com.client.render.M1A2Renderer;
+import chinese.steel.com.client.render.Mh60Renderer;
 import chinese.steel.com.client.render.OrdnanceRenderer;
 import chinese.steel.com.client.render.ParachuteRenderer;
 import chinese.steel.com.client.render.TelLauncherRenderer;
@@ -47,6 +49,7 @@ import chinese.steel.com.entity.F14Entity;
 import chinese.steel.com.entity.F22Entity;
 import chinese.steel.com.entity.J20Entity;
 import chinese.steel.com.entity.JetCockpit;
+import chinese.steel.com.entity.Mh60Entity;
 import chinese.steel.com.entity.TelLauncherEntity;
 import chinese.steel.com.net.AircraftControlPayload;
 import chinese.steel.com.net.B2LoadoutOpenPayload;
@@ -59,32 +62,23 @@ import chinese.steel.com.net.VehicleParkPayload;
 import chinese.steel.com.registry.IcbmRegistry;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import chinese.steel.com.client.gui.MachineScreen;
-import chinese.steel.com.menu.MachineMenu;
 import chinese.steel.com.client.gui.PowerSupplyScreen;
 import chinese.steel.com.client.gui.RefineryScreen;
 import chinese.steel.com.IcbmMod;
-import chinese.steel.com.client.render.ServicePipeRenderer;
 import chinese.steel.com.client.render.ServiceRenderer;
 import chinese.steel.com.registry.ModBlockEntities;
-import chinese.steel.com.registry.ModBlocks;
 import chinese.steel.com.registry.ModMenus;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
-import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
-import net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
@@ -108,6 +102,8 @@ public final class IcbmClient {
     private static boolean pendingSecondary;
     /** 本 tick 是否消费到「热诱弹投放」（AH-64，驾驶位与武器官位共用）。 */
     private static boolean pendingFlare;
+    /** 本 tick 消费到的 MH-60M 一次性动作（舱门 / 索降 / 悬停定高）；一 tick 只发一个。 */
+    private static byte pendingMh60 = AircraftControlPayload.ACT_NONE;
 
     // ---- 下机末态（驻机）回传 ----
     /** 本 tick 仍骑乘、且正在被采样的航空器。 */
@@ -150,20 +146,6 @@ public final class IcbmClient {
     /** 上一 tick 是否在驾驶 M1A2（离开时复位右键缩放）。 */
     private static boolean tankZoomActive;
 
-    /**
-     * 燃油泵与供电方块共用 {@link MachineMenu}，但界面是两套独立组件。
-     *
-     * 必须用一个返回 {@code AbstractContainerScreen<MachineMenu>} 的方法而不是三元表达式：{@code ScreenRegistry.register} 的 {@code S extends Screen & MenuAccess<H>} 需
-     * 要确定的具体类型，两个不同 Screen 子类的三元表达式推不出 S。
-     */
-    private static AbstractContainerScreen<MachineMenu> machineScreen(
-            MachineMenu menu, Inventory inventory, Component title) {
-        if (menu.fuel()) {
-            return new MachineScreen(menu, inventory, title);
-        }
-        return new PowerSupplyScreen(menu, inventory, title);
-    }
-
     public static void init() {
         EntityRendererRegistry.register(IcbmRegistry.TEL, TelLauncherRenderer::new);
         EntityRendererRegistry.register(IcbmRegistry.MISSILE, IcbmMissileRenderer::new);
@@ -175,6 +157,7 @@ public final class IcbmClient {
         EntityRendererRegistry.register(IcbmRegistry.TANK_SHELL,
                 ctx -> new OrdnanceRenderer<>(ctx, IcbmMeshLibrary.ROCKET, 0.2F));
         EntityRendererRegistry.register(IcbmRegistry.AH64, Ah64Renderer::new);
+        EntityRendererRegistry.register(IcbmRegistry.MH60, Mh60Renderer::new);
         EntityRendererRegistry.register(IcbmRegistry.B2, B2Renderer::new);
         EntityRendererRegistry.register(IcbmRegistry.J20, J20Renderer::new);
         // F-14：可变后掠翼 / 全动平尾 / 双垂尾 / 半透明座舱盖
@@ -183,28 +166,14 @@ public final class IcbmClient {
         EntityRendererRegistry.register(IcbmRegistry.F22, F22Renderer::new);
         // 降落伞：跳机后挂在玩家头顶（网格由 GeckoLib 资产烘焙）
         EntityRendererRegistry.register(IcbmRegistry.PARACHUTE, ParachuteRenderer::new);
-        // 燃油泵 / 供电方块：工作叶轮 + 对接飞机的输油/输电管道
-        BlockEntityRendererRegistry.register(ModBlockEntities.FUEL_PUMP,
-                ctx -> new ServiceRenderer<>(ctx));
+        // 供电方块：工作叶轮 + 对接飞机的输电管道
         BlockEntityRendererRegistry.register(ModBlockEntities.POWER_SUPPLY,
                 ctx -> new ServiceRenderer<>(ctx));
-        // 服务管道：油柱动画每帧在 BER 里重画（玻璃 / 油柱 / 脉冲三份独立模型）。
-        BlockEntityRendererRegistry.register(ModBlockEntities.SERVICE_PIPE,
-                ctx -> new ServicePipeRenderer(ctx));
-        // RAM Mk 49：GeckoLib 渲染（traverse 扫描 / fire 21 管出管）+ 弹药模式界面
+        // RAM Mk 49：IcbmMesh 网格直绘（无目标循环扫描 / 有目标实时瞄准）+ 弹药模式界面
         BlockEntityRendererRegistry.register(ModBlockEntities.RAM_MK49,
                 chinese.steel.com.client.render.RamMk49Renderer::new);
         net.fabricmc.fabric.api.client.screenhandler.v1.ScreenRegistry.register(
                 ModMenus.RAM_MK49, chinese.steel.com.client.screen.RamMk49Screen::new);
-        // 方块模型只保留了不透明部分（钢壳 / 法兰 / 内壁 / 贴花）→ cutout：
-        // 贴花贴图有 alpha 0 的背景，solid 会把它糊成黑块；cutout 正常写深度，能挡住管内的油柱。
-        BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.SERVICE_PIPE, RenderType.cutout());
-        // BER 那三份模型没有 blockstate 引用，必须显式交给模型加载器烘焙，
-        // 否则 getModel 拿到的是 missing model（紫黑格）。
-        ModelLoadingPlugin.register(ctx -> ctx.addModels(
-                IcbmMod.id("block/service_pipe_fuel"),
-                IcbmMod.id("block/service_pipe_pulse"),
-                IcbmMod.id("block/service_pipe_glass")));
         // 热诱弹：实体本身无几何，视觉 = 三层加色光晕 + FlareDecoyFx 的烟团/火星
         EntityRendererRegistry.register(IcbmRegistry.FLARE, FlareDecoyRenderer::new);
         EntityRendererRegistry.register(IcbmRegistry.ROCKET,
@@ -239,10 +208,9 @@ public final class IcbmClient {
         net.fabricmc.fabric.api.client.screenhandler.v1.ScreenRegistry.register(
                 IcbmRegistry.TANK_AMMO_MENU,
                 chinese.steel.com.client.gui.TankAmmoScreen::new);
-        // 燃油泵 / 供电方块共用 MachineMenu，但界面分开：两者是完全不同的机器，
-        // 供电方块要的是电量柱 + 走势，燃油泵要的是油量 + 火焰，不做成同一张皮。
+        // 供电方块补给界面（电量柱 + 走势）
         net.fabricmc.fabric.api.client.screenhandler.v1.ScreenRegistry.register(
-                ModMenus.MACHINE, IcbmClient::machineScreen);
+                ModMenus.MACHINE, PowerSupplyScreen::new);
         net.fabricmc.fabric.api.client.screenhandler.v1.ScreenRegistry.register(
                 ModMenus.REFINERY, RefineryScreen::new);
         // 核爆体积蘑菇云：注册自定义核心着色器 + 世界渲染回调（光影启用时自动回退）
@@ -263,6 +231,8 @@ public final class IcbmClient {
         chinese.steel.com.client.fx.WreckFireFx.init();
         // 洲际导弹尾羽：着色器体积烟柱 + 双层锥焰 + 发射台尘云（替换原版粒子尾迹）
         IcbmPlumeFx.init();
+        // 洲际导弹空爆体积蘑菇云：复用 icbm_plume 程序的 layer 7/8，与粒子层叠加
+        IcbmBurstFx.init();
         // 热诱弹：体积烟团 + 火星（逐帧模拟，状态按实体 id 缓存）
         FlareDecoyFx.init();
         // 空空导弹尾烟：按距离连续布点 + 白热→暖灰长寿命烟团 + 发动机光晕
@@ -283,8 +253,10 @@ public final class IcbmClient {
         chinese.steel.com.client.hud.J20GForceFx.register();
         // RWR 威胁状态机：每 tick 推进一次（HUD 只读快照，不在渲染回调里计时）
         chinese.steel.com.client.rwr.RwrModel.register();
-        // AH-64 旋翼循环音：跟随实体、随转速改音量与音高
+        // 直升机旋翼循环音（AH-64 / MH-60M）：跟随实体、随转速改音量与音高
         chinese.steel.com.client.sound.HeliRotorSound.register();
+        // MH-60M 索降绳摆动：客户端 Verlet 链，挂点跟随机体、绳尾带惯性滞后（渲染端只读节点）
+        chinese.steel.com.client.Mh60RopePhysics.register();
         // 1130 近防炮开火音：由已同步的开火序号驱动，停火 3 tick 内淡出（见类注释）
         chinese.steel.com.client.sound.CiwsFireSound.register();
         // J-20 发动机循环音：随油门/加力改音量与音高，落地停车淡出
@@ -299,6 +271,10 @@ public final class IcbmClient {
         // 姿态梯/读数之上，且各自独立判定「本机是否为 J-20/F-14」（JetCockpit 端口）。
         chinese.steel.com.client.hud.RadarHud.register();
         chinese.steel.com.client.hud.RwrHud.register();
+        // MH-60M 专属 360° 雷达盘：右下角圆形盘，只给驾驶位看（喷气机的扇形盘右下角本来就是空的）
+        chinese.steel.com.client.hud.Mh60RadarHud.register();
+        // 右上角玩家击杀播报（服务端 KillFeedPayload 驱动，任何视角/载具都显示）
+        chinese.steel.com.client.hud.KillFeedHud.register();
         // 第三人称导弹锁定准星（J-20 / F-14 导弹模式）：屏幕中心的外环 + 内环，
         // 按住 [Z] 索敌收满即锁定、内环转红。必须晚于 AircraftHud，
         // 第三人称驾驶位 HUD 整体让位后，它是画面上唯一的锁定反馈。
@@ -315,6 +291,8 @@ public final class IcbmClient {
         chinese.steel.com.client.hud.AircraftHealthBarHud.register();
         // 第三人称导弹来袭告警：红框 + 弹名 + 世界坐标（画在飞行 HUD 之上）
         chinese.steel.com.client.hud.MissileWarningHud.register();
+        // 敌机目视标记：驾驶喷气机时给视野内的敌机套白色小方框（POSITION_COLOR 几何直绘）
+        chinese.steel.com.client.hud.EnemyBoxHud.register();
         // J20MinimapShaders 于 2026-11-14 停止注册：J-20 的圆形地形小地图已被
         // RadarHud 的扇形雷达盘取代（与 chinese-steel 扩展包对齐）。类与着色器
         // 资源保留在仓库中，需要恢复时把这一行放开 + AircraftHud 里恢复 render 调用。
@@ -361,6 +339,16 @@ public final class IcbmClient {
                 chinese.steel.com.net.WeaponFxPayload.TYPE,
                 (payload, player, sender) ->
                         chinese.steel.com.client.fx.WeaponFxClient.accept(payload));
+
+        // 击杀播报：右上角信息条（服务端判定，全维度广播）。载具用翻译键，客户端按自己的语言显示
+        ClientPlayNetworking.registerGlobalReceiver(
+                chinese.steel.com.net.KillFeedPayload.TYPE,
+                (payload, player, sender) ->
+                        chinese.steel.com.client.hud.KillFeedHud.push(
+                                payload.killer(),
+                                payload.victimIsVehicle()
+                                        ? Component.translatable(payload.victim()).getString()
+                                        : payload.victim()));
 
         ClientPlayNetworking.registerGlobalReceiver(IcbmEventPayload.TYPE,
                 (payload, player, sender) -> {
@@ -418,6 +406,17 @@ public final class IcbmClient {
                             instanceof J20Entity jet) {
                         Minecraft.getInstance().setScreen(
                                 new chinese.steel.com.client.gui.J20LoadoutScreen(jet));
+                    }
+                });
+
+        // 右键 1130 → 服务端下发打开火控面板（模式选择 / 自动配置，与 B-2 同一模式）
+        ClientPlayNetworking.registerGlobalReceiver(
+                chinese.steel.com.net.CiwsOpenScreenPayload.TYPE,
+                (payload, player, sender) -> {
+                    if (player.level().getEntity(payload.entityId())
+                            instanceof chinese.steel.com.entity.Type1130Entity turret) {
+                        Minecraft.getInstance().setScreen(
+                                new chinese.steel.com.client.gui.CiwsControlScreen(turret));
                     }
                 });
 
@@ -523,10 +522,24 @@ public final class IcbmClient {
                 // 弹种切换走鼠标滚轮 + 右下角 HUD（B2WeaponWheel），不再占用 J 键。
             }
             // AH-64 热诱弹：驾驶位与武器官位都能投，所以这里只按「机型」判断、
-            // 不区分是不是 controlling passenger。
-            if (air instanceof Ah64Entity) {
+            // 不区分是不是 controlling passenger。MH-60M 没有热诱弹，J 键留给它什么也不做。
+            if (air instanceof Ah64Entity && !(air instanceof Mh60Entity)) {
                 while (VehicleInputMode.consumeClick(VehicleKey.FLARE)) {
                     pendingFlare = true;
+                }
+            }
+            // MH-60M：舱门 / 索降 / 悬停定高都是上升沿动作，同一 tick 只发一个。
+            if (air instanceof Mh60Entity) {
+                if (VehicleInputMode.consumeClick(VehicleKey.MH60_DOOR_L)) {
+                    pendingMh60 = AircraftControlPayload.ACT_MH60_DOOR_L;
+                } else if (VehicleInputMode.consumeClick(VehicleKey.MH60_DOOR_R)) {
+                    pendingMh60 = AircraftControlPayload.ACT_MH60_DOOR_R;
+                } else if (VehicleInputMode.consumeClick(VehicleKey.MH60_ROPE_L)) {
+                    pendingMh60 = AircraftControlPayload.ACT_MH60_ROPE_L;
+                } else if (VehicleInputMode.consumeClick(VehicleKey.MH60_ROPE_R)) {
+                    pendingMh60 = AircraftControlPayload.ACT_MH60_ROPE_R;
+                } else if (VehicleInputMode.consumeClick(VehicleKey.MH60_HOVER)) {
+                    pendingMh60 = AircraftControlPayload.ACT_MH60_HOVER;
                 }
             }
             air.clientThrottle = axis(VehicleKey.FORWARD, VehicleKey.BACK);
@@ -536,6 +549,7 @@ public final class IcbmClient {
             pendingPrimary = false;
             pendingSecondary = false;
             pendingFlare = false;
+            pendingMh60 = AircraftControlPayload.ACT_NONE;
         }
     }
 
@@ -596,6 +610,7 @@ public final class IcbmClient {
         IcbmFlash.tick();
         IcbmBlastFx.tick();
         IcbmAirburstFx.tick();
+        IcbmBurstFx.tick();
         NukeCloudFx.tick();
         // 尾羽轨迹采样必须在渲染之前（END_CLIENT_TICK 早于本帧/下一帧的世界渲染）
         IcbmPlumeFx.tick(mc);
@@ -657,6 +672,10 @@ public final class IcbmClient {
         }
         if (player.getVehicle() instanceof chinese.steel.com.entity.tank.M1A2Entity tank) {
             sendTank(mc, player, tank);
+            return;
+        }
+        if (player.getVehicle() instanceof chinese.steel.com.entity.Type1130Entity turret) {
+            sendCiws(mc, player, turret);
             return;
         }
         if (!(player.getVehicle() instanceof TelLauncherEntity tel)) {
@@ -856,13 +875,16 @@ public final class IcbmClient {
         // AH-64 机炮：按住左键持续射击（F-14 同语义）。
         // 客户端每 tick 重发 ACT_FIRE_PRIMARY，服务端按「本 tick 是否收到」决定是否开火；
         // 松开后自然停发，不需要额外的停火包。
-        final boolean ah64HoldGun = air instanceof Ah64Entity
+        final boolean ah64HoldGun = air instanceof Ah64Entity && !(air instanceof Mh60Entity)
                 && VehicleInputMode.isDown(VehicleKey.PRIMARY);
 
         if (impact > 0.0F) {
             // 撞击优先级最高：服务端按这个速度结算伤害，其余动作下一 tick 再说
             action = AircraftControlPayload.ACT_IMPACT;
             collective = impact;
+        } else if (pendingMh60 != AircraftControlPayload.ACT_NONE) {
+            // MH-60M 的一次性动作：按键是上升沿、只出现一帧，排在其他动作之前
+            action = pendingMh60;
         } else if (pendingFlare) {
             // 热诱弹排在开火之前：按键是上升沿、只出现一帧，丢失无法补发；
             // 开火是按住式，晚一帧不影响。
@@ -887,6 +909,7 @@ public final class IcbmClient {
         pendingPrimary = false;
         pendingSecondary = false;
         pendingFlare = false;
+        pendingMh60 = AircraftControlPayload.ACT_NONE;
 
         // 动作非 0 每 tick 发（服务端按“本 tick 是否收到”开火/起竖）；
         // 空闲时靠变化检测 + 心跳停发。
@@ -978,12 +1001,33 @@ public final class IcbmClient {
         }
     }
 
+    /**
+     * 1130 近防炮手动操控：逐 tick 上报视角与扳机。
+     *
+     * 扳机必须读载具模态键表 {@code VehicleKey.PRIMARY}（默认就是鼠标左键）：
+     * 骑乘 1130 时输入模态处于激活态，GLFW 原始鼠标按键在 MouseHandlerMixin 的 HEAD
+     * 就被吞掉，原版 {@code keyAttack} 永远收不到按下态——旧实现读 keyAttack，
+     * 表现就是「手动模式无法开火」。炮塔回旋/俯仰限速与开火链路（热量/点射/过热）
+     * 全部服务端权威；操作员挥拳误触炮体会被实体侧守卫吃掉。
+     * 界面打开时不会调用（endTick 提前返回），服务端 4 tick 收不到包自动松扳机。
+     */
+    private static void sendCiws(Minecraft mc, Player player,
+                                 chinese.steel.com.entity.Type1130Entity turret) {
+        // 俯仰约定转换：原版玩家 xRot 正值=低头（-90 顶），炮塔 xRot 正值=抬高
+        // （launchDir 用 sin(pitch) 作 +Y），所以取负号——不转的话抬头炮口朝下。
+        ClientPlayNetworking.send(
+                new chinese.steel.com.net.CiwsManualControlPayload(turret.getId(),
+                        player.getYRot(), -player.getXRot(),
+                        VehicleInputMode.isDown(VehicleKey.PRIMARY)));
+    }
+
     private static void clearPending() {
         pendingLaunch = false;
         pendingReloadClick = false;
         pendingPrimary = false;
         pendingSecondary = false;
         pendingFlare = false;
+        pendingMh60 = AircraftControlPayload.ACT_NONE;
         // 坦克武器模式 / 弹种的未确认意图：换乘或开界面时必须丢弃
         chinese.steel.com.client.weapon.TankWeaponMode.reset();
         // 视野/载具切换后第一帧必须完整上报一次输入

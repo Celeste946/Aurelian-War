@@ -138,7 +138,7 @@ public final class J20FlameFx {
 
     // ---------------------------------------------------------------- 运行参数
 
-    private static final double MAX_DIST = 288.0D;
+    // 剔除距离已移交 FxQuality（质量档 + 距离 LOD 中枢）：HIGH 档 = 288 格，与旧值一致。
     private static final float MAX_DT = 0.10F;
 
     private static final Map<Integer, FlameState> STATES = new HashMap<>();
@@ -269,7 +269,9 @@ public final class J20FlameFx {
         if (st.phase == Phase.IDLE) {
             return;
         }
-        if (e.distanceToSqr(cam.x, cam.y, cam.z) > MAX_DIST * MAX_DIST) {
+        // 剔除距离走 FxQuality 质量档（HIGH = 288 格 = 旧 MAX_DIST，行为不变）；
+        // 更低档位把整段尾焰的可见半径拉近，远处只剩机体网格本身。
+        if (e.distanceToSqr(cam.x, cam.y, cam.z) > FxQuality.flameDistSqr()) {
             return;
         }
         evaluate(st, ANIM);

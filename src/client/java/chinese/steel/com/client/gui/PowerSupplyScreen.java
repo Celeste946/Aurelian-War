@@ -250,9 +250,8 @@ public class PowerSupplyScreen extends AbstractContainerScreen<MachineMenu> {
         boolean working = this.menu.data(7) != 0;
         int stored = this.menu.data(0);
         int capacity = Math.max(1, this.menu.data(1));
-        String unit = Component.translatable(this.menu.fuel()
-                ? "gui.chinas-heavy-duty-steel-vehicles.unit.mb"
-                : "gui.chinas-heavy-duty-steel-vehicles.unit.fe").getString();
+        String unit = Component.translatable(
+                "gui.chinas-heavy-duty-steel-vehicles.unit.fe").getString();
 
         gg.drawString(this.font, this.title, this.titleLabelX, this.titleLabelY, TEXT, false);
 

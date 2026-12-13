@@ -21,7 +21,7 @@ import java.util.List;
  * 瞄准解算（为什么不是「直接指向目标」）
  * 有重力就必须抬射角，有飞行时间就必须算提前量，两者互相依赖：
  * - 内层：给定方位角与一个「假定的落点」，用 Illinois 试位法解俯仰角，使弹道恰好穿过该点（残差 &lt; 0.01 格）；
- * - 外层：设目标在 {@code t} 后到达 {@code target + v·t}，解出的实际飞行时间应等于 {@code t}。把残差 {@code h(t) = flight(t) − t} 当作一元函数，在 {@code [0, 交战窗口]} 上再
+ * - 外层：设目标在 {@code t} 后到达 {@code target + v·t + ½·a·t²}，解出的实际飞行时间应等于 {@code t}。把残差 {@code h(t) = flight(t) − t} 当作一元函数，在 {@code [0, 交战窗口]} 上再
  * 做一次 Illinois 试位。
  *
  * 外层为什么不用「t ← 实际飞行时间」的朴素迭代：{@code h} 的斜率是 {@code v_法向 / v_弹丸 − 1}，对 3 格/tick 的横穿目标斜率只有 −0.06，朴素迭代的收敛率接近 1，并且中间量会甩到
@@ -42,9 +42,10 @@ public final class BallisticSolver {
     /**
      * 单条弹道最长积算时间（tick）。
      *
-     * 40 → 80 → 120：180 格交战距离的弹丸要飞 59 tick，高抛弹道更长；上限低于实际飞行时间时，解算器拿不到「飞出斜距」那一刻，只能吐一个错误射角。
+     * 120 → 180：300 格交战距离的弹丸要飞 81.5 tick，高抛弹道更长（窗口 120 + 余量）；
+     * 上限低于实际飞行时间时，解算器拿不到「飞出斜距」那一刻，只能吐一个错误射角。
      */
-    public static final double MAX_FLIGHT_TICKS = 120.0D;
+    public static final double MAX_FLIGHT_TICKS = 180.0D;
 
     /** 水平距离小于该值时保持原方位角（目标几乎在正上方时 atan2 会抖）。 */
     private static final double MIN_YAW_HORIZ = 0.10D;
@@ -263,13 +264,21 @@ public final class BallisticSolver {
 
     /**
      * 解出「打中 {@code target}（含提前量）」所需的方位角与俯仰角。
+     *
+     * 目标未来位置用二阶外推 {@code target + v·t + ½·a·t²}：洲际导弹的助推段在加速并程序转弯、
+     * 中段受自身重力弯弧、末段按转向速率转弯，纯线性外推（{@code a = 0}）在几十 tick 的拦截视界
+     * 下会系统性落后/落后下方好几格，表现为「炮塔一直开火但永远打不中」。加速度由调用方按
+     * 位置差分估计（见 {@code Type1130Entity} 的运动估计），弹道恒定段（巡航/惯性）a 近似常量，
+     * 二阶外推即精确解。
+     *
      * @param mount 发射装置几何与交战窗口
      * @param keepYawDeg 水平距离过近时沿用的方位角（通常传当前朝向）
      * @param target 目标点（通常取目标包围盒中心）
      * @param targetVel 目标速度（格/tick）
+     * @param targetAccel 目标加速度（格/tick²），恒定机动假设下的二阶项
      */
     public static Solution solveAim(Mount mount, float keepYawDeg, Vec3 target, Vec3 targetVel,
-                                    BallisticParams bp) {
+                                    Vec3 targetAccel, BallisticParams bp) {
         // 正上方/正下方：没有可用射角，弹丸在上升段必然横向漂移（72 格高时即使 85°
         // 也要漂 9 格），任何俯仰角都打不中。按最大仰角指向（看起来是"抬起来追"），不开火。
         Vec3 toTarget = target.subtract(mount.pivot());
@@ -278,8 +287,8 @@ public final class BallisticSolver {
                     (float) toTarget.length(), false);
         }
         double window = Math.min(mount.maxInterceptTicks(), MAX_FLIGHT_TICKS);
-        LeadEval atZero = evalLead(mount, keepYawDeg, target, targetVel, 0.0D, bp);
-        LeadEval atEnd = evalLead(mount, keepYawDeg, target, targetVel, window, bp);
+        LeadEval atZero = evalLead(mount, keepYawDeg, target, targetVel, targetAccel, 0.0D, bp);
+        LeadEval atEnd = evalLead(mount, keepYawDeg, target, targetVel, targetAccel, window, bp);
         if (atEnd.residual() > 0.0D) {
             // 整个窗口内都追不上（目标比弹丸快且正在远离）：按窗口边界瞄准，不开火
             return toSolution(atEnd, window, false);
@@ -296,7 +305,7 @@ public final class BallisticSolver {
         LeadEval best = atEnd;
         for (int i = 0; i < LEAD_ITERATIONS; i++) {
             double t = b - fb * (b - a) / (fb - fa);
-            LeadEval e = evalLead(mount, keepYawDeg, target, targetVel, t, bp);
+            LeadEval e = evalLead(mount, keepYawDeg, target, targetVel, targetAccel, t, bp);
             best = e;
             if (Math.abs(e.residual()) < LEAD_TOLERANCE) {
                 break;
@@ -323,10 +332,15 @@ public final class BallisticSolver {
                         && Math.abs(e.miss()) <= HIT_TOLERANCE);
     }
 
-    /** 假定目标 {@code t} 个 tick 后到达 {@code target + v·t}，解出该点的俯仰角并回报残差。 */
+    /**
+     * 假定目标 {@code t} 个 tick 后到达 {@code target + v·t + ½·a·t²}，解出该点的俯仰角并回报残差。
+     *
+     * 二阶项 {@code ½·a·t²} 的 {@code t} 是「假定时间」本身：试位法收缩时 {@code t} 变化，
+     * 外推点随之沿加速度方向弯曲，与解出的飞行时间自洽。
+     */
     private static LeadEval evalLead(Mount mount, float keepYawDeg, Vec3 target, Vec3 targetVel,
-                                     double t, BallisticParams bp) {
-        Vec3 aim = target.add(targetVel.scale(t));
+                                     Vec3 targetAccel, double t, BallisticParams bp) {
+        Vec3 aim = target.add(targetVel.scale(t)).add(targetAccel.scale(0.5D * t * t));
         Vec3 d = aim.subtract(mount.pivot());
         double horiz = Math.sqrt(d.x * d.x + d.z * d.z);
         float yaw = keepYawDeg;

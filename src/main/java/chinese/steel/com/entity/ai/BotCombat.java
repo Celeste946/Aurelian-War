@@ -94,6 +94,12 @@ final class BotCombat {
     private static final double B2_NUKE_CLUSTER_RANGE = 48.0D;
     /** B-2 每次通过投弹枚数。 */
     private static final int B2_BOMBS_PER_PASS = 2;
+    /**
+     * 核弹集群判定的扫描节流（tick）。
+     *
+     * 「目标周围 48 格内另有敌方地面载具」是慢变事实，与 {@link #SCAN_INTERVAL_TICKS} 同周期足够；投弹窗口内每 tick 扫一遍全实体表是纯开销。
+     */
+    private static final int NUKE_CLUSTER_INTERVAL_TICKS = 20;
 
     /** 重力弹近似下落加速度（格/tick²，含阻力折减）。 */
     private static final double BOMB_GRAVITY = 0.078D;
@@ -116,6 +122,12 @@ final class BotCombat {
     private float evadeHeading;
     /** 上次规避的威胁方位（度）：规避朝垂直于威胁方向转。 */
     private float lastThreatBearing;
+    /** 上次集群判定的游戏时间；-1 = 尚未扫过。 */
+    private long nukeClusterScanTick = -1L;
+    /** 上次集群判定对应的目标：换目标后旧结论对应另一个空间位置，必须重扫。 */
+    private Entity nukeClusterTarget;
+    /** 上一次集群判定的结论；冷却期内直接复用，避免重复遍历 {@code getAllEntities()}。 */
+    private boolean nukeClusterCached;
 
     // ---------------------------------------------------------------- 查询（BotPilot / FlightStack 读）
 
@@ -282,10 +294,28 @@ final class BotCombat {
      * 核弹条件（用户允许核弹）：① 目标周围 {@value #B2_NUKE_CLUSTER_RANGE} 格内还有 ≥1 个敌方地面载具（集群打击）；② 常规弹已耗尽（弹尽换核）。
      */
     private boolean useNuke(ServerLevel level, Entity craft) {
+        // 弹尽换核：O(1) 弹舱查询，不遍历实体表，保持每 tick 判（换核要即时生效）。
         if (craft instanceof B2BomberEntity b2
                 && b2.ammoLeft(GravityBombEntity.TYPE_CONVENTIONAL) <= 0) {
             return b2.ammoLeft(GravityBombEntity.TYPE_NUKE) > 0;
         }
+        // 集群判定要遍历全实体表，按 tick 节流（见 NUKE_CLUSTER_INTERVAL_TICKS）。
+        long now = level.getGameTime();
+        if (this.target != this.nukeClusterTarget) {
+            // 换了目标：旧结论对应另一个空间位置，立即重扫。
+            this.nukeClusterTarget = this.target;
+            this.nukeClusterScanTick = -1L;
+        }
+        if (this.nukeClusterScanTick < 0L
+                || now - this.nukeClusterScanTick >= NUKE_CLUSTER_INTERVAL_TICKS) {
+            this.nukeClusterScanTick = now;
+            this.nukeClusterCached = scanNukeCluster(level, craft);
+        }
+        return this.nukeClusterCached;
+    }
+
+    /** 目标周围 {@value #B2_NUKE_CLUSTER_RANGE} 格内是否还有 ≥1 个其它敌方地面载具。 */
+    private boolean scanNukeCluster(ServerLevel level, Entity craft) {
         double r2 = B2_NUKE_CLUSTER_RANGE * B2_NUKE_CLUSTER_RANGE;
         for (Entity e : level.getAllEntities()) {
             if (e == this.target || !validTarget(craft, e, false)) {

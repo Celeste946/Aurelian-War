@@ -14,6 +14,7 @@ import chinese.steel.com.entity.B2BomberEntity;
 import chinese.steel.com.entity.F14Entity;
 import chinese.steel.com.entity.J20Entity;
 import chinese.steel.com.entity.JetCockpit;
+import chinese.steel.com.entity.Mh60Entity;
 import net.minecraft.client.Camera;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
@@ -51,6 +52,8 @@ public abstract class CameraMixin {
 
     /** AH-64 第三人称距离（格）：随整机缩放（机身 14.9 长，12 格刚好框住机头与旋翼）。写死 10 会在放大后变成「贴着机身看」。 */
     private static final double AH64_CAMERA = 10.0D * Ah64Entity.MODEL_SCALE;
+    /** MH-60M 第三人称距离（格）：旋翼直径 18.7、机身长 18.7，20 格才能框住整机。 */
+    private static final double MH60_CAMERA = 20.0D;
     /** B-2 第三人称距离（格）：翼展 22，16 格才能框住整片机翼。 */
     private static final double B2_CAMERA = 16.0D;
     /** M1A2 第三人称距离（格）：车长 7.45 + 炮管伸出 5.8，10.5 才能框住整车且不插进炮塔。正面视角同样拉远，否则相机会落在炮管内部。 */
@@ -301,6 +304,9 @@ public abstract class CameraMixin {
         }
         if (reverse) {
             return 0.0D;
+        }
+        if (player.getVehicle() instanceof Mh60Entity) {
+            return MH60_CAMERA;
         }
         if (player.getVehicle() instanceof Ah64Entity) {
             return AH64_CAMERA;

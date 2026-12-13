@@ -5,6 +5,7 @@ import chinese.steel.com.entity.F14Entity;
 import chinese.steel.com.entity.F22Entity;
 import chinese.steel.com.entity.J20Entity;
 import chinese.steel.com.entity.TelLauncherEntity;
+import chinese.steel.com.entity.Type1130Entity;
 import chinese.steel.com.entity.tank.M1A2Entity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -81,6 +82,25 @@ public abstract class PlayerRendererMixin {
     private static final Quaternionf F14_YAW = new Quaternionf();
     private static final Quaternionf F14_YAW_CONJ = new Quaternionf();
     private static final Quaternionf F14_OUT = new Quaternionf();
+
+    /**
+     * 1130 近防炮操作员：整具玩家模型不渲染。
+     *
+     * 操作员骑在炮塔顶（座位高出炮体 2.55 格），第三人称 / F5 下人形直接立在雷达与
+     * 炮管之间，视觉上把自动武器站演成了「扛着炮的人」。近防炮本来就是无人值守的
+     * 自动武器，手动接管时把操作员模型整体隐藏（对所有观察者生效，含名牌），
+     * 画面保持「一座炮」而不是「一个人 + 一座炮」。只取消绘制：碰撞 / 交互 /
+     * hitbox / 第一人称手臂（ItemInHandRenderer 独立渲染）都不受影响。
+     */
+    @Inject(method = "render", at = @At("HEAD"), cancellable = true)
+    private void icbm$hideCiwsOperator(AbstractClientPlayer player, float entityYaw,
+                                       float partialTicks, PoseStack poseStack,
+                                       MultiBufferSource buffer,
+                                       int packedLight, CallbackInfo ci) {
+        if (player.getVehicle() instanceof Type1130Entity) {
+            ci.cancel();
+        }
+    }
 
     @Inject(method = "render", at = @At("HEAD"))
     private void icbm$riderPoseBegin(AbstractClientPlayer player, float entityYaw,

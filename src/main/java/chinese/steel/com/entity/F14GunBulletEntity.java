@@ -45,7 +45,7 @@ import java.util.List;
  * 物理两端各算一份，但只有服务端那份参与结算。客户端的曳光既不走本实体的位置同步（24 格/tick 下每 2 tick 会被传送包拽回 48 格），也不生成本地实体（飞出发射区块的 ticking 范围后就不
  * 再 tick，会永久钉在天空里），曳光状态全部放在 {@code F14GunBulletFx} 的客户端列表里，本类只负责权威弹道。
  */
-public class F14GunBulletEntity extends Entity {
+public class F14GunBulletEntity extends Entity implements OwnedProjectile {
 
     /** 重力（格/tick²）：卓越前线 {@code ProjectileEntity.gravity = 0.05f} 的原值。 */
     public static final double GRAVITY = 0.05D;
@@ -152,7 +152,8 @@ public class F14GunBulletEntity extends Entity {
             // ---- 实体（扫掠线段求交，防止高速穿过薄目标；结算只在服务端）----
             Entity hit = sweepEntity(this.level(), this.owner, this, from, to);
             if (hit != null) {
-                impactEntity((ServerLevel) this.level(), hit, to, this.damage, backOf(v));
+                impactEntity((ServerLevel) this.level(), hit, to, this.damage, backOf(v),
+                        this, this.owner);
                 this.discard();
                 return;
             }
@@ -227,9 +228,11 @@ public class F14GunBulletEntity extends Entity {
      * 扣血统一走 {@code Entity#hurt}（{@link LivingEntity} / 航空器 / TEL / 1130 各自覆写了伤害规则：护盾、去重、撞击坠毁等），不再按类型分叉，否则新增载具类型时要记得同时改
      * 这里，漏了就是「打上去没反应」。
      * @param back 弹道反方向（命中实体时当作「法线」，让火花朝来弹一侧反弹）
+     * @param bullet 本发弹丸（{@code null} = 无实体弹丸的解析弹道，例如 {@code F14GunBallistics}）
+     * @param owner 开火载具：击杀播报沿「弹丸 → 载具 → 驾驶员」回溯
      */
     public static void impactEntity(ServerLevel sl, Entity target, Vec3 at, float damage,
-                                    Vec3 back) {
+                                    Vec3 back, @Nullable Entity bullet, @Nullable Entity owner) {
         byte surface = target instanceof IcbmMissileEntity
                 || target instanceof AbstractAircraftEntity
                 || target instanceof TelLauncherEntity
@@ -239,7 +242,10 @@ public class F14GunBulletEntity extends Entity {
         if (target instanceof IcbmMissileEntity missile) {
             missile.hitByInterceptor(damage);
         } else {
-            target.hurt(target.damageSources().generic(), damage);
+            // generic() 不带实体：补上弹丸与开火载具，载具击杀才能播报给扣扳机的玩家。
+            // 无实体弹丸（解析弹道）只填起因实体，避免把「载具」当成弹丸让创造模式直击判定误触发。
+            target.hurt(KillFeedEvents.attributed(target.damageSources().generic(),
+                    bullet, owner), damage);
         }
     }
 

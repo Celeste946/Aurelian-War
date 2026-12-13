@@ -25,12 +25,8 @@ repositories {
 	// Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
 	// See https://docs.gradle.org/current/userguide/declaring_repositories.html
 	// for more information about repositories.
-	// GeckoLib：项目内本地 Maven 仓库（libs/maven），离线可用且兼容 configuration cache。
-	// 不用 cloudsmith 网络坐标：4.8.6 jar 已随仓库提供。
-	maven {
-		name = 'LocalGeckoLib'
-		url = uri('libs/maven')
-	}
+	// 2026-12-13 起本模组零 GeckoLib 依赖（RAM-MK49 已改为 IcbmMesh 直绘），
+	// LocalGeckoLib 本地仓库随 GeckoLib 依赖一并移除。
 }
 
 loom {
@@ -85,24 +81,6 @@ dependencies {
 			"fabric-biome-api-v1",
 	]
 	apiModules.each { modImplementation fabricApi.module(it, project.fabric_api_version) }
-
-	// GeckoLib：只用来驱动 RAM-MK49 的 Bedrock 骨骼模型与动画。
-	// ⛔ 必须排除它传递依赖的 fabric-api 元包：元包会把 ~55 个子模块塞进 dev
-	//    classpath，Windows 命令行超限后 Gradle 折叠成 pathing JAR，Knot 分层类加载
-	//    崩溃（本项目已把 fabric-api 裁到 10 个模块，见上面的注释）。
-	// GeckoLib：本地 Maven 坐标（libs/maven）。modImplementation 让 Loom 把它 remap 到
-	// 开发环境映射；include 原样嵌套进产物，玩家不需要额外安装。
-	// ⛔ 不要写成 `include files(...)`：Loom 的 processIncludeJars 与 Gradle
-	//    configuration cache 不兼容（error writing value of type DefaultMapProperty）。
-	modImplementation("software.bernie.geckolib:geckolib-fabric-${project.minecraft_version}:${project.geckolib_version}") {
-		exclude group: 'net.fabricmc.fabric-api'
-	}
-	include "software.bernie.geckolib:geckolib-fabric-${project.minecraft_version}:${project.geckolib_version}"
-
-	// GeckoLib 内部依赖 mclib（数学表达式库）。正式环境由 GeckoLib 自己的
-	// fabric.mod.json "jars" 展开；dev 环境不会自动展开嵌套 jar，
-	// 必须单独挂到 classpath，否则 JsonUtil 初始化抛 NoClassDefFoundError。
-	modImplementation "com.eliotlash.mclib:mclib:20"
 }
 
 // 原始源资产（glTF / Sketchfab 包 / Blockbench 导出）只用于离线烘焙
@@ -124,6 +102,8 @@ def rawAssetPatterns = [
         // AH-64 / B-2 原始 glTF（贴图内嵌 base64，1.2 MB / 2.3 MB）
         "assets/AH-64/**",
         "assets/b-2/**",
+        // MH-60M 原始 glTF（贴图内嵌 base64，1 MB；tools/mh60_bake 的输入）
+        "assets/mh-60m/**",
         // 弹药原始 glTF
         "assets/nuclearbomb/**",
         "assets/gbu57/**",

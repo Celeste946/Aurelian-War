@@ -4,7 +4,6 @@ import chinese.steel.com.IcbmMod;
 import chinese.steel.com.api.EnergyStorage;
 import chinese.steel.com.api.StorageLookup;
 import chinese.steel.com.block.MachineBlock;
-import chinese.steel.com.block.ServicePipeBranch;
 import chinese.steel.com.entity.AircraftService;
 import chinese.steel.com.item.PowerCellItem;
 import chinese.steel.com.registry.ModBlockEntities;
@@ -42,7 +41,7 @@ import java.util.List;
 /**
  * 电力供应方块：100 000 FE + 2 个物品槽 + 地面保障。
  *
- * 保障逻辑与燃油泵同构：6 格内最近的飞机按 500 FE → 2 HP 修复，期间 {@code setServiceLock(40)} 锁定驾驶并弹出乘客。
+ * 保障逻辑：6 格内最近的飞机按 500 FE → 2 HP 修复，期间 {@code setServiceLock(40)} 锁定驾驶并弹出乘客。
  */
 public class PowerSupplyBlockEntity extends BlockEntity
         implements EnergyStorage, Container, MachineData, ServiceMachine {
@@ -179,7 +178,7 @@ public class PowerSupplyBlockEntity extends BlockEntity
     }
 
     private void serviceAircraft() {
-        // 输送开关关闭：清掉锁定目标、不消耗资源，管道那边也会因为 isFeeding() 为 false 而静止
+        // 输送开关关闭：清掉锁定目标、不消耗资源
         if (!this.dispatch) {
             this.clearTarget();
             return;
@@ -219,7 +218,7 @@ public class PowerSupplyBlockEntity extends BlockEntity
     }
 
     /**
-     * 记录本次服务的目标与状态（供 GUI / 管道渲染读取）。
+     * 记录本次服务的目标与状态（供 GUI 读取）。
      * @param eject true = 维修时把驾驶员弹出；纯充电时不弹
      */
     private void markServiced(Entity target, AircraftService service, boolean eject) {
@@ -240,13 +239,6 @@ public class PowerSupplyBlockEntity extends BlockEntity
     private Entity findAircraft() {
         if (this.level == null) {
             return null;
-        }
-        // 分支路由：接了管道就按「缺口大 → 距离近 → id 小」挑目标；
-        // 没接管道 / 管道不通向飞机时返回 null，继续走下面的直连逻辑（与原行为一致）。
-        Entity routed = ServicePipeBranch.findServiced(this.level, this.worldPosition,
-                ServicePipeBranch.ServiceKind.ENERGY);
-        if (routed != null) {
-            return routed;
         }
         List<Entity> list = this.level.getEntitiesOfClass(
                 Entity.class,
@@ -273,11 +265,6 @@ public class PowerSupplyBlockEntity extends BlockEntity
         }
         this.setChanged();
         this.sync();
-    }
-
-    @Override
-    public boolean isFeeding() {
-        return this.dispatch && this.targetId != 0;
     }
 
     private void clearTarget() {

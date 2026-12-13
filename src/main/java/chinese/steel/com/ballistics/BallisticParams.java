@@ -21,11 +21,13 @@ public record BallisticParams(double muzzleSpeed, double drag, double gravity) {
     /**
      * 1130 近防炮的 30mm 高爆弹（11 管 4200 发/分那一档的口径）。
      *
-     * 3.6 / 0.0046 → 4.4 / 0.0030：交战半径扩到 180 格后，旧参数的最大射程只有 143.5 格（41° 峰值角），180 格目标物理上打不到，解算器会一直顶在最大仰角。提高初速同时降低阻力
-     * 后，最大射程 216.7 格（42°），180 格只需 22.3° / 59.4 tick；代价是 48 格处的落弹量从 4.8 格降到 3.5 格，近距离弹道略微变平。参数组合由
-     * {@code tools/ciws_ballistic_sim.py} 扫表选定，改动前先重跑那个脚本。
+     * 4.4 / 0.0030 → 6.0 / 0.0024：交战半径扩到 300 格后，旧参数的最大射程只有 216.7 格
+     * （40.5° 峰值角），300 格目标物理上打不到。离线扫表（半隐式欧拉与解算器同式）选定
+     * 本组合：最大射程 340 格（39.2°），300 格只需 23.8° 仰角、飞行 81.5 tick、弹道顶点
+     * 42 格。飞行时间比旧参数在远距上更短，提前量误差与散布直径反而更小。
+     * 参数变化必须重跑 {@code tools/ciws_ballistic_sim.py}。
      */
-    public static final BallisticParams CIWS_30MM = new BallisticParams(4.4D, 0.0030D, 0.05D);
+    public static final BallisticParams CIWS_30MM = new BallisticParams(6.0D, 0.0024D, 0.05D);
 
     public BallisticParams {
         if (muzzleSpeed <= 0.0D) {

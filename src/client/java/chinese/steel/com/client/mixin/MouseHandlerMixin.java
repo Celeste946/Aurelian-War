@@ -1,6 +1,7 @@
 package chinese.steel.com.client.mixin;
 
 import chinese.steel.com.client.HelicopterSeatSwitch;
+import chinese.steel.com.client.Mh60Boarding;
 import chinese.steel.com.client.camera.AircraftCameraConfig;
 import chinese.steel.com.client.camera.JetCameraFollower;
 import chinese.steel.com.client.hud.B2WeaponWheel;
@@ -62,6 +63,14 @@ public abstract class MouseHandlerMixin {
     @Inject(method = "onPress", at = @At("HEAD"), cancellable = true)
     private void icbm$vehicleModalPress(long window, int button, int action,
                                         int modifiers, CallbackInfo ci) {
+        // MH-60M：机体比碰撞箱长，右键整机任一部位都要能上机/换座。
+        // 必须排在载具模态之前：坐在 MH-60 里时右键本会被模态直接吞掉。
+        if (button == org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_RIGHT
+                && action == org.lwjgl.glfw.GLFW.GLFW_PRESS
+                && Mh60Boarding.onRightClick(Minecraft.getInstance())) {
+            ci.cancel();
+            return;
+        }
         if (VehicleInputMode.onRawMouse(button, action)) {
             ci.cancel();
         }

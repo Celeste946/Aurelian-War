@@ -1,6 +1,5 @@
 package chinese.steel.com.block;
 
-import chinese.steel.com.block.entity.FuelPumpBlockEntity;
 import chinese.steel.com.block.entity.PowerSupplyBlockEntity;
 import chinese.steel.com.menu.MachineMenu;
 import net.minecraft.core.BlockPos;
@@ -80,9 +79,6 @@ public abstract class MachineBlock extends Block implements EntityBlock {
     @Override
     public int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
         BlockEntity be = level.getBlockEntity(pos);
-        if (be instanceof FuelPumpBlockEntity pump) {
-            return Math.round(15.0F * pump.getFuel() / pump.getCapacity());
-        }
         if (be instanceof PowerSupplyBlockEntity power) {
             return Math.round(15.0F * power.getEnergy() / power.getCapacity());
         }
@@ -99,25 +95,22 @@ public abstract class MachineBlock extends Block implements EntityBlock {
         if (be == null) {
             return InteractionResult.PASS;
         }
-        // 潜行右键保留“手持物品快速加注/回抽”，普通右键打开补给界面
+        // 潜行右键保留“手持物品快速充放电”，普通右键打开补给界面
         if (player.isShiftKeyDown()) {
-            if (be instanceof FuelPumpBlockEntity pump) {
-                return pump.interact(player, hand);
-            }
             if (be instanceof PowerSupplyBlockEntity power) {
                 return power.interact(player, hand);
             }
             return InteractionResult.PASS;
         }
-        if (be instanceof FuelPumpBlockEntity || be instanceof PowerSupplyBlockEntity) {
-            player.openMenu(new MachineMenu.Provider(pos, be instanceof FuelPumpBlockEntity));
+        if (be instanceof PowerSupplyBlockEntity) {
+            player.openMenu(new MachineMenu.Provider(pos));
             return InteractionResult.CONSUME;
         }
         return InteractionResult.PASS;
     }
 
     /**
-     * 破块掉落容器内容：燃油泵里的燃油罐、供电方块里的储能电池原先会随方块一起蒸发（战利品表只管方块本体，不管 {@code Container} 里的东西）。
+     * 破块掉落容器内容：供电方块里的储能电池原先会随方块一起蒸发（战利品表只管方块本体，不管 {@code Container} 里的东西）。
      *
      * 客户端判断是防御性写法：1.20.1 的 {@code LevelChunk#setBlockState} 只在服务端调 {@code onRemove}（客户端分支只做 {@code removeBlockEntity}），所以这里本就不会被客户
      * 端走到；保留它是因为 {@code Containers.dropContents} 内部没有端判断，任何未来从客户端路径调用都会生成永不消失的幽灵掉落物。

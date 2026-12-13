@@ -390,6 +390,9 @@ public final class WreckFx {
         if (vehicle instanceof B2BomberEntity) {
             return 30 * 20;
         }
+        if (vehicle instanceof Mh60Entity) {
+            return 15 * 20;
+        }
         if (vehicle instanceof Ah64Entity) {
             return 15 * 20;
         }
@@ -414,6 +417,10 @@ public final class WreckFx {
         }
         if (vehicle instanceof B2BomberEntity) {
             return 11.0F;
+        }
+        if (vehicle instanceof Mh60Entity) {
+            // 机身半宽 2.97（含发动机舱），旋翼盘不计
+            return 4.5F;
         }
         if (vehicle instanceof Ah64Entity) {
             return 5.5F * (float) Ah64Entity.MODEL_SCALE;
@@ -447,6 +454,10 @@ public final class WreckFx {
         }
         if (vehicle instanceof B2BomberEntity) {
             return 2.23F;
+        }
+        if (vehicle instanceof Mh60Entity) {
+            // 机身高度（不含尾桨顶端）
+            return 4.7F;
         }
         if (vehicle instanceof Ah64Entity) {
             return 3.76F * (float) Ah64Entity.MODEL_SCALE;

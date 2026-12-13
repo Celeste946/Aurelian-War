@@ -1,5 +1,6 @@
 package chinese.steel.com.client.mixin;
 
+import chinese.steel.com.client.Mh60RopePose;
 import chinese.steel.com.entity.ParachuteEntity;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.world.entity.LivingEntity;
@@ -31,23 +32,45 @@ public abstract class PlayerModelPoseMixin {
     private static final float GRIP_ARM_Y_ROT = 0.10F;
     private static final float GRIP_ARM_Z_ROT = 0.18F;
 
+    /**
+     * 抓绳（MH-60M 索降）：双臂前上举，手端约 y=1.65、前 0.70 格。
+     *
+     * 下滑者被摆在绳索外侧 0.6 格处并面向机体，绳在胸前；手端略过绳 0.1 格，第三人称看就是「双手抓着绳」。
+     */
+    private static final float ROPE_ARM_X_ROT = -1.95F;
+    private static final float ROPE_ARM_Y_ROT = 0.22F;
+    private static final float ROPE_ARM_Z_ROT = 0.10F;
+
     @Inject(method = "setupAnim", at = @At("TAIL"))
     private void icbm$parachuteGrip(LivingEntity entity, float limbSwing, float limbSwingAmount,
                                     float ageInTicks, float netHeadYaw, float headPitch,
                                     CallbackInfo ci) {
-        if (!(entity instanceof Player player) || !ParachuteEntity.isDeployed(player)) {
+        if (!(entity instanceof Player player)) {
             return;
         }
         if (player.isUsingItem() || player.isSwimming() || player.isPassenger()) {
             return;
         }
+        boolean rope = Mh60RopePose.isOnRope(player);
+        if (!rope && !ParachuteEntity.isDeployed(player)) {
+            return;
+        }
         PlayerModel<?> self = (PlayerModel<?>) (Object) this;
-        self.rightArm.xRot = GRIP_ARM_X_ROT;
-        self.rightArm.yRot = -GRIP_ARM_Y_ROT;
-        self.rightArm.zRot = GRIP_ARM_Z_ROT;
-        self.leftArm.xRot = GRIP_ARM_X_ROT;
-        self.leftArm.yRot = GRIP_ARM_Y_ROT;
-        self.leftArm.zRot = -GRIP_ARM_Z_ROT;
+        if (rope) {
+            self.rightArm.xRot = ROPE_ARM_X_ROT;
+            self.rightArm.yRot = -ROPE_ARM_Y_ROT;
+            self.rightArm.zRot = ROPE_ARM_Z_ROT;
+            self.leftArm.xRot = ROPE_ARM_X_ROT;
+            self.leftArm.yRot = ROPE_ARM_Y_ROT;
+            self.leftArm.zRot = -ROPE_ARM_Z_ROT;
+        } else {
+            self.rightArm.xRot = GRIP_ARM_X_ROT;
+            self.rightArm.yRot = -GRIP_ARM_Y_ROT;
+            self.rightArm.zRot = GRIP_ARM_Z_ROT;
+            self.leftArm.xRot = GRIP_ARM_X_ROT;
+            self.leftArm.yRot = GRIP_ARM_Y_ROT;
+            self.leftArm.zRot = -GRIP_ARM_Z_ROT;
+        }
         // 皮肤第二层（袖子）是独立的 ModelPart：原版在 setupAnim 前半段把袖子
         // 从手臂 copyFrom 一次，本 mixin 在 TAIL 改手臂，袖子不会自动跟随，
         // 游戏内表现为「皮肤手臂举起来了，但肩膀外侧的袖子仍然垂着」。

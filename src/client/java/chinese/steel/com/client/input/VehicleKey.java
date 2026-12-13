@@ -70,7 +70,19 @@ public enum VehicleKey {
      *
      * 只发「打开意图」，服务端校验驾驶员本人后 {@code openMenu}。
      */
-    TANK_AMMO("tank_ammo", GLFW.GLFW_KEY_O);
+    TANK_AMMO("tank_ammo", GLFW.GLFW_KEY_O),
+
+    // ---------------------------------------------------------------- MH-60M（运输直升机）
+    /** 左舱门开合（仅驾驶员）。默认 U。 */
+    MH60_DOOR_L("mh60_door_left", GLFW.GLFW_KEY_U),
+    /** 右舱门开合（仅驾驶员）。默认 Y。 */
+    MH60_DOOR_R("mh60_door_right", GLFW.GLFW_KEY_Y),
+    /** 左舷索降：放绳 + 本侧乘员依次下滑（仅驾驶员）。默认 I。 */
+    MH60_ROPE_L("mh60_rope_left", GLFW.GLFW_KEY_I),
+    /** 右舷索降（仅驾驶员）。默认 P。 */
+    MH60_ROPE_R("mh60_rope_right", GLFW.GLFW_KEY_P),
+    /** 悬停定高定点开关（仅驾驶员）。默认 K。 */
+    MH60_HOVER("mh60_hover", GLFW.GLFW_KEY_K);
 
     /** 动作总数（本地键表用定长数组按 ordinal 索引）。 */
     public static final int COUNT = values().length;

@@ -1,12 +1,10 @@
 package chinese.steel.com.registry;
 
 import chinese.steel.com.IcbmMod;
-import chinese.steel.com.block.FuelPumpBlock;
 import chinese.steel.com.block.MachineBlock;
 import chinese.steel.com.block.PowerSupplyBlock;
 import chinese.steel.com.block.RamMk49Block;
 import chinese.steel.com.block.RefineryBlock;
-import chinese.steel.com.block.ServicePipeBlock;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.BlockItem;
@@ -19,7 +17,7 @@ import net.minecraft.world.level.material.MapColor;
 import java.util.function.Supplier;
 
 /**
- * 方块注册：2 种矿物 × 石头/深板岩 + 2 个功能方块。
+ * 方块注册：2 种矿物 × 石头/深板岩 + 功能方块（供电 / 提炼 / 防空发射装置）。
  *
  * 注册顺序必须是「先 BLOCK 后 ITEM」：BlockItem 构造时要拿 block 的注册名。所有方块同时注册 BlockItem，创造栏直接接受 Block（ItemLike）。
  */
@@ -36,30 +34,17 @@ public final class ModBlocks {
             () -> new Block(oreProperties(MapColor.DEEPSLATE, 5.5F, 3.0F, SoundType.DEEPSLATE)));
 
     // ---- 功能方块 ----
-    /** 航空燃油泵：16 000 mB，可给燃油罐加注/回抽，并向相邻油箱推送。 */
-    public static final Block FUEL_PUMP = register("aviation_fuel_pump",
-            () -> new FuelPumpBlock(machineProperties(false)));
     /** 电力供应方块：100 000 FE，可给电池充/放电，并向相邻储能推送。 */
     public static final Block POWER_SUPPLY = register("power_supply",
             () -> new PowerSupplyBlock(machineProperties(true)));
     /** 航空燃油提炼机：煤 + 岩浆桶 → 满罐燃油。 */
     public static final Block REFINERY = register("refinery",
             () -> new RefineryBlock(machineProperties(false)));
-    /** 服务管道：装饰用直管，油柱动画由 BER 绘制（见 ServicePipeBlock）。 */
-    public static final Block SERVICE_PIPE = register("service_pipe",            () -> new ServicePipeBlock(BlockBehaviour.Properties.of()
-                    .mapColor(MapColor.METAL)
-                    .strength(1.5F, 3.0F)
-                    .sound(SoundType.METAL)
-                    .noOcclusion()
-                    // 中空管体 + 玻璃视液窗：不挡视线、不窒息，
-                    // 否则隔着管道看过去会被判成实心方块（贴图透明但行为实心）。
-                    .isViewBlocking((state, level, pos) -> false)
-                    .isSuffocating((state, level, pos) -> false)));
 
     /**
      * RAM Mk 49 二十一联装防空导弹发射装置。
      *
-     * 渲染走 GeckoLib（{@code ENTITYBLOCK_ANIMATED}），方块模型只留空壳；右键打开 21 槽弹药 / 模式界面。
+     * 渲染走 {@code RamMk49Renderer}（IcbmMesh 网格直绘，2026-12-13 起项目已完全剥离 GeckoLib）；右键打开 21 槽弹药 / 模式界面。
      */
     public static final Block RAM_MK49 = register("ram_mk49",
             () -> new RamMk49Block(BlockBehaviour.Properties.of()

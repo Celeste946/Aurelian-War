@@ -23,7 +23,7 @@ import java.util.List;
  *
  * 直线飞行 + 极小重力，撞到方块/实体即爆。判定用「上一 tick 位置 → 本 tick 位置」的线段裁剪，而不是逐 tick 点检测，1.45 格/tick 的速度下点检测会直接穿过薄墙。
  */
-public class AircraftRocketEntity extends Entity {
+public class AircraftRocketEntity extends Entity implements OwnedProjectile {
 
     private static final double SPEED = 1.45D;
     private static final double GRAVITY = 0.006D;

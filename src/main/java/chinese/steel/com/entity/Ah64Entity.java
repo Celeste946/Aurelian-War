@@ -236,6 +236,11 @@ public class Ah64Entity extends AbstractAircraftEntity implements SeekLockable {
      * 与 {@link #tick()} 里驱动旋翼动画用的是同一个取值口径（本地驾驶员读本地预测值，旁观者读同步值），两者若不一致，会出现"桨叶转得快但声音慢半拍"。
      */
     public float rotorRpmForSound() {
+        // 残骸：旋翼卡死（见 tick()），声音必须一起停。否则被击落的直升机在残骸燃烧期
+        // 仍会按击毁前的转速继续播放旋翼循环音（2026-12-12 用户实机反馈）。
+        if (WreckFx.isWrecked(this)) {
+            return 0.0F;
+        }
         return this.isLocalDriver() ? this.rpmLocal : this.rpm();
     }
 

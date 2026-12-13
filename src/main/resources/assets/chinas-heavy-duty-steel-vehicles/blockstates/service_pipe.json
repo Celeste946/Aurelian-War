@@ -1,8 +1,0 @@
-{
-  "variants": {
-    "facing=south": { "model": "chinas-heavy-duty-steel-vehicles:block/service_pipe", "y": 0 },
-    "facing=west": { "model": "chinas-heavy-duty-steel-vehicles:block/service_pipe", "y": 90 },
-    "facing=north": { "model": "chinas-heavy-duty-steel-vehicles:block/service_pipe", "y": 180 },
-    "facing=east": { "model": "chinas-heavy-duty-steel-vehicles:block/service_pipe", "y": 270 }
-  }
-}

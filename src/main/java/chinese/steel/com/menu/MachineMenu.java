@@ -1,9 +1,7 @@
 package chinese.steel.com.menu;
 
-import chinese.steel.com.block.entity.FuelPumpBlockEntity;
 import chinese.steel.com.block.entity.MachineData;
 import chinese.steel.com.block.entity.PowerSupplyBlockEntity;
-import chinese.steel.com.item.FuelCanisterItem;
 import chinese.steel.com.item.PowerCellItem;
 import chinese.steel.com.registry.ModMenus;
 import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
@@ -24,9 +22,9 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * 燃油泵 / 供电方块共用的补给界面（熔炉版式）。
+ * 供电方块补给界面（熔炉版式）。
  *
- * 槽 0 输入（罐/电池放进来自动回抽）、槽 1 输出（空罐/空电池放进来自动加注/充电）。数据槽：0 储量、1 容量、2 目标飞机 id+1、3 目标血量、4 目标上限、5 锁定、6 距离×10、7 运行中。
+ * 槽 0 输入（电池放进来自动放电）、槽 1 输出（空电池放进来自动充电）。数据槽：0 储量、1 容量、2 目标飞机 id+1、3 目标血量、4 目标上限、5 锁定、6 距离×10、7 运行中、8 输送开关。
  */
 public class MachineMenu extends AbstractContainerMenu {
 
@@ -38,7 +36,6 @@ public class MachineMenu extends AbstractContainerMenu {
     private static final int PLAYER_END = MACHINE_SLOTS + 36;
 
     private final @Nullable BlockEntity blockEntity;
-    private final boolean fuel;
     private final ContainerData data;
 
     /** 客户端入口：从开屏数据里取方块坐标。 */
@@ -49,7 +46,6 @@ public class MachineMenu extends AbstractContainerMenu {
     public MachineMenu(int syncId, Inventory inventory, @Nullable BlockEntity blockEntity) {
         super(ModMenus.MACHINE, syncId);
         this.blockEntity = blockEntity;
-        this.fuel = blockEntity instanceof FuelPumpBlockEntity;
         Container container = blockEntity instanceof Container c ? c : new SimpleContainer(MACHINE_SLOTS);
         MachineData machine = blockEntity instanceof MachineData m ? m : null;
         this.data = machine == null ? new SimpleContainerData(9) : new ContainerData() {
@@ -72,12 +68,7 @@ public class MachineMenu extends AbstractContainerMenu {
         this.addSlot(new Slot(container, 0, 56, 17) {
             @Override
             public boolean mayPlace(ItemStack stack) {
-                return food() ? stack.getItem() instanceof FuelCanisterItem
-                        : stack.getItem() instanceof PowerCellItem;
-            }
-
-            private boolean food() {
-                return MachineMenu.this.fuel;
+                return stack.getItem() instanceof PowerCellItem;
             }
         });
         this.addSlot(new Slot(container, 1, 116, 35) {
@@ -97,10 +88,6 @@ public class MachineMenu extends AbstractContainerMenu {
             this.addSlot(new Slot(inventory, col, 8 + col * 18, 142));
         }
         this.addDataSlots(this.data);
-    }
-
-    public boolean fuel() {
-        return this.fuel;
     }
 
     public int data(int index) {
@@ -142,9 +129,7 @@ public class MachineMenu extends AbstractContainerMenu {
                 return ItemStack.EMPTY;
             }
         } else {
-            boolean accepted = this.fuel
-                    ? stack.getItem() instanceof FuelCanisterItem
-                    : stack.getItem() instanceof PowerCellItem;
+            boolean accepted = stack.getItem() instanceof PowerCellItem;
             if (!accepted || !this.moveItemStackTo(stack, 0, 1, false)) {
                 return ItemStack.EMPTY;
             }
@@ -166,18 +151,15 @@ public class MachineMenu extends AbstractContainerMenu {
     public static final class Provider implements ExtendedScreenHandlerFactory {
 
         private final BlockPos pos;
-        private final boolean fuel;
 
-        public Provider(BlockPos pos, boolean fuel) {
+        public Provider(BlockPos pos) {
             this.pos = pos;
-            this.fuel = fuel;
         }
 
         @Override
         public Component getDisplayName() {
-            return Component.translatable(this.fuel
-                    ? "container.chinas-heavy-duty-steel-vehicles.fuel_pump"
-                    : "container.chinas-heavy-duty-steel-vehicles.power_supply");
+            return Component.translatable(
+                    "container.chinas-heavy-duty-steel-vehicles.power_supply");
         }
 
         @Override

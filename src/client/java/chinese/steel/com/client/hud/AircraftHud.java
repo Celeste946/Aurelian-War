@@ -5,6 +5,7 @@ import chinese.steel.com.client.seek.MissileSeek;
 import chinese.steel.com.client.sound.AircraftAlertSound;
 import chinese.steel.com.entity.AbstractAircraftEntity;
 import chinese.steel.com.entity.Ah64Entity;
+import chinese.steel.com.entity.Mh60Entity;
 import chinese.steel.com.entity.B2BomberEntity;
 import chinese.steel.com.entity.F14Entity;
 import chinese.steel.com.entity.F22Entity;
@@ -97,7 +98,9 @@ public final class AircraftHud {
             return;
         }
         boolean firstPerson = hudFirstPerson(mc);
-        if (air instanceof Ah64Entity heli) {
+        if (air instanceof Mh60Entity mh) {
+            renderTransport(gg, mc, player, mh, firstPerson, tickDelta);
+        } else if (air instanceof Ah64Entity heli) {
             // 武器官与驾驶员看到的是两套完全不同的 HUD：飞行信息归驾驶位，
             // 武器状态归武器官位，互不掺杂（见 renderGunner 的注释）。
             if (heli.isGunner(player)) {
@@ -162,6 +165,89 @@ public final class AircraftHud {
         int y = RadarHud.panelBottom(gg.guiWidth()) + 5;
         HudGfx.text(gg, mc, "速度 " + HudGfx.fmt0(kmh) + " km/h", x, y, HudGfx.TEXT);
         HudGfx.text(gg, mc, "高度 " + HudGfx.fmt0(vehicle.getY()) + " m", x, y + 10, HudGfx.TEXT);
+    }
+
+    // ---------------------------------------------------------------- MH-60M
+
+    /**
+     * MH-60M HUD：第三人称才画飞行仪表（罗盘带 / 俯仰梯 / 滚转弧 / 空速 / 高度 / 升降率 / 旋翼功率），
+     * 第一人称**整套让位**——座舱视角下只保留右下角的 360° 雷达盘（{@code Mh60RadarHud}），
+     * 与喷气机「第三人称只留 RDR/RWR」是同一条口径：座舱里看得见外面，就不该被仪表糊住。
+     *
+     * 乘员（副驾驶与舱内 10 座）只看得到自己的座位名。
+     */
+    private static void renderTransport(GuiGraphics gg, Minecraft mc, Player player,
+                                        Mh60Entity air, boolean firstPerson, float tickDelta) {
+        int w = gg.guiWidth();
+        int cx = w / 2;
+        int cy = gg.guiHeight() / 2;
+        if (air.getControllingPassenger() != player) {
+            int seat = air.seatOf(player);
+            HudGfx.textCentered(gg, mc, "MH-60M · " + Mh60Entity.seatName(seat),
+                    cx, gg.guiHeight() - 40, HudGfx.TEXT);
+            // 放绳后不自动下人：绳到位时聊天栏会收到可点击的 [索降]，点它才下滑
+            HudGfx.textCentered(gg, mc, "绳索放好后点击聊天栏 [索降] 下滑（舱内乘员限本舷）",
+                    cx, gg.guiHeight() - 30, HudGfx.TEXT);
+            return;
+        }
+        if (firstPerson) {
+            return;
+        }
+        float scale = 0.78F;
+
+        int ax = cx;
+        int ay = cy;
+        {
+            int[] anchor = HudGfx.projectClamped(mc, forwardPoint(air), 48);
+            if (anchor != null) {
+                ax = anchor[0];
+                ay = anchor[1];
+            }
+        }
+
+        float pitch = air.pitch(tickDelta);
+        float roll = air.roll(tickDelta);
+        HudGfx.compass(gg, mc, cx, 14, air.getViewYRot(tickDelta),
+                Math.min(150, Math.max(96, w / 4)));
+        HudGfx.ladder(gg, mc, ax, ay, pitch, roll, scale, true);
+        HudGfx.rollArc(gg, ax, ay, roll, scale);
+        reticle(gg, ax, ay, scale);
+
+        double kmh = air.groundSpeed() * 72.0D;
+        int rpmColor = air.rpm(1.0F) > 0.8F ? HudGfx.GREEN
+                : (air.rpm(1.0F) > 0.45F ? HudGfx.WARN : HudGfx.DANGER);
+        HudGfx.textRight(gg, mc, HudGfx.fmt0(kmh) + " km/h",
+                ax - 62, ay - 48, HudGfx.TEXT);
+        HudGfx.text(gg, mc, HudGfx.fmt0(air.getY()) + " m",
+                ax + 62, ay - 48, HudGfx.TEXT);
+        HudGfx.text(gg, mc, HudGfx.fmtP1(air.verticalSpeed() * 20.0D) + " m/s",
+                ax + 62, ay - 38, HudGfx.TEXT);
+        HudGfx.textRight(gg, mc, "RPM " + Math.round(air.rpm(1.0F) * 100.0F) + "%",
+                ax - 62, ay - 38, rpmColor);
+
+        HudGfx.textCentered(gg, mc,
+                "舱门 " + doorText(air, Mh60Entity.SIDE_L) + " / " + doorText(air, Mh60Entity.SIDE_R)
+                        + "   ·   绳长 " + ropeText(air, Mh60Entity.SIDE_L) + " / "
+                        + ropeText(air, Mh60Entity.SIDE_R)
+                        + "   ·   悬停定高 " + (air.hoverHold() ? "开" : "关"),
+                cx, ay + 42, air.hoverHold() ? HudGfx.GREEN_SOFT : HudGfx.TEXT);
+
+        int wy = ay + 54;
+        if (air.rpm(1.0F) < 0.45F && air.isFlying()) {
+            warning(gg, mc, "旋翼转速不足", cx, wy, air.tickCount);
+        } else if (air.onSolidGround() && air.rpm(1.0F) <= 0.5F) {
+            HudGfx.textCentered(gg, mc, "旋翼起转中", cx, wy, HudGfx.GREEN_SOFT);
+        }
+    }
+
+    private static String doorText(Mh60Entity air, int side) {
+        float p = air.doorProgress(side);
+        return p <= 0.001F ? "关" : (p >= 0.999F ? "开" : "动作中");
+    }
+
+    private static String ropeText(Mh60Entity air, int side) {
+        float len = air.ropeLength(side);
+        return len <= 0.05F ? "无" : HudGfx.fmt0(len) + " 格";
     }
 
     // ---------------------------------------------------------------- AH-64

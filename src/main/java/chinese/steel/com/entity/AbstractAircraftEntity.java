@@ -1351,6 +1351,7 @@ public abstract class AbstractAircraftEntity extends Entity
         // 最小伤害过滤），直接归零 + 走销毁流程。
         if (isCreativeDirectAttack(source)) {
             this.setHealth(0.0F);
+            KillFeedEvents.vehicleDestroyed(this, source);
             this.destroyAircraft();
             return true;
         }
@@ -1372,6 +1373,7 @@ public abstract class AbstractAircraftEntity extends Entity
         this.lastHurtDirect = direct;
         this.setHealth(this.health() - amount);
         if (this.health() <= 0.0F) {
+            KillFeedEvents.vehicleDestroyed(this, source);
             this.destroyAircraft();
         }
         return true;

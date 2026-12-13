@@ -5,6 +5,7 @@ import chinese.steel.com.entity.ParkableVehicle;
 import chinese.steel.com.entity.Ah64Entity;
 import chinese.steel.com.entity.B2BomberEntity;
 import chinese.steel.com.entity.J20Entity;
+import chinese.steel.com.entity.Mh60Entity;
 import chinese.steel.com.entity.TelLauncherEntity;
 import chinese.steel.com.entity.flight.AircraftDismount;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -96,6 +97,16 @@ public final class IcbmNetwork {
                     } else if (e instanceof chinese.steel.com.entity.F14Entity tomcat
                             && tomcat.isAlive() && tomcat.hasPassenger(player)) {
                         tomcat.requestSeatSwitch(player);
+                    }
+                });
+
+        // ---- MH-60M 准星指向入座：机体比碰撞箱长，客户端按整机包围盒投射线后请求上机 ----
+        // 服务端在 boardFromClient 里重新投射线并做方块遮挡校验，座位由实体按同一条视线判定。
+        ServerPlayNetworking.registerGlobalReceiver(Mh60BoardPayload.TYPE,
+                (payload, player, sender) -> {
+                    Entity e = player.level().getEntity(payload.entityId());
+                    if (e instanceof Mh60Entity heli && !heli.isRemoved() && heli.isAlive()) {
+                        heli.boardFromClient(player);
                     }
                 });
 
@@ -225,6 +236,53 @@ public final class IcbmNetwork {
                             && raptor.isAlive()
                             && player.distanceToSqr(raptor) < 64.0D) {
                         raptor.refillAmmo();
+                    }
+                });
+
+        // ---- 1130 近防炮：模式切换（登炮操作 / 停机）----
+        // 距离复核 8 格；登炮前置（无人骑乘/未损毁）在 boardFromClient 里，
+        // 停机不能把正在操作的玩家踢下来（shutdown 内判定）。
+        ServerPlayNetworking.registerGlobalReceiver(CiwsModePayload.TYPE,
+                (payload, player, sender) -> {
+                    Entity e = player.level().getEntity(payload.entityId());
+                    if (!(e instanceof chinese.steel.com.entity.Type1130Entity turret)
+                            || !turret.isAlive()
+                            || player.distanceToSqr(turret) > 64.0D) {
+                        return;
+                    }
+                    if (payload.mode() == chinese.steel.com.entity.Type1130Entity.MODE_MANUAL) {
+                        turret.boardFromClient((ServerPlayer) player);
+                    } else if (payload.mode() == chinese.steel.com.entity.Type1130Entity.MODE_IDLE) {
+                        turret.shutdown(player);
+                    }
+                });
+
+        // ---- 1130 近防炮：保存自动配置并启用 ----
+        // 8 格内 + 无人骑乘（配置是地勤动作，操作员在炮上时不许改）；
+        // mask == 0 的包直接丢弃：自动模式必须至少选一类目标才能工作。
+        ServerPlayNetworking.registerGlobalReceiver(CiwsAutoConfigPayload.TYPE,
+                (payload, player, sender) -> {
+                    Entity e = player.level().getEntity(payload.entityId());
+                    if (e instanceof chinese.steel.com.entity.Type1130Entity turret
+                            && turret.isAlive()
+                            && player.distanceToSqr(turret) <= 64.0D
+                            && turret.getFirstPassenger() == null
+                            && payload.mask() != 0) {
+                        turret.applyAutoConfig(payload.mask(), payload.range());
+                    }
+                });
+
+        // ---- 1130 近防炮：手动操控（骑乘操作员逐 tick 上报视角/扳机）----
+        // 只接受当前操作员本人；模式与扳机时效（4 tick 超时）由实体侧维持。
+        ServerPlayNetworking.registerGlobalReceiver(CiwsManualControlPayload.TYPE,
+                (payload, player, sender) -> {
+                    Entity e = player.level().getEntity(payload.entityId());
+                    if (e instanceof chinese.steel.com.entity.Type1130Entity turret
+                            && turret.isAlive()
+                            && turret.mode() == chinese.steel.com.entity.Type1130Entity.MODE_MANUAL
+                            && turret.getFirstPassenger() == player) {
+                        turret.applyManualControl(payload.yaw(), payload.pitch(),
+                                payload.fire());
                     }
                 });
 
@@ -378,6 +436,27 @@ public final class IcbmNetwork {
         for (ServerPlayer p : level.players()) {
             ServerPlayNetworking.send(p, payload);
         }
+    }
+
+    /**
+     * 向本维度所有在线玩家广播一条击杀播报。
+     *
+     * 播报范围取整个维度而不是附近玩家：击杀信息是服务器内的公共事件，卓越前线也是全服可见；
+     * 每包只有两个短字符串，几十人规模下的带宽可以忽略。
+     * @param victim 玩家名，或载具实体的翻译键（见 {@link KillFeedPayload}）
+     * @param victimIsVehicle {@code true} 时客户端把 {@code victim} 当翻译键本地化
+     */
+    public static void broadcastKill(ServerLevel level, String killer, String victim,
+                                     boolean victimIsVehicle) {
+        KillFeedPayload payload = new KillFeedPayload(killer, victim, victimIsVehicle);
+        for (ServerPlayer p : level.players()) {
+            ServerPlayNetworking.send(p, payload);
+        }
+    }
+
+    /** 玩家击杀玩家。 */
+    public static void broadcastKill(ServerLevel level, String killer, String victim) {
+        broadcastKill(level, killer, victim, false);
     }
 
     private IcbmNetwork() {

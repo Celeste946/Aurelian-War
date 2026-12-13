@@ -12,11 +12,4 @@ public interface ServiceMachine {
     ResourceLocation pipeTexture();
 
     ResourceLocation rotorTexture();
-
-    /**
-     * 此刻是否正在向飞机输送（开关打开且锁定了目标）。
-     *
-     * 服务管道用它决定要不要播油流动画：只有真的在流才动，关掉开关就静止。
-     */
-    boolean isFeeding();
 }

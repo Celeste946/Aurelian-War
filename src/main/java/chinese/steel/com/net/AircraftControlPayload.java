@@ -41,6 +41,18 @@ public record AircraftControlPayload(int entityId, float throttle, float steer,
      */
     public static final byte ACT_FLARE = 8;
 
+    // ---- MH-60M（运输直升机，只有驾驶员能发；乘员一律不接收本报文）----
+    /** 左舱门开合。 */
+    public static final byte ACT_MH60_DOOR_L = 9;
+    /** 右舱门开合。 */
+    public static final byte ACT_MH60_DOOR_R = 10;
+    /** 左舷索降：放绳 + 本侧乘员依次下滑。 */
+    public static final byte ACT_MH60_ROPE_L = 11;
+    /** 右舷索降。 */
+    public static final byte ACT_MH60_ROPE_R = 12;
+    /** 悬停定高定点开关。 */
+    public static final byte ACT_MH60_HOVER = 13;
+
     public static final PacketType<AircraftControlPayload> TYPE =
             PacketType.create(IcbmMod.id("aircraft_control"), AircraftControlPayload::read);
 

@@ -32,7 +32,7 @@ import org.jetbrains.annotations.Nullable;
  * {@link #TYPE_CONVENTIONAL} 常规航弹（威力 5）；{@link #TYPE_NUKE} 核航弹（威力 20 + 24 格冲击波伤害 + B-2 核航弹专属的 {@code EV_DETONATE} 地爆蘑菇云演出）。弹种写在同步字段
  * 里，渲染器据此换 {@code bomb_mesh} / {@code nukebomb_mesh}。
  */
-public class GravityBombEntity extends Entity {
+public class GravityBombEntity extends Entity implements OwnedProjectile {
 
     public static final int TYPE_CONVENTIONAL = 0;
     public static final int TYPE_NUKE = 1;

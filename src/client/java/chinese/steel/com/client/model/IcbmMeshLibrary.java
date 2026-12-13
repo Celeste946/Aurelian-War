@@ -32,6 +32,8 @@ public final class IcbmMeshLibrary extends SimplePreparableReloadListener<Void>
     public static final String FATTAH = "fattah";
     public static final String TYPE1130 = "type1130";
     public static final String AH64 = "ah64";
+    /** MH-60M 黑鹰：body / rotor / tailRotor / doorL / doorR（tools/mh60_bake 烘焙）。 */
+    public static final String MH60 = "mh60m";
     public static final String B2 = "b2";
     public static final String J20 = "j20";
     /** F-14 雄猫：可变后掠翼（机翼独立部件，绕翼根竖直铰链）、全动平尾、双垂尾。 */
@@ -49,6 +51,8 @@ public final class IcbmMeshLibrary extends SimplePreparableReloadListener<Void>
     public static final String AIM120 = "aim120";
     /** RIM-116A RAM 舰空导弹（RAM Mk 49 发射器发射，Bedrock 几何经离线烘焙）。 */
     public static final String RAM = "ram";
+    /** RAM Mk 49 发射装置方块（Mk49_Root / Traverse / Elevation，tools/bake_ram_mk49.py 烘焙）。 */
+    public static final String RAM_MK49 = "ram_mk49";
     /** PL-10 格斗弹（assets/pl10 的 Blockbench cube 导出，tools/bake_pl_missile.py 烘焙）。 */
     public static final String PL10 = "pl10";
     /** PL-11 中距弹（同上）。 */
@@ -82,6 +86,7 @@ public final class IcbmMeshLibrary extends SimplePreparableReloadListener<Void>
         // 航空器与弹药：tools/bake_aircraft.py 产出（AH-64 旋翼/尾桨/机炮、
         // B-2 起落架各自独立部件，枢轴取 Blockbench 节点世界平移）
         loadOne(rm, loaded, AH64, "entity/ah64_mesh.json", "textures/entity/ah64.png");
+        loadOne(rm, loaded, MH60, "entity/mh60m_mesh.json", "textures/entity/mh60m.png");
         loadOne(rm, loaded, B2, "entity/b2_mesh.json", "textures/entity/b2.png");
         // J-20：tools/bake_aircraft.py 产出（鸭翼/垂尾/起落架独立部件，
         // 铰链枢轴从烘焙后顶点包围盒反推）
@@ -108,6 +113,10 @@ public final class IcbmMeshLibrary extends SimplePreparableReloadListener<Void>
         // 由离线脚本转换成同一 IcbmMesh 格式（弹头 −Z、1 单位 = 1 方块）。
         loadOne(rm, loaded, RAM, "entity/ram_missile_mesh.json",
                 "textures/entity/ram_missile.png");
+        // RAM Mk 49 发射装置：炮口 −Z、Elevation 烘在静止姿态（炮口抬 18°），
+        // 渲染器 RamMk49Renderer 直绘（绕 Traverse 枢轴偏航、绕 Elevation 枢轴俯仰）。
+        loadOne(rm, loaded, RAM_MK49, "entity/ram_mk49_mesh.json",
+                "textures/entity/ram_mk49.png");
         loadOne(rm, loaded, PARACHUTE, "entity/parachute_mesh.json",
                 "textures/entity/parachute.png");
         // M1A2：45 个部件（骨骼名）。炮塔 / 火炮 / 舱盖 / 18 个转动件各自带枢轴与自转轴；

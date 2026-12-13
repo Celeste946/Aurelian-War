@@ -2074,6 +2074,7 @@ public class F14Entity extends Entity implements RadarSignature, FlightBody, Jet
         this.entityData.set(DATA_HEALTH, this.health);
         this.hurtTime = 10;
         if (this.health <= 0.0F) {
+            KillFeedEvents.vehicleDestroyed(this, source);
             this.crash();
         }
     }
@@ -2087,6 +2088,7 @@ public class F14Entity extends Entity implements RadarSignature, FlightBody, Jet
         if (AbstractAircraftEntity.isCreativeDirectAttack(source)) {
             this.health = 0.0F;
             this.entityData.set(DATA_HEALTH, 0.0F);
+            KillFeedEvents.vehicleDestroyed(this, source);
             this.crash();
             return true;
         }

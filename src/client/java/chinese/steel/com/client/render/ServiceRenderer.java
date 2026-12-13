@@ -22,7 +22,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 /**
- * 燃油泵 / 供电方块的“工作态”渲染。
+ * 供电方块的“工作态”渲染。
  *
  * 管道不再是一串悬浮小方块，而是：
  * - 从方块正面（按 {@code facing}）的接口出发，先沿法线出一段再弯；
@@ -42,7 +42,7 @@ public class ServiceRenderer<T extends BlockEntity> implements BlockEntityRender
     /**
      * 软管最长能拉多长（格）。
      *
-     * 目标可以由管道网络送达（管口 6 格内），所以这里给得比直连半径宽；它的作用是兜底：任何坐标算错都不该再表现成一根伸向天边的黑线。
+     * 目标由供电方块 6 格内的直连扫描选出；这里给得比扫描半径宽，作为兜底：任何坐标算错都不该再表现成一根伸向天边的黑线。
      */
     private static final double MAX_SPAN = 24.0D;
 

@@ -117,7 +117,8 @@ public final class F14GunBallistics {
             Entity hit = F14GunBulletEntity.sweepEntity(sl, this.owner, source, from, to);
             if (hit != null) {
                 F14GunBulletEntity.impactEntity(sl, hit, to, this.damage,
-                        F14GunBulletEntity.backOf(new Vec3(this.vx, this.vy, this.vz)));
+                        F14GunBulletEntity.backOf(new Vec3(this.vx, this.vy, this.vz)),
+                        null, this.owner);
                 return true;
             }
 

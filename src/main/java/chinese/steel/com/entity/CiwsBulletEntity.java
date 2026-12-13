@@ -35,10 +35,10 @@ import java.util.List;
  *
  * 物理两端各算一份（与 {@link AircraftRocketEntity} 同约定）：客户端拿原版生成包里的初速自行复算轨迹画曳光（见 {@code CiwsBulletFx}），命中结算只在服务端。
  */
-public class CiwsBulletEntity extends Entity {
+public class CiwsBulletEntity extends Entity implements OwnedProjectile {
 
-    /** 最长飞行寿命（tick）：交战窗口 80 tick + 高抛余量，超时自然消散。 */
-    private static final int MAX_LIFE = 140;
+    /** 最长飞行寿命（tick）：交战窗口 120 + 高抛余量（340 格极限射程 121 tick），超时自然消散。 */
+    private static final int MAX_LIFE = 220;
     /** 目标包围盒命中判定外扩（格）：补偿 30mm 弹径 + 引信余量。 */
     public static final double HIT_INFLATE = 0.2D;
     /** 命中判定接受半径的下限（格）：再小的目标（弹丸级）也按这个宽度算。 */
@@ -204,7 +204,8 @@ public class CiwsBulletEntity extends Entity {
         if (target instanceof IcbmMissileEntity missile) {
             missile.hitByInterceptor(this.damage);
         } else if (target instanceof LivingEntity living) {
-            living.hurt(this.damageSources().generic(), this.damage);
+            living.hurt(KillFeedEvents.attributed(this.damageSources().generic(), this, this.owner),
+                    this.damage);
         }
     }
 
@@ -250,6 +251,21 @@ public class CiwsBulletEntity extends Entity {
                 * (180.0D / Math.PI)));
         this.yRotO = this.getYRot();
         this.xRotO = this.getXRot();
+    }
+
+    /**
+     * 丢弃服务端位置同步（{@code ClientboundTeleportEntityPacket} 的落点）。
+     *
+     * 1.20.1 的基类 {@code Entity.lerpTo} 就是 {@code setPos + setRot}：弹速 6 格/tick，
+     * 客户端因网络延迟恒定落后服务端 1~3 tick，每 20 tick 一次的「兜底位置同步」一到达
+     * 就是 6~18 格的可见瞬移——这正是曳光「异常瞬移」的根源。弹道是两端同式积分的
+     * 纯确定性外弹道（同一初速、同一 {@code SUBSTEPS/DT}），客户端视觉不需要服务端
+     * 位置纠偏；生成包的初速度量化误差（/8000）在百 tick 积分下发散不到厘米级。
+     * 命中结算只在服务端，丢这条包不影响任何 gameplay。
+     */
+    @Override
+    public void lerpTo(double x, double y, double z, float yRot, float xRot,
+                       int posRotationIncrements, boolean teleport) {
     }
 
     /**

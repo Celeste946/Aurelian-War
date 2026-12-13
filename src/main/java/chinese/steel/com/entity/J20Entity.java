@@ -2202,6 +2202,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
         // 命中破环：被弹片/导弹打中时隐身失效一段时间（现实里蒙皮破损/等离子鞘扰动）
         this.stealth.onHurt();
         if (this.health <= 0.0F) {
+            KillFeedEvents.vehicleDestroyed(this, source);
             this.crash();
         }
     }
@@ -2221,6 +2222,7 @@ public class J20Entity extends Entity implements RadarSignature, FlightBody, Man
         if (AbstractAircraftEntity.isCreativeDirectAttack(source)) {
             this.health = 0.0F;
             this.entityData.set(DATA_HEALTH, 0.0F);
+            KillFeedEvents.vehicleDestroyed(this, source);
             this.crash();
             return true;
         }

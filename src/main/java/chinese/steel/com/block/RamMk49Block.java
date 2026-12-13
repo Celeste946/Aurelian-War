@@ -27,7 +27,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * RAM Mk 49 发射装置方块：可放置的二十一联装防空导弹发射器。
  *
- * 渲染由 GeckoLib 的 {@code RamMk49Renderer} 接管（{@link RenderShape#ENTITYBLOCK_ANIMATED}），方块模型只留一个空壳；右键打开弹药 / 模式界面。
+ * 渲染由 {@code RamMk49Renderer}（IcbmMesh 网格直绘）接管（{@link RenderShape#ENTITYBLOCK_ANIMATED}），方块模型只留一个空壳；右键打开弹药 / 模式界面。
  */
 public class RamMk49Block extends BaseEntityBlock {
 

@@ -14,6 +14,7 @@ import chinese.steel.com.entity.GravityBombEntity;
 import chinese.steel.com.entity.IcbmBoosterEntity;
 import chinese.steel.com.entity.IcbmMissileEntity;
 import chinese.steel.com.entity.J20Entity;
+import chinese.steel.com.entity.Mh60Entity;
 import chinese.steel.com.entity.ParachuteEntity;
 import chinese.steel.com.entity.TelLauncherEntity;
 import chinese.steel.com.entity.Type1130Entity;
@@ -144,6 +145,17 @@ public final class IcbmRegistry {
                     .updateInterval(1)
                     .fireImmune()
                     .build("ah64"));
+
+    /** MH-60M 运输直升机（12 座 / 舱门 / 索降 / 悬停定高）。飞行速度与 AH-64 同级，追踪范围相同。 */
+    public static final EntityType<Mh60Entity> MH60 = Registry.register(
+            BuiltInRegistries.ENTITY_TYPE,
+            IcbmMod.id("mh60m"),
+            EntityType.Builder.<Mh60Entity>of(Mh60Entity::new, MobCategory.MISC)
+                    .sized(Mh60Entity.WIDTH, Mh60Entity.HEIGHT)
+                    .clientTrackingRange(16)
+                    .updateInterval(1)
+                    .fireImmune()
+                    .build("mh60m"));
 
     /** B-2 隐身轰炸机：35 格/s，追踪范围放到 20 区块。 */
     public static final EntityType<B2BomberEntity> B2 = Registry.register(
@@ -479,6 +491,18 @@ public final class IcbmRegistry {
                             "W 前进（定高）  S 减速  A/D 尾桨转向",
                             "Space 上升  左 Ctrl 下降（松杆自动定高悬停）",
                             "左键 机炮点射  右键 火箭齐射  Shift 下车")));
+
+    /** MH-60M 召唤物品。 */
+    public static final Item MH60_ITEM = Registry.register(
+            BuiltInRegistries.ITEM,
+            IcbmMod.id("mh60m"),
+            new AircraftSpawnItem(new Item.Properties().stacksTo(1), MH60,
+                    (type, level) -> type.create(level),
+                    List.of("右键方块放置，右键载具上车（12 座，Tab 换座）",
+                            "W 前进（定高）  S 减速  A/D 尾桨转向",
+                            "Space 上升  左 Ctrl 下降（松杆自动定高悬停）",
+                            "U / Y 左右舱门  I / P 左右舷索降  K 悬停定高",
+                            "Shift 下车")));
 
     /** B-2 召唤物品。 */
     public static final Item B2_ITEM = Registry.register(
@@ -837,10 +861,8 @@ public final class IcbmRegistry {
                             output.accept(ModItems.RAW_TITANIUM);
                             output.accept(ModItems.RAW_TUNGSTEN);
                             output.accept(ModItems.TUNGSTEN_INGOT);
-                            output.accept(ModBlocks.FUEL_PUMP);
                             output.accept(ModBlocks.POWER_SUPPLY);
                             output.accept(ModBlocks.REFINERY);
-                            output.accept(ModBlocks.SERVICE_PIPE);
                             output.accept(ModBlocks.RAM_MK49);
                             output.accept(ModItems.FUEL_CANISTER);
                             output.accept(ModItems.POWER_CELL);
@@ -872,6 +894,7 @@ public final class IcbmRegistry {
                             output.accept(M1A2_ITEM);
                             output.accept(TYPE1130_ITEM);
                             output.accept(AH64_ITEM);
+                            output.accept(MH60_ITEM);
                             output.accept(B2_ITEM);
                             output.accept(J20_ITEM);
                             output.accept(F14_ITEM);
